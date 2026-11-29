@@ -138,6 +138,9 @@ abstract final class FigmaIcons {
   static const mistOff = 'mist_off';
   static const coolOn = 'cool_on';
   static const coolOff = 'cool_off';
+  // fan2 단자 전기장판(2026-11-29) — Figma Asset_v2 local_fire_department / mode_heat_off.
+  static const heatOn = 'heat_on';
+  static const heatOff = 'heat_off';
   static const ledOn = 'led_on';
   static const ledOff = 'led_off';
 

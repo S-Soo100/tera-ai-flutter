@@ -33,7 +33,7 @@ class ScheduleDeviceBadge extends StatelessWidget {
     final asset = switch (device) {
       ScheduleDevice.fan => FigmaIcons.fanOn,
       ScheduleDevice.mist => FigmaIcons.mistOn,
-      ScheduleDevice.cool => FigmaIcons.coolOn,
+      ScheduleDevice.cool => FigmaIcons.heatOn,
       ScheduleDevice.led => FigmaIcons.ledOn,
       _ => null,
     };

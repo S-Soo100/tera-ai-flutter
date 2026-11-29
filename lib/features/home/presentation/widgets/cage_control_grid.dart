@@ -171,13 +171,13 @@ class CageControlGrid extends ConsumerWidget {
             : coolAvailable
                 ? fanStatus(shown(ScheduleDevice.cool), FanActuator.cooling)
                 : 'home_value_none'.tr(),
-        glyph: FigmaIcon.metric(coolOn ? FigmaIcons.coolOn : FigmaIcons.coolOff,
+        glyph: FigmaIcon.metric(coolOn ? FigmaIcons.heatOn : FigmaIcons.heatOff,
             size: 40),
         active: coolOn,
         loading: loading(ScheduleDevice.cool),
         dimmed: controlLocked && !loading(ScheduleDevice.cool),
-        tileColor: coolOn ? glass.deviceCoolBg : glass.surfaceTint,
-        iconCircleColor: coolOn ? glass.deviceCool : glass.deviceOff,
+        tileColor: coolOn ? glass.deviceHeatBg : glass.surfaceTint,
+        iconCircleColor: coolOn ? glass.deviceHeat : glass.deviceOff,
         onTap: !online
             ? null
             : coolDisabled
