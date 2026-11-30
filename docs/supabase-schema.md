@@ -168,6 +168,7 @@ CREATE TABLE user_profiles (
 - 가입 트리거 `handle_new_user`(auth.users AFTER INSERT): metadata `display_name` → display_name, `real_name` → full_name. 복사 뒤 metadata에서 `real_name`을 지운다(JWT에 실명 없음). `on_auth_user_meta_updated`는 metadata에 `real_name`이 다시 들어오면 같은 처리를 한다.
 - `user_profiles_guard_is_admin`(BEFORE INSERT/UPDATE): anon·authenticated는 is_admin을 켜거나 바꿀 수 없다(42501). 관리자 지정은 대시보드 SQL·service_role로. `20261130000000_user_profiles_block_is_admin.sql`.
 - `user_profiles_guard_display_name`(BEFORE INSERT/UPDATE OF display_name): 활성 계정(인증 완료·탈퇴 안 함)끼리 `lower(btrim)` 기준 닉네임 중복이면 23505. RPC `is_display_name_available(p_name)`(anon 호출 가능)가 같은 기준으로 가입 전에 확인한다. `20261130000100_signup_real_name_nickname.sql`.
+- 보완(`20261130000200_signup_nickname_review_fixes.sql`): 비교 키는 `nickname_key()`(NFC·보이지 않는 문자 제거·trim·소문자). 가입 중 중복이면 가입은 받고 display_name을 ''로, 인증하는 순간(`on_auth_user_confirmed`) 활성 계정과 겹치면 ''로 비운다. 상한: 닉네임 50·`full_name` 100 코드포인트(CHECK `user_profiles_full_name_len`), 앱은 문자소 10·30. ⚠️ GoTrue는 가입 INSERT 직후 metadata를 UPDATE로 다시 쓰므로(real_name 포함) `on_auth_user_meta_updated`가 실명 제거를 한 번 더 맡는다 — 지우지 말 것.
 
 #### 10. pets
 ```sql
