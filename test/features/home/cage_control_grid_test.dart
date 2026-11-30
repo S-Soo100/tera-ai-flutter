@@ -53,6 +53,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
+        heaterAvailableProvider.overrideWithValue(coolFanEnabled),
         runningTimersProvider.overrideWith((ref) async => timers),
         currentDeviceIdProvider.overrideWith((ref) async => _deviceId),
         telemetryStreamProvider

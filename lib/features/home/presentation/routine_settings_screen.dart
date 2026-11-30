@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/feature_flags.dart';
 import '../../../core/network/user_facing_error.dart';
 import '../../../core/theme/glass_palette.dart';
 import '../../../shared/domain/num_format.dart';
@@ -171,7 +170,7 @@ class _RoutineSettingsScreenState extends ConsumerState<RoutineSettingsScreen> {
         });
     // 냉각팬을 꺼 둔 동안 기존 냉각팬 예약은 켜기·수정을 막는다(토스트).
     // 끄기와 삭제(삭제 모드)는 그대로 — 남은 예약을 정리할 수 있어야 한다.
-    final coolLocked = !ref.watch(coolFanEnabledProvider) &&
+    final coolLocked = !ref.watch(heaterAvailableProvider) &&
         ScheduleDevice.of(switch (row) {
               SchedulePair p => p.on.action,
               _ => (row as Schedule).action,
@@ -245,7 +244,7 @@ class _RoutineSettingsScreenState extends ConsumerState<RoutineSettingsScreen> {
     final t = deviceId == null
         ? null
         : ref.read(telemetryStreamProvider(deviceId)).valueOrNull;
-    final coolPickable = ref.read(coolFanEnabledProvider) &&
+    final coolPickable = ref.read(heaterAvailableProvider) &&
         t?.fan2 != ActuatorState.unavailable;
     final devices = [
       for (final d in ScheduleDevice.pickable)

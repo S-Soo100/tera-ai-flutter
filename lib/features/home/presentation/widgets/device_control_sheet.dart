@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/config/feature_flags.dart';
 import '../../../../core/network/user_facing_error.dart';
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../shared/widgets/skeleton_loading.dart';
@@ -460,7 +459,7 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
     _currentDeviceId = ref.watch(currentDeviceIdProvider).valueOrNull;
     _online = ref.watch(moduleOnlineProvider(widget.deviceId));
     _coolOffOnly = widget.device == ScheduleDevice.cool &&
-        !ref.watch(coolFanEnabledProvider);
+        !ref.watch(heaterAvailableProvider);
     _dimmable = ref
             .watch(deviceListProvider)
             .valueOrNull

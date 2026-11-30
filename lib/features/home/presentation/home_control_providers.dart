@@ -10,6 +10,7 @@ import '../../../shared/domain/actuator_marker.dart';
 import '../../../shared/domain/chart_window.dart';
 import '../../../shared/domain/env_chart_data.dart';
 import '../../../shared/domain/env_extremes.dart';
+import '../../../core/config/feature_flags.dart';
 import 'home_set_providers.dart';
 import '../data/command_history_repository.dart';
 
@@ -145,4 +146,19 @@ final actuatorMarkersProvider =
   final deviceId = await ref.watch(currentDeviceIdProvider.future);
   if (deviceId == null) return const [];
   return fetchActuatorMarkers(client, deviceId, from: w.start, to: w.now);
+});
+
+
+/// 현재 사육장의 히터(fan2) 칸을 쓸 수 있는가 — 기능 플래그 + 허브 기기.
+/// nano(+카메라) 기기는 히터가 없어 비활성화한다(2026-11-30 사용자 결정,
+/// 관훈님 회신). 기기 목록을 아직 모르면 비활성으로 본다.
+final heaterAvailableProvider = Provider<bool>((ref) {
+  if (!ref.watch(coolFanEnabledProvider)) return false;
+  final id = ref.watch(currentDeviceIdProvider).valueOrNull;
+  if (id == null) return false;
+  final devices = ref.watch(deviceListProvider).valueOrNull ?? const [];
+  for (final d in devices) {
+    if (d.id == id) return d.isHub;
+  }
+  return false;
 });
