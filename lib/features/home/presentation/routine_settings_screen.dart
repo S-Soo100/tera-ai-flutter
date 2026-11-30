@@ -253,17 +253,23 @@ class _RoutineSettingsScreenState extends ConsumerState<RoutineSettingsScreen> {
     final result = await Navigator.of(context).push<Object>(MaterialPageRoute(
         builder: (_) => ScheduleDevicePickerScreen(
             devices: devices,
-            onPick: (ctx, device) => showScheduleEditor(ctx, device: device))));
+            onPick: (ctx, device) => showScheduleEditor(ctx,
+                device: device, coolDurations: _coolDurations()))));
     if (result is! ScheduleDraft || !mounted) return;
     await _guard(() => applyScheduleDraft(ref, result));
   }
+
+  /// 히터 예약 종료 선택지 — 현재 기기 상한 기준(최종 사양 2026-11-30 §7).
+  List<int> _coolDurations() =>
+      ScheduleDevice.coolDurationsFor(ref.read(fan2TimerMaxMsProvider));
 
   // ── 수정 ────────────────────────────────────────────────────────────────
 
   Future<void> _edit(Schedule s, List<Schedule> all) async {
     // `action`은 서버가 수정을 안 받는다. 편집기는 타이밍만 바꾸고 가드는
     // 손대지 않는다(PATCH에 guard 키 생략 → 서버 값 유지).
-    final result = await showScheduleEditor(context, initial: s);
+    final result = await showScheduleEditor(context,
+        initial: s, coolDurations: _coolDurations());
     if (!mounted) return;
     switch (result) {
       case ScheduleDraft():
@@ -277,7 +283,8 @@ class _RoutineSettingsScreenState extends ConsumerState<RoutineSettingsScreen> {
   }
 
   Future<void> _editPair(SchedulePair p) async {
-    final result = await showScheduleEditor(context, initialPair: p);
+    final result = await showScheduleEditor(context,
+        initialPair: p, coolDurations: _coolDurations());
     if (!mounted) return;
     switch (result) {
       case ScheduleDraft():

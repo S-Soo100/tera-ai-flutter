@@ -162,3 +162,17 @@ final heaterAvailableProvider = Provider<bool>((ref) {
   }
   return false;
 });
+
+/// 현재 사육장의 히터(fan2) 타이머 상한 ms([Device.fan2TimerMaxMs]). null =
+/// 옛 허브(또는 기기 목록 미확인) → 히터 선택지 1·2시간
+/// ([FanTimerDuration.heaterChoices]). 기기 목록이 다시 오면(capabilities를
+/// 서버가 덮어쓴 뒤) 따라 바뀐다.
+final fan2TimerMaxMsProvider = Provider<int?>((ref) {
+  final id = ref.watch(currentDeviceIdProvider).valueOrNull;
+  if (id == null) return null;
+  final devices = ref.watch(deviceListProvider).valueOrNull ?? const [];
+  for (final d in devices) {
+    if (d.id == id) return d.fan2TimerMaxMs;
+  }
+  return null;
+});

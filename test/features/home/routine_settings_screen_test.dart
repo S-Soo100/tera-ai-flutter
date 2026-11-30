@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'control_sheet_fixtures.dart' show chipSelected;
 import 'package:vivanaut/core/config/feature_flags.dart';
 import 'package:vivanaut/features/home/data/schedule_repository.dart';
 import 'package:vivanaut/features/home/domain/schedule.dart';
@@ -155,10 +156,12 @@ Schedule _schedule({
 /// `.tr()`이 키를 그대로 돌려주는 상태에서 구조만 본다. 번역 로드는 프레임을
 /// 더 먹어서 여러 테스트가 같은 프로세스에서 돌 때 트리가 비어버린다.
 Future<void> _pump(WidgetTester tester, _FakeRepo repo,
-    {bool coolFanEnabled = true}) async {
+    {bool coolFanEnabled = true, int? fan2TimerMaxMs}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (fan2TimerMaxMs != null)
+          fan2TimerMaxMsProvider.overrideWithValue(fan2TimerMaxMs),
         coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
         heaterAvailableProvider.overrideWithValue(coolFanEnabled),
         scheduleRepositoryProvider.overrideWithValue(repo),
@@ -325,7 +328,7 @@ void main() {
         '12');
   });
 
-  testWidgets('냉각팬 예약 — fan2_on 한 건 + payload.duration_ms(기본 30분, 2시간 선택)',
+  testWidgets('히터 예약(옛 허브) — fan2_on 한 건 + payload.duration_ms(기본 1시간, 2시간 선택)',
       (tester) async {
     // 2026-09-16 사용자 결정: pair 대신 duration payload(서버 지원은 요청 문서).
     final repo = _FakeRepo();
@@ -334,8 +337,10 @@ void main() {
     await _save(tester);
     expect(repo.calls.where((c) => c.startsWith('create:')).toList(),
         ['create:fan2_on:12:00:d=']);
+    // 옛 허브 선택지는 1·2시간 — 기본은 가장 짧은 1시간(최종 사양 2026-11-30).
+    expect(find.byKey(const Key('routine_after_30')), findsNothing);
     expect(repo.payloads, [
-      {'duration_ms': 1800000}
+      {'duration_ms': 3600000}
     ]);
     expect(repo.pairIds, [null]);
 
@@ -373,11 +378,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('routine_after_60')), findsOneWidget);
     expect(find.byKey(const Key('routine_end_hour')), findsNothing);
-    await tester.tap(find.byKey(const Key('routine_after_30')));
+    await tester.tap(find.byKey(const Key('routine_after_120')));
     await tester.pump();
     await _save(tester);
     final patch = repo.calls.firstWhere((c) => c.startsWith('patch:c'));
-    expect(patch, contains('duration_ms: 1800000'));
+    expect(patch, contains('duration_ms: 7200000'));
   });
 
   testWidgets('LED 예약 추가 — brightness 50이 켜기 행 payload에만 실린다', (tester) async {
@@ -527,7 +532,55 @@ void main() {
     expect(patches[1], contains('time_of_day: 20:10'));
   });
 
-  testWidgets('냉각팬 구간 편집 — 30/60/120분이 아니면 칩을 고르기 전엔 저장이 잠긴다', (tester) async {
+  testWidgets('히터 예약(새 허브 12시간) — 6·8·12시간 칩, 기본 6시간', (tester) async {
+    final repo = _FakeRepo();
+    await _pump(tester, repo, fan2TimerMaxMs: 43200000);
+    await _openEditor(tester, 'cool');
+    for (final m in [360, 480, 720]) {
+      expect(find.byKey(Key('routine_after_$m')), findsOneWidget, reason: '$m');
+    }
+    expect(find.byKey(const Key('routine_after_60')), findsNothing);
+    await _save(tester);
+    expect(repo.payloads, [
+      {'duration_ms': 21600000}
+    ]);
+  });
+
+  testWidgets('새 허브에서 옛 1시간 예약을 열면 칩 미선택 — 고르기 전엔 저장 잠김',
+      (tester) async {
+    final repo = _FakeRepo(items: [
+      Schedule(
+        id: 'c',
+        deviceId: 'd1',
+        action: ScheduleAction.fan2On,
+        payload: const {'duration_ms': 3600000},
+        kind: ScheduleKind.daily,
+        hour: 12,
+        minute: 0,
+        daysOfWeek: const [],
+        enabled: true,
+        guard: null,
+        pairId: null,
+        nextRunAt: null,
+        lastRunAt: null,
+      ),
+    ]);
+    await _pump(tester, repo, fan2TimerMaxMs: 43200000);
+    await tester.tap(find.byKey(const Key('schedule_c')));
+    await tester.pumpAndSettle();
+    for (final m in [360, 480, 720]) {
+      expect(chipSelected(tester, Key('routine_after_$m')), isFalse);
+    }
+    expect(
+        tester
+            .widget<FilledButton>(find.descendant(
+                of: find.byKey(const Key('routine_save')),
+                matching: find.byType(FilledButton)))
+            .onPressed,
+        isNull);
+  });
+
+  testWidgets('히터 구간 편집 — 선택지(1·2시간) 길이가 아니면 칩을 고르기 전엔 저장이 잠긴다', (tester) async {
     final repo = _FakeRepo(items: [
       _schedule(id: 'on', action: ScheduleAction.fan2On, hour: 8, pairId: 'p1'),
       _schedule(
@@ -540,7 +593,8 @@ void main() {
     await _pump(tester, repo);
     await tester.tap(find.byKey(const Key('schedule_pair_p1')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('routine_after_30')), findsOneWidget);
+    expect(find.byKey(const Key('routine_after_30')), findsNothing);
+    expect(find.byKey(const Key('routine_after_60')), findsOneWidget);
     expect(find.byKey(const Key('routine_end_hour')), findsNothing);
     expect(
         tester

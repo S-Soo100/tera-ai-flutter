@@ -12,6 +12,7 @@ import '../../../my_cage/domain/telemetry_reading.dart';
 import '../../../my_cage/presentation/supabase_module_providers.dart';
 import '../../../../shared/widgets/figma_icon.dart';
 import '../../../../shared/domain/fan_actuator.dart';
+import '../../../../shared/services/fan_timer_notification_service.dart';
 import '../cage_control_actions.dart';
 import '../control_pending.dart';
 import '../../domain/running_timer.dart';
@@ -43,6 +44,24 @@ import 'running_timer_chip.dart';
 /// 타이머 카운트다운은 타일 부제에 쓴다 — "켜짐 · 30m 56s 뒤 꺼짐"(2026-09-16
 /// 디자이너 메모 "타이머·예약 사용 시 종료 카운트다운 표시"). 홈 상단 칩은
 /// Figma에 없어 내렸다(계획 A4).
+/// 기기별 마지막 히터 완료 알림 취소 시각 — 1초 tick마다 취소하지 않게 거른다.
+/// 앱을 열 때 재동기화가 이력 기준으로 다시 걸면 다음 거름 뒤 다시 내린다.
+final _staleHeaterCancelAt = <String, DateTime>{};
+const _staleHeaterCancelEvery = Duration(seconds: 30);
+
+@visibleForTesting
+void resetStaleHeaterCancelThrottle() => _staleHeaterCancelAt.clear();
+
+void _cancelStaleHeaterNotice(
+    FanTimerNotificationService service, String deviceId, DateTime now) {
+  final last = _staleHeaterCancelAt[deviceId];
+  if (last != null && now.difference(last) < _staleHeaterCancelEvery) return;
+  _staleHeaterCancelAt[deviceId] = now;
+  // build 중 부수효과를 피해 프레임 뒤에 내린다.
+  WidgetsBinding.instance.addPostFrameCallback((_) => service
+      .cancelTimer(deviceId, actuator: FanActuator.cooling));
+}
+
 class CageControlGrid extends ConsumerWidget {
   const CageControlGrid({super.key});
 
@@ -108,6 +127,15 @@ class CageControlGrid extends ConsumerWidget {
     RunningTimer? timerOf(FanActuator a) => timers
         .where((x) => x.actuatorLabelKey == a.labelKey && x.isActive(now))
         .firstOrNull;
+    // 히터: 텔레메트리가 꺼짐인데 이력 타이머가 남았으면(재부팅) 완료 알림을
+    // 내린다(최종 사양 §5). 카운트다운은 아래 fanStatus가 켜짐일 때만 그린다.
+    final heaterTimer = timerOf(FanActuator.cooling);
+    if (heaterTimer != null &&
+        heaterTimer.staleByTelemetry(t?.fan2,
+            pending: pending != null, now: now)) {
+      _cancelStaleHeaterNotice(
+          ref.watch(fanTimerNotificationServiceProvider), deviceId, now);
+    }
     String fanStatus(ActuatorState? state, FanActuator a) {
       final timer = state == ActuatorState.on ? timerOf(a) : null;
       if (timer == null) return _stateLabel(state);

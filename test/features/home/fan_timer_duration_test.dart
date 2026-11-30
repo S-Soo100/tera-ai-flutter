@@ -9,8 +9,9 @@ void main() {
     expect(FanTimerDuration.h2.payload, {'duration_ms': 7200000});
   });
 
-  test('계약 상한 2h(7,200,000ms)를 넘는 값이 없다', () {
-    for (final d in FanTimerDuration.values) {
+  test('환기팬 선택지는 계약 상한 2h(7,200,000ms)를 넘지 않는다', () {
+    // 히터(fan2)용 6·8·12시간은 기기 상한(fan2_timer_max_ms)으로 따로 거른다.
+    for (final d in FanTimerDuration.ventilationChoices) {
       expect(d.payload['duration_ms'], lessThanOrEqualTo(7200000));
     }
   });

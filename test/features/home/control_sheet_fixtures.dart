@@ -27,6 +27,7 @@ import 'package:vivanaut/features/my_cage/domain/device_command.dart';
 import 'package:vivanaut/features/my_cage/domain/device_settings.dart';
 import 'package:vivanaut/features/my_cage/domain/telemetry_reading.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
+import 'package:vivanaut/shared/domain/fan_actuator.dart';
 import 'package:vivanaut/shared/services/fan_timer_notification_service.dart';
 import 'schedule_fixtures.dart';
 
@@ -81,9 +82,18 @@ class FakeSender extends ModuleCommandSender {
 }
 
 class NoopTimerNotifs extends FanTimerNotificationService {
+  /// [cancelTimer]로 내린 알림(기기 id, 액추에이터).
+  final cancelled = <(String, FanActuator)>[];
+
   @override
   Future<void> onFanCommandSent(
       String deviceId, String action, int? durationMs) async {}
+
+  @override
+  Future<void> cancelTimer(String deviceId,
+      {FanActuator actuator = FanActuator.ventilation}) async {
+    cancelled.add((deviceId, actuator));
+  }
 }
 
 /// 시트가 읽는 provider 일체. [sent]에 송신 명령이 쌓인다.
@@ -104,6 +114,9 @@ List<Override> controlOverrides({
   // 시트가 열린 뒤 자동 상태가 바뀌는 경우 — 주면 [autoEnv] 대신 쓴다.
   Override? autoEnvOverride,
   DeviceSettingsRepository? settingsRepo,
+  // 히터(fan2) 타이머 상한 — null이면 옛 허브(1·2시간).
+  int? fan2TimerMaxMs,
+  FanTimerNotificationService? timerNotifs,
 }) =>
     [
       autoEnvReleasedProvider.overrideWithValue(autoEnvReleased),
@@ -124,7 +137,11 @@ List<Override> controlOverrides({
               name: 'test',
               isOnline: online,
               lastSeenAt: null,
-              capabilities: {'led_dimmable': dimmable},
+              capabilities: {
+                'led_dimmable': dimmable,
+                'hub': true,
+                if (fan2TimerMaxMs != null) 'fan2_timer_max_ms': fan2TimerMaxMs,
+              },
             )
           ]),
       runningTimersProvider.overrideWith((ref) async => timers),
@@ -136,7 +153,8 @@ List<Override> controlOverrides({
       supabaseClientProvider.overrideWithValue(SupabaseClient(
           'http://localhost:54321', 'anon',
           authOptions: const AuthClientOptions(autoRefreshToken: false))),
-      fanTimerNotificationServiceProvider.overrideWithValue(NoopTimerNotifs()),
+      fanTimerNotificationServiceProvider
+          .overrideWithValue(timerNotifs ?? NoopTimerNotifs()),
       // 기본은 기기가 곧바로 받아들인 명령(acked/ok).
       commandStatusFetcherProvider.overrideWithValue(statusFetcher ?? ackedOk),
     ];

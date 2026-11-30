@@ -81,7 +81,7 @@ class FanTimerNotificationService {
       await _core.plugin.zonedSchedule(
         id: id,
         title: _titleKey(actuator).tr(),
-        body: _bodyKey(actuator).tr(args: ['${minutes ?? 0}']),
+        body: _body(actuator, minutes ?? 0),
         // 여기는 상대가 아니라 **절대 시각**이다 — 타이머를 시작한 폰과 같은
         // 종료 시각(issued_at + duration_ms)에 울려야 한다.
         scheduledDate: tz.TZDateTime.from(endsAt, tz.local),
@@ -99,7 +99,7 @@ class FanTimerNotificationService {
     await _core.plugin.zonedSchedule(
       id: notificationIdFor(deviceId, actuator: plan.actuator),
       title: _titleKey(plan.actuator).tr(),
-      body: _bodyKey(plan.actuator).tr(args: ['${plan.minutes}']),
+      body: _body(plan.actuator, plan.minutes),
       // 이름 있는 시간대가 필요 없다 — 상대 시간 예약이라 tz.local이 무엇으로
       // 잡혀 있든 "지금 + duration"의 절대 시각은 같다.
       scheduledDate: tz.TZDateTime.now(tz.local).add(plan.duration),
@@ -107,6 +107,30 @@ class FanTimerNotificationService {
       androidScheduleMode: await _core.scheduleMode(),
       payload: fanNotificationPayload(deviceId),
     );
+  }
+
+  /// 완료 알림을 내린다 — 히터 텔레메트리가 꺼짐인데 이력상 타이머가 남은
+  /// 경우(재부팅으로 펌웨어 타이머 소멸, 최종 사양 2026-11-30 §5). 권한은
+  /// 요청하지 않는다.
+  Future<void> cancelTimer(String deviceId,
+      {FanActuator actuator = FanActuator.ventilation}) async {
+    try {
+      await _core.ensureInitialized();
+      await _core.plugin
+          .cancel(id: notificationIdFor(deviceId, actuator: actuator));
+    } catch (e, st) {
+      debugPrint('[fan-timer-notif] cancel failed for $deviceId: $e\n$st');
+    }
+  }
+
+  /// 본문 — 히터는 시간 단위(`설정한 6시간이 지났어요…`, 최종 사양 §6),
+  /// 환기팬은 기존 분 문구 그대로.
+  String _body(FanActuator actuator, int minutes) {
+    if (actuator != FanActuator.cooling) {
+      return _bodyKey(actuator).tr(args: ['$minutes']);
+    }
+    final d = fanDoneDurationText(minutes);
+    return _bodyKey(actuator).tr(args: [d.key.tr(args: d.args)]);
   }
 
   String _titleKey(FanActuator actuator) => actuator == FanActuator.cooling

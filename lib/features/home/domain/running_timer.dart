@@ -1,4 +1,5 @@
 import '../../../shared/domain/fan_actuator.dart';
+import '../../my_cage/domain/actuator_state.dart';
 
 /// 발행 후 이 시간 안에 ACK가 안 오면 "기기에 닿지 않은 명령"으로 본다.
 ///
@@ -50,6 +51,23 @@ class RunningTimer {
   }
 
   bool isActive(DateTime now) => remaining(now) > Duration.zero;
+
+  /// 발행 시각(근사) — [endsAt] − [durationMinutes]. 분 미만은 버린다.
+  DateTime get startedAt => endsAt.subtract(Duration(minutes: durationMinutes));
+
+  /// 히터(fan2) 이력 타이머가 실제로는 꺼진 것인가(최종 사양 2026-11-30 §5).
+  ///
+  /// 재부팅하면 펌웨어 타이머가 사라지고 `telemetry.fan2`는 OFF가 되지만
+  /// `commands` 이력은 남아 최대 12시간 가짜 카운트다운·완료 알림이 남는다.
+  /// 텔레메트리가 OFF로 확인됐고([fan2] == off), 명령 확인 대기 중이 아니고
+  /// ([pending]), 발행한 지 [kCommandAckGrace]가 지났으면(ACK 뒤 상태 보고가
+  /// 늦은 몇 초를 재부팅으로 오인하지 않게) true.
+  bool staleByTelemetry(ActuatorState? fan2,
+          {required bool pending, required DateTime now}) =>
+      fan2 == ActuatorState.off &&
+      !pending &&
+      isActive(now) &&
+      now.difference(startedAt) > kCommandAckGrace;
 
   /// `commands` 이력 → 진행 중 팬 타이머 (A안: `issued_at + duration_ms`).
   ///
