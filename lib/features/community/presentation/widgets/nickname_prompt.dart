@@ -84,42 +84,46 @@ class _NicknamePromptDialogState extends State<_NicknamePromptDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('community_nickname_prompt_title'.tr()),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('community_nickname_prompt_body'.tr(),
-              style: context.glass.tileStatus),
-          const SizedBox(height: AppStyles.spacing12),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            maxLength: kNicknameMaxLength,
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            decoration: InputDecoration(
-              hintText: 'community_nickname_hint'.tr(),
-              errorText: _error,
-              isDense: true,
+    // 저장 중에는 바깥 탭·뒤로가기로 닫지 않는다 — 닫히면 게시는 취소되는데 저장은 계속된다.
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        title: Text('community_nickname_prompt_title'.tr()),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('community_nickname_prompt_body'.tr(),
+                style: context.glass.tileStatus),
+            const SizedBox(height: AppStyles.spacing12),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: kNicknameMaxLength,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              decoration: InputDecoration(
+                hintText: 'community_nickname_hint'.tr(),
+                errorText: _error,
+                isDense: true,
+              ),
             ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving
+                ? null
+                : () => Navigator.pop(context, NicknamePromptOutcome.skipped),
+            child: Text('community_nickname_skip'.tr()),
+          ),
+          TextButton(
+            onPressed: _saving ? null : _onSave,
+            child: Text('community_nickname_save'.tr()),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving
-              ? null
-              : () => Navigator.pop(context, NicknamePromptOutcome.skipped),
-          child: Text('community_nickname_skip'.tr()),
-        ),
-        TextButton(
-          onPressed: _saving ? null : _onSave,
-          child: Text('community_nickname_save'.tr()),
-        ),
-      ],
     );
   }
 }

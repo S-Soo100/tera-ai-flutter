@@ -33,6 +33,17 @@ class AuthRepository {
   }) =>
       {'display_name': displayName, 'real_name': realName};
 
+  /// 인증을 마치지 않은 이메일로 다시 가입했는지. GoTrue는 이때 기존 행을 바꾸지 않고
+  /// 인증 메일만 다시 보낸다 — 처음 입력한 비밀번호·닉네임·이름이 그대로다(로컬
+  /// GoTrue v2.186.0 확인). 첫 가입은 생성과 메일 발송이 같은 순간이라, 둘 사이가
+  /// 30초를 넘으면 예전 가입을 이어 가는 것으로 본다(둘 다 서버 시각이라 기기 시계와 무관).
+  static bool isResumedSignup(User? user) {
+    final sent = DateTime.tryParse(user?.confirmationSentAt ?? '');
+    final created = DateTime.tryParse(user?.createdAt ?? '');
+    if (sent == null || created == null) return false;
+    return sent.difference(created) > const Duration(seconds: 30);
+  }
+
   Future<AuthResponse> signUp({
     required String email,
     required String password,

@@ -59,18 +59,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     try {
       if (!await repo.isDisplayNameAvailable(nickname)) {
         if (mounted) {
-          setState(() => _nicknameTakenError =
-              'commu_profile_nickname_duplicate'.tr());
+          setState(() =>
+              _nicknameTakenError = 'commu_profile_nickname_duplicate'.tr());
         }
         return;
       }
-      await repo.signUp(
+      final res = await repo.signUp(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         realName: _realNameController.text.trim(),
         displayName: nickname,
       );
       if (mounted) {
+        if (AuthRepository.isResumedSignup(res.user)) {
+          // 예전 가입을 이어 간다 — 처음 입력한 값이 유지된다고 알린다.
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('auth_signup_resumed'.tr())),
+          );
+        }
         context.go(
             '/verify-email?email=${Uri.encodeComponent(_emailController.text.trim())}');
       }

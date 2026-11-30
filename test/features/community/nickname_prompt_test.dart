@@ -1,5 +1,6 @@
 // 글쓰기 닉네임 유도 다이얼로그 (2026-11-30): 10자 제한, 중복(23505)이면 다이얼로그에
 // 안내하고 다시 묻는다. 다른 저장 실패는 지금처럼 폴백("집사")으로 게시를 막지 않는다.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -123,5 +124,20 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(out, NicknamePromptOutcome.cancelled);
+  });
+  testWidgets('저장 중에는 바깥을 눌러도 닫히지 않는다', (tester) async {
+    final gate = Completer<void>();
+    NicknamePromptOutcome? out;
+    await _open(tester, (_) => gate.future, (o) => out = o);
+    await tester.enterText(find.byType(TextField), '레게');
+    await tester.tap(find.text('저장하고 게시'));
+    await tester.pump();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(out, isNull);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(out, NicknamePromptOutcome.saved);
   });
 }

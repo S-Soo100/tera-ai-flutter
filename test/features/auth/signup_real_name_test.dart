@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
@@ -24,12 +25,15 @@ class _Strings extends AssetLoader {
 
 class _FakeAuth implements AuthRepository {
   bool available = true;
+  Object? checkError;
+  User? responseUser;
   final checked = <String>[];
   final signUps = <Map<String, String>>[];
 
   @override
   Future<bool> isDisplayNameAvailable(String name) async {
     checked.add(name);
+    if (checkError != null) throw checkError!;
     return available;
   }
 
@@ -45,7 +49,7 @@ class _FakeAuth implements AuthRepository {
       'realName': realName,
       'displayName': displayName,
     });
-    return AuthResponse();
+    return AuthResponse(user: responseUser);
   }
 
   @override
@@ -199,6 +203,50 @@ void main() {
     expect(auth.signUps.single['realName'], '홍길동');
     expect(auth.signUps.single['displayName'], '레게');
     expect(find.text('VERIFY'), findsOneWidget);
+  });
+
+  User user(String createdAt, String sentAt) => User(
+        id: 'u1',
+        appMetadata: const {},
+        userMetadata: const {},
+        aud: 'authenticated',
+        createdAt: createdAt,
+        confirmationSentAt: sentAt,
+      );
+
+  testWidgets('인증 안 끝낸 이메일로 다시 가입하면 예전 가입을 잇는다고 알린다',
+      (tester) async {
+    final auth = _FakeAuth()
+      ..responseUser =
+          user('2026-11-30T06:00:00Z', '2026-11-30T06:10:00Z');
+    await _pump(tester, auth);
+    await _fill(tester);
+    await _submit(tester);
+    await tester.pump();
+    expect(find.textContaining('이전에 시작한 가입'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('VERIFY'), findsOneWidget);
+  });
+
+  testWidgets('첫 가입(생성과 메일 발송이 같은 순간)은 알리지 않는다', (tester) async {
+    final auth = _FakeAuth()
+      ..responseUser =
+          user('2026-11-30T06:00:00.100Z', '2026-11-30T06:00:00.200Z');
+    await _pump(tester, auth);
+    await _fill(tester);
+    await _submit(tester);
+    await tester.pump();
+    expect(find.textContaining('이전에 시작한 가입'), findsNothing);
+  });
+
+  testWidgets('닉네임 확인이 연결 문제로 실패하면 인터넷 안내', (tester) async {
+    final auth = _FakeAuth()..checkError = ClientException('offline');
+    await _pump(tester, auth);
+    await _fill(tester);
+    await _submit(tester);
+    await tester.pump();
+    expect(find.textContaining('인터넷'), findsOneWidget);
+    expect(auth.signUps, isEmpty);
   });
 
   test('가입 metadata 키는 display_name·real_name (OAuth full_name과 분리)', () {
