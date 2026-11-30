@@ -440,7 +440,7 @@
   "auth_password": "비밀번호",
   "auth_confirm_password": "비밀번호 확인",
   "auth_real_name": "이름",
-  "auth_real_name_helper": "고객지원 때 본인 확인용이에요. 다른 사람에게 보이지 않아요",
+  "auth_real_name_helper": "고객지원 때 본인 확인용이에요.\n다른 사람에게 보이지 않아요",
   "auth_real_name_required": "이름을 입력해주세요",
   "auth_real_name_too_long": "이름은 30자까지 쓸 수 있어요",
   "auth_signup_resumed": "이전에 시작한 가입을 이어서 진행해요. 처음 입력한 비밀번호와 닉네임이 그대로 유지돼요",
