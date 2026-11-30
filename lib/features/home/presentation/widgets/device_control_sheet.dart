@@ -675,6 +675,13 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
                             enabled: chipsEnabled,
                             onTap: () => _fanChip(null, on))),
                   ]),
+                  const SizedBox(height: 8),
+                  Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Text('home_heater_spec_hint'.tr(),
+                          key: const Key('heater_spec_hint'),
+                          style: managementStyle(context,
+                              size: 14, color: context.glass.textTertiary))),
                   if (on) ...[
                     const SizedBox(height: 8),
                     Padding(
