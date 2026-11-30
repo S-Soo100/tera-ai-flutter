@@ -14,7 +14,7 @@ void main() {
     for (final suffix in ['started_timer', 'started_steady']) {
       final fan = ko['home_fan_$suffix'] as String;
       final cooling = ko['home_cooling_$suffix'] as String;
-      expect(cooling, fan.replaceFirst('환기팬', '히터'), reason: suffix);
+      expect(cooling, fan.replaceFirst('환기팬', '온열매트'), reason: suffix);
     }
   });
 }
