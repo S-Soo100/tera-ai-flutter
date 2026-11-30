@@ -14,6 +14,7 @@ import '../../../shared/widgets/viva_check_row.dart';
 import '../../../shared/widgets/viva_text_field.dart';
 import '../../my_cage/presentation/management_colors.dart';
 import '../../my_cage/presentation/widgets/management_widgets.dart';
+import '../domain/nickname_rule.dart';
 import '../domain/user_profile.dart';
 import 'profile_providers.dart';
 import 'widgets/my_page_widgets.dart';
@@ -78,7 +79,7 @@ class _CommunityProfileScreenState
       setState(() => _nameError = 'commu_profile_nickname_required'.tr());
       return;
     }
-    if (name.characters.length > 10) {
+    if (nicknameTooLong(name)) {
       setState(() => _nameError = 'commu_profile_nickname_too_long'.tr());
       return;
     }

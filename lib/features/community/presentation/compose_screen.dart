@@ -22,6 +22,7 @@ import '../data/community_post_publisher.dart' show ClipExpiredException;
 import '../domain/community_post.dart';
 import 'clip_select_screen.dart' show ComposeDraft;
 import 'community_providers.dart';
+import 'widgets/nickname_prompt.dart';
 import 'widgets/pet_tag_row.dart';
 
 /// 글쓰기 2단계 — 크레 자동 연결 + 캡션 + 게시(복사 업로드, 진행률).
@@ -100,68 +101,24 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     super.dispose();
   }
 
-  /// 게시 전 닉네임 확인 — display_name이 비어 있으면 유도 다이얼로그.
-  /// 저장=display_name 갱신 후 게시, 건너뛰기=그대로 게시(폴백 "집사" 유지),
-  /// 바깥 탭(dismiss)=게시 취소(버튼을 다시 누르면 재시도).
+  /// 게시 전 닉네임 확인 — display_name이 비어 있으면 유도 다이얼로그
+  /// ([promptNicknameAndSave]). 저장=display_name 갱신 후 게시, 건너뛰기·저장
+  /// 실패=그대로 게시(폴백 "집사"), 중복=다이얼로그에서 다시 입력, 바깥 탭=게시
+  /// 취소(버튼을 다시 누르면 재시도).
   Future<void> _onPublishPressed() async {
     final name =
         ref.read(profileNotifierProvider).valueOrNull?.displayName?.trim() ??
             '';
     if (name.isEmpty) {
-      final result = await _promptNickname();
-      if (!mounted || result == null) return; // dismiss = 취소
-      final entered = result.trim();
-      if (entered.isNotEmpty) {
-        try {
-          await ref
-              .read(profileNotifierProvider.notifier)
-              .updateProfile(displayName: entered);
-        } catch (_) {
-          // 닉네임 저장 실패가 게시를 막지 않는다 — 폴백 표기로 계속.
-        }
-        if (!mounted) return;
-      }
+      final outcome = await promptNicknameAndSave(
+        context,
+        save: (nickname) => ref
+            .read(profileNotifierProvider.notifier)
+            .updateProfile(displayName: nickname),
+      );
+      if (!mounted || outcome == NicknamePromptOutcome.cancelled) return;
     }
     await _publish();
-  }
-
-  /// null = dismiss(취소), '' = 건너뛰기, 그 외 = 저장할 닉네임.
-  Future<String?> _promptNickname() {
-    final controller = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('community_nickname_prompt_title'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('community_nickname_prompt_body'.tr(),
-                style: ctx.glass.tileStatus),
-            const SizedBox(height: AppStyles.spacing12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: 20,
-              decoration: InputDecoration(
-                hintText: 'community_nickname_hint'.tr(),
-                isDense: true,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ''),
-            child: Text('community_nickname_skip'.tr()),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text('community_nickname_save'.tr()),
-          ),
-        ],
-      ),
-    ).whenComplete(() => controller.dispose());
   }
 
   Future<void> _publish() async {

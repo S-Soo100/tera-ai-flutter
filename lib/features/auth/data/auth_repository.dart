@@ -22,16 +22,37 @@ class AuthRepository {
 
   Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
 
+  /// 가입 metadata. 가입 트리거 `handle_new_user`가 읽어 `user_profiles`에 넣는다
+  /// (`display_name` → display_name, `real_name` → full_name). 실명 키를
+  /// `full_name`으로 두지 않는 건 소셜 로그인 OAuth가 같은 키를 자동으로 채우기
+  /// 때문이다. 트리거가 복사 뒤 `real_name`을 지워 JWT에 실명이 실리지 않는다
+  /// (`supabase/migrations/20261130000100_signup_real_name_nickname.sql`).
+  static Map<String, String> signupMetadata({
+    required String realName,
+    required String displayName,
+  }) =>
+      {'display_name': displayName, 'real_name': realName};
+
   Future<AuthResponse> signUp({
     required String email,
     required String password,
-    String? displayName,
+    required String realName,
+    required String displayName,
   }) async {
     return await _client.auth.signUp(
       email: email,
       password: password,
-      data: displayName != null ? {'display_name': displayName} : null,
+      data: signupMetadata(realName: realName, displayName: displayName),
     );
+  }
+
+  /// 닉네임을 쓸 수 있는지(가입 전 확인, 로그인 전 anon 호출). 탈퇴·미인증
+  /// 계정의 닉네임은 세지 않는다 — RPC `is_display_name_available`.
+  /// 최종 보장은 `user_profiles` 중복 가드 트리거(23505)다.
+  Future<bool> isDisplayNameAvailable(String name) async {
+    final res = await _client
+        .rpc('is_display_name_available', params: {'p_name': name});
+    return res == true;
   }
 
   Future<AuthResponse> signIn({
