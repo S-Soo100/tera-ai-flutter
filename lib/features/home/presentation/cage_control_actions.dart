@@ -39,6 +39,7 @@ import '../domain/schedule_device.dart';
 import 'control_pending.dart';
 import 'widgets/control_feedback.dart';
 import 'widgets/running_timer_chip.dart';
+import '../../../shared/widgets/viva_modal.dart';
 import '../../../shared/widgets/figma_icon.dart';
 
 /// 분무 중복 클릭 락. **기기별로 분리한다** — 전역이면 A 사육장에서 분무한 뒤
@@ -182,6 +183,30 @@ Future<void> handleHeaterTap(
   );
 }
 
+/// 히터(fan2) 켜기 확인 모달의 확인 버튼 — 테스트가 누른다.
+const kHeaterConfirmKey = Key('heater_confirm_yes');
+
+/// 꺼진 히터(fan2 전기장판)를 켜기 전 확인(최종 사양 2026-11-30 §3).
+///
+/// fan2 히터에는 펌웨어 온도 차단이 없고, 연결이 끊기면 원격으로 끌 수 없다
+/// (관훈님 회신). 그래서 켤 때마다 시간과 위험을 문구로 못박는다 — 계속 켜기는
+/// 연결 끊김 경고를 더한다. 확인하면 true. 끄기에는 묻지 않는다(과열 때 끄는
+/// 걸 망설이게 하면 안 된다).
+Future<bool> confirmHeaterStart(
+    BuildContext context, FanTimerDuration? duration) {
+  final steady = duration == null;
+  return showVivaModal(
+    context,
+    message: steady
+        ? 'home_heater_confirm_steady'.tr()
+        : 'home_heater_confirm_timer'.tr(args: [duration.labelKey.tr()]),
+    detail: steady ? 'home_heater_confirm_steady_detail'.tr() : null,
+    confirmLabel: 'home_heater_confirm_yes'.tr(),
+    cancelLabel: 'home_heater_confirm_cancel'.tr(),
+    confirmKey: kHeaterConfirmKey,
+  );
+}
+
 ScheduleDevice _fanDevice(FanActuator a) =>
     a == FanActuator.cooling ? ScheduleDevice.cool : ScheduleDevice.fan;
 
@@ -226,6 +251,14 @@ Future<bool> startFan(
   final timerNotifs = ref.read(fanTimerNotificationServiceProvider);
   final feedback = ControlFeedback.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
+
+  // 히터(fan2)는 켜진 동안 시간을 바꾸지 않는다(최종 사양 §2 — 타이머 중 시간
+  // 있는 on은 펌웨어가 busy로 무시한다). 꺼진 히터를 켤 때만 확인을 받는다.
+  if (actuator == FanActuator.cooling) {
+    if (wasOn) return false;
+    if (!await confirmHeaterStart(context, duration)) return false;
+    if (!context.mounted) return false;
+  }
 
   final sent = await sendCageCommand(
     context,

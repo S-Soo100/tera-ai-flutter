@@ -26,6 +26,7 @@ Future<List<(CommandAction, Map<String, dynamic>?)>> _pump(
   List<Schedule> schedules = const [],
   List<RunningTimer> timers = const [],
   DeviceControlTab tab = DeviceControlTab.immediate,
+  int? fan2TimerMaxMs,
 }) async {
   final sent = <(CommandAction, Map<String, dynamic>?)>[];
   await tester.pumpWidget(controlApp(
@@ -38,6 +39,7 @@ Future<List<(CommandAction, Map<String, dynamic>?)>> _pump(
           dimmable: dimmable,
           schedules: schedules,
           timers: timers,
+          fan2TimerMaxMs: fan2TimerMaxMs,
           telemetry: reading(
               fan: fan, fan2: fan2, led: led, ledBrightness: ledBrightness))));
   await tester.pumpAndSettle();
@@ -115,13 +117,123 @@ void main() {
     await _flush(tester);
   });
 
-  testWidgets('냉각팬 — 종료 안내와 30분/1시간/2시간 뒤 칩, 계속 없음', (tester) async {
-    await _pump(tester, ScheduleDevice.cool);
-    expect(find.text('home_cooling_end_hint'), findsOneWidget);
-    expect(find.byKey(const Key('fan_timer_30')), findsOneWidget);
+  testWidgets('히터(옛 허브) — 1시간·2시간·계속 칩, 아이스팩 안내 없음, 기본 1시간',
+      (tester) async {
+    final sent = await _pump(tester, ScheduleDevice.cool);
+    expect(find.text('home_cooling_end_hint'), findsNothing);
+    expect(find.text('home_timer_later_fmt'), findsNothing);
+    expect(find.byKey(const Key('fan_timer_60')), findsOneWidget);
     expect(find.byKey(const Key('fan_timer_120')), findsOneWidget);
-    expect(find.byKey(const Key('fan_timer_10')), findsNothing);
-    expect(find.byKey(const Key('fan_steady_on')), findsNothing);
+    expect(find.byKey(const Key('fan_steady_on')), findsOneWidget);
+    expect(find.byKey(const Key('fan_timer_30')), findsNothing);
+    expect(find.byKey(const Key('fan_timer_360')), findsNothing);
+    expect(chipSelected(tester, const Key('fan_timer_60')), isTrue);
+    // 꺼져 있으면 칩은 선택만.
+    await tester.tap(find.byKey(const Key('fan_timer_120')));
+    await tester.pump();
+    expect(chipSelected(tester, const Key('fan_timer_120')), isTrue);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('히터(새 허브 12시간) — 6·8·12시간·계속 칩, 기본 6시간', (tester) async {
+    await _pump(tester, ScheduleDevice.cool, fan2TimerMaxMs: 43200000);
+    for (final m in [360, 480, 720]) {
+      expect(find.byKey(Key('fan_timer_$m')), findsOneWidget, reason: '$m');
+    }
+    expect(find.byKey(const Key('fan_timer_60')), findsNothing);
+    expect(find.byKey(const Key('fan_steady_on')), findsOneWidget);
+    expect(chipSelected(tester, const Key('fan_timer_360')), isTrue);
+  });
+
+  testWidgets('히터(새 허브 8시간 상한) — 12시간 칩 없음', (tester) async {
+    await _pump(tester, ScheduleDevice.cool, fan2TimerMaxMs: 28800000);
+    expect(find.byKey(const Key('fan_timer_480')), findsOneWidget);
+    expect(find.byKey(const Key('fan_timer_720')), findsNothing);
+  });
+
+  testWidgets('히터 켜기 — 확인 모달 취소면 아무것도 안 보내고, 확인하면 fan2_on+duration',
+      (tester) async {
+    final sent =
+        await _pump(tester, ScheduleDevice.cool, fan2TimerMaxMs: 43200000);
+    await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
+    await tester.pumpAndSettle();
+    expect(find.text('home_heater_confirm_timer'), findsOneWidget);
+    expect(find.text('home_heater_confirm_steady_detail'), findsNothing);
+    await tester.tap(find.text('home_heater_confirm_cancel'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(kHeaterConfirmKey));
+    await tester.pump();
+    expect(sent.single.$1, CommandAction.fan2On);
+    expect(sent.single.$2, {'duration_ms': 21600000});
+    await _flush(tester);
+  });
+
+  testWidgets('히터 계속 켜기 — 연결 끊김 경고 모달, 확인하면 duration 없는 fan2_on',
+      (tester) async {
+    final sent = await _pump(tester, ScheduleDevice.cool);
+    await tester.tap(find.byKey(const Key('fan_steady_on')));
+    await tester.pump();
+    await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
+    await tester.pumpAndSettle();
+    expect(find.text('home_heater_confirm_steady'), findsOneWidget);
+    expect(find.text('home_heater_confirm_steady_detail'), findsOneWidget);
+    await tester.tap(find.byKey(kHeaterConfirmKey));
+    await tester.pump();
+    expect(sent.single.$1, CommandAction.fan2On);
+    expect(sent.single.$2, isNull);
+    await _flush(tester);
+  });
+
+  testWidgets('켜진 히터 — 시간 칩은 현재 값만 선택된 채 잠기고, 끄기는 확인 없이 fan2_off',
+      (tester) async {
+    final sent = await _pump(tester, ScheduleDevice.cool,
+        fan2: ActuatorState.on,
+        fan2TimerMaxMs: 43200000,
+        timers: [
+          RunningTimer(
+              id: 't',
+              deviceId: kTestDeviceId,
+              actuatorLabelKey: FanActuator.cooling.labelKey,
+              durationMinutes: 480,
+              endsAt: DateTime.now().add(const Duration(hours: 5)))
+        ]);
+    expect(chipSelected(tester, const Key('fan_timer_480')), isTrue);
+    expect(
+        tester
+            .widget<ScheduleChoiceChip>(find.byKey(const Key('fan_timer_720')))
+            .enabled,
+        isFalse);
+    expect(find.text('home_heater_locked_hint'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('fan_timer_720')));
+    await tester.tap(find.byKey(const Key('fan_steady_on')));
+    await tester.pump();
+    expect(sent, isEmpty);
+    expect(chipSelected(tester, const Key('fan_timer_480')), isTrue);
+    await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
+    await tester.pump();
+    expect(find.text('home_heater_confirm_timer'), findsNothing);
+    expect(sent.single.$1, CommandAction.fan2Off);
+    await _flush(tester);
+  });
+
+  testWidgets('히터 — 텔레메트리 꺼짐이면 남은 이력 타이머로 칩을 시드하지 않는다(재부팅)',
+      (tester) async {
+    await _pump(tester, ScheduleDevice.cool,
+        fan2: ActuatorState.off,
+        fan2TimerMaxMs: 43200000,
+        timers: [
+          RunningTimer(
+              id: 't',
+              deviceId: kTestDeviceId,
+              actuatorLabelKey: FanActuator.cooling.labelKey,
+              durationMinutes: 720,
+              endsAt: DateTime.now().add(const Duration(hours: 5)))
+        ]);
+    expect(chipSelected(tester, const Key('fan_timer_720')), isFalse);
+    expect(chipSelected(tester, const Key('fan_timer_360')), isTrue);
   });
 
   testWidgets('LED 밝기 보드 — 슬라이더 시드 80(보고 75), 꺼진 채 드래그는 송신 없음, 스위치 켜기 = led_on+brightness',

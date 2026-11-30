@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,7 +51,7 @@ import 'schedule_editor_sheet.dart';
 ///
 /// 시트 `#F4F4F4`·안쪽 24. 상단 segment [즉시 작동 | 예약 작동](345×32).
 /// 즉시 탭: "전원 · 켜짐/꺼짐" 행(345×48 흰색, 80×32 스위치) + 기기별
-/// 선택(환기팬 작동 시간 칩 / 냉각팬 종료 칩+안내 / LED 밝기 행 / 분무
+/// 선택(환기팬 작동 시간 칩 / 히터 시간 칩+계속 / LED 밝기 행 / 분무
 /// 분사 시간 칩 + "1회 분사 시작"). 예약 탭: 그 기기의 예약 목록 + "새 예약 추가" 또는
 /// 인라인 편집기([ScheduleEditorBody]) + "예약 저장".
 ///
@@ -134,7 +135,7 @@ class _Editing {
 class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
   late DeviceControlTab _tab = widget.initialTab;
 
-  /// 환기팬 작동 시간 선택(null = 계속). 냉각팬은 30/60/120분만.
+  /// 작동 시간 선택(null = 계속). 히터(fan2)는 [_heaterChoices]만.
   FanTimerDuration? _fanChoice;
   bool _fanChoiceSeeded = false;
 
@@ -201,16 +202,21 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
   ///
   /// 서버 자동 환기가 켠 팬([autoVentActive], 타이머 없음)도 아무 칩도 고르지
   /// 않는다(D5) — "계속"으로 보이면 원인이 풀려 꺼질 때 고장으로 읽힌다.
+  ///
+  /// 히터(fan2, 최종 사양 2026-11-30 §1): 꺼짐이면 이력 타이머를 믿지 않는다
+  /// (재부팅으로 펌웨어 타이머가 사라져도 `commands` 이력은 남는다). 진행 중
+  /// 타이머 길이가 지금 선택지에 없으면 아무 칩도 고르지 않는다.
   void _seedFanChoice(bool on, RunningTimer? timer,
       {bool autoVentActive = false}) {
     if (_fanChoiceSeeded) return;
     _fanChoiceSeeded = true;
     final cooling = widget.device == ScheduleDevice.cool;
-    if (timer != null) {
-      _fanChoice = FanTimerDuration.values
-          .where((d) => d.minutes == timer.durationMinutes)
-          .firstOrNull;
-      if (_fanChoice == null && cooling) _fanChoice = FanTimerDuration.m30;
+    if (timer != null && (!cooling || on)) {
+      final options =
+          cooling ? _heaterChoices : FanTimerDuration.ventilationChoices;
+      _fanChoice =
+          options.where((d) => d.minutes == timer.durationMinutes).firstOrNull;
+      if (_fanChoice == null && cooling) _fanChoiceNone = true;
       return;
     }
     if (on) {
@@ -221,16 +227,20 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
     _fanChoice = _savedFanChoice();
   }
 
-  /// 꺼진 팬의 칩 시드 — 직전에 기기가 받아들인 값(냉각팬은 30분 이상).
+  /// 꺼진 팬의 칩 시드 — 직전에 기기가 받아들인 값. 히터는 그 값이 지금
+  /// 선택지(계속 포함)에 없으면 보이는 시간 중 가장 짧은 것이다.
   FanTimerDuration? _savedFanChoice() {
-    final cooling = widget.device == ScheduleDevice.cool;
     final saved = ref
         .read(fanChoiceStoreProvider)
         .load(_actuator!.storageKey(widget.deviceId));
-    return cooling && (saved == null || saved == FanTimerDuration.m10)
-        ? FanTimerDuration.m30
-        : saved;
+    if (widget.device != ScheduleDevice.cool) return saved;
+    final options = _heaterChoices;
+    if (saved == null || options.contains(saved)) return saved;
+    return options.firstOrNull;
   }
+
+  /// 이 기기의 히터 시간 선택지(build에서 [fan2TimerMaxMsProvider]를 watch).
+  List<FanTimerDuration> _heaterChoices = FanTimerDuration.heaterChoices(null);
 
   void _seedBrightness(TelemetryReading? t) {
     if (_brightnessSeeded) return;
@@ -282,10 +292,9 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
           _fanChoiceNone = false;
         });
       }
-      // 냉각팬엔 '계속'이 없다 — 아무 칩도 없으면(타이머 없이 켜져 있던 상태)
-      // 기본 30분으로 켠다.
-      final choice = _fanChoice ??
-          (actuator == FanActuator.cooling ? FanTimerDuration.m30 : null);
+      // 히터는 켜진 동안 시간을 바꾸지 않는다(최종 사양 §2) — 꺼진 히터만 켠다.
+      if (actuator == FanActuator.cooling && wasOn) return;
+      final choice = _fanChoice;
       // await 뒤에 ref를 쓰지 않도록 저장소를 먼저 잡는다(시트가 닫힐 수 있다).
       final store = ref.read(fanChoiceStoreProvider);
       final key = actuator.storageKey(widget.deviceId);
@@ -308,6 +317,8 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
       });
       return;
     }
+    // 켜진 히터는 시간 칩이 잠긴다(최종 사양 §2) — 바꾸려면 끄고 다시 켠다.
+    if (widget.device == ScheduleDevice.cool) return;
     // 켜진 채 이미 고른 칩을 다시 누르면 보내지 않는다 — 같은 명령 재전송은
     // 기기 busy 거절이나 타이머 리셋만 낳는다(2026-09-25 점검: 운영 busy의
     // 대부분이 성공 0.7~2.4초 뒤 같은 명령). 선택 없음(D5)에서 "계속"(null)을
@@ -460,6 +471,21 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
     _online = ref.watch(moduleOnlineProvider(widget.deviceId));
     _coolOffOnly = widget.device == ScheduleDevice.cool &&
         !ref.watch(heaterAvailableProvider);
+    if (widget.device == ScheduleDevice.cool) {
+      final choices =
+          FanTimerDuration.heaterChoices(ref.watch(fan2TimerMaxMsProvider));
+      // 기기 목록(capabilities)이 시드 뒤에 오면 선택지가 바뀐다 — 고른 값이
+      // 새 선택지에 없으면 다시 고른다(옛 허브 1시간이 새 허브에 남지 않게).
+      if (!listEquals(choices, _heaterChoices)) {
+        _heaterChoices = choices;
+        final c = _fanChoice;
+        if (_fanChoiceNone || (c != null && !choices.contains(c))) {
+          // 아래 [_immediate]의 시드가 새 선택지로 다시 고른다.
+          _fanChoiceSeeded = false;
+          _fanChoiceNone = false;
+        }
+      }
+    }
     _dimmable = ref
             .watch(deviceListProvider)
             .valueOrNull
@@ -580,7 +606,8 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
             label: 'home_fan_duration_label'.tr(),
             gap: 8,
             child: Row(children: [
-              for (final (i, d) in FanTimerDuration.values.indexed) ...[
+              for (final (i, d)
+                  in FanTimerDuration.ventilationChoices.indexed) ...[
                 if (i > 0) const SizedBox(width: 4),
                 Expanded(
                     child: ScheduleChoiceChip(
@@ -615,37 +642,49 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
                 key: const Key('cool_fan_off_only_hint'),
                 style: managementStyle(context,
                     size: 14, color: context.glass.textTertiary))));
+      // 히터(fan2) — 환기팬 줄과 같은 칩 문법(시간 칩들 + 계속, 최종 사양
+      // §1·§4). 켜져 있으면 현재 값만 선택된 채 잠근다(§2).
       case ScheduleDevice.cool:
+        final chipsEnabled = !busy && !on;
         children.add(ScheduleSection(
-            label: 'home_cooling_end_label'.tr(),
+            label: 'home_fan_duration_label'.tr(),
             gap: 8,
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Text('home_cooling_end_hint'.tr(),
-                          style: managementStyle(context,
-                              size: 14, color: context.glass.textTertiary))),
-                  const SizedBox(height: 8),
                   Row(children: [
-                    for (final (i, d) in const [
-                      FanTimerDuration.m30,
-                      FanTimerDuration.h1,
-                      FanTimerDuration.h2
-                    ].indexed) ...[
+                    for (final (i, d) in _heaterChoices.indexed) ...[
                       if (i > 0) const SizedBox(width: 4),
                       Expanded(
                           child: ScheduleChoiceChip(
                               key: Key('fan_timer_${d.minutes}'),
-                              label: 'home_timer_later_fmt'
-                                  .tr(args: [d.labelKey.tr()]),
-                              selected: _fanChoice == d,
+                              label: d.labelKey.tr(),
+                              selected: !_fanChoiceNone && _fanChoice == d,
                               accent: accent,
-                              enabled: !busy,
+                              enabled: chipsEnabled,
                               onTap: () => _fanChip(d, on))),
                     ],
+                    if (_heaterChoices.isNotEmpty) const SizedBox(width: 4),
+                    SizedBox(
+                        width: 80,
+                        child: ScheduleChoiceChip(
+                            key: const Key('fan_steady_on'),
+                            label: 'home_fan_steady_on'.tr(),
+                            selected: !_fanChoiceNone && _fanChoice == null,
+                            accent: accent,
+                            enabled: chipsEnabled,
+                            onTap: () => _fanChip(null, on))),
                   ]),
+                  if (on) ...[
+                    const SizedBox(height: 8),
+                    Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Text('home_heater_locked_hint'.tr(),
+                            key: const Key('heater_locked_hint'),
+                            style: managementStyle(context,
+                                size: 14,
+                                color: context.glass.textTertiary))),
+                  ],
                 ])));
       case ScheduleDevice.led:
         if (_dimmable) {
@@ -799,6 +838,8 @@ class _DeviceControlSheetState extends ConsumerState<DeviceControlSheet> {
                 : null,
             initial: editing.single,
             initialPair: editing.pair,
+            coolDurations: ScheduleDevice.coolDurationsFor(
+                ref.watch(fan2TimerMaxMsProvider)),
             onChanged: (d) => setState(() => _draft = d)),
         const SizedBox(height: 24),
         _SheetCta(

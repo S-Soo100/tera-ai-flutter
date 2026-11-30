@@ -13,8 +13,19 @@ import 'package:vivanaut/features/my_cage/domain/actuator_state.dart';
 import 'package:vivanaut/features/my_cage/domain/device.dart';
 import 'package:vivanaut/features/my_cage/domain/telemetry_reading.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
+import 'package:vivanaut/shared/domain/fan_actuator.dart';
+import 'package:vivanaut/shared/services/fan_timer_notification_service.dart';
 
 const _deviceId = 'd1';
+
+class _RecordingNotifs extends FanTimerNotificationService {
+  final cancelled = <(String, FanActuator)>[];
+  @override
+  Future<void> cancelTimer(String deviceId,
+      {FanActuator actuator = FanActuator.ventilation}) async {
+    cancelled.add((deviceId, actuator));
+  }
+}
 
 TelemetryReading _reading({
   ActuatorState fan = ActuatorState.off,
@@ -48,10 +59,13 @@ Future<void> _pump(
   bool dimmable = false,
   List<RunningTimer> timers = const [],
   bool coolFanEnabled = true,
+  FanTimerNotificationService? timerNotifs,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (timerNotifs != null)
+          fanTimerNotificationServiceProvider.overrideWithValue(timerNotifs),
         coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
         heaterAvailableProvider.overrideWithValue(coolFanEnabled),
         runningTimersProvider.overrideWith((ref) async => timers),
@@ -82,6 +96,8 @@ Future<void> _pump(
 }
 
 void main() {
+  setUp(resetStaleHeaterCancelThrottle);
+
   testWidgets('타일 4개(환기팬·분무·냉각팬·LED) — 히터 꺼짐이면 히터팬 숨김', (tester) async {
     // 히터팬 타일은 사용자 지시로 평소 숨김(2026-09-04) — 켜짐/잠금일 때만
     // 나타난다(아래 테스트).
@@ -106,13 +122,57 @@ void main() {
     expect(find.byKey(DeviceControlSheet.segmentKey), findsNothing);
   });
 
-  testWidgets('냉각팬 꺼짐 보고 시 냉각팬 제어 시트(종료 칩)를 연다', (tester) async {
+  testWidgets('히터 꺼짐 보고 시 히터 제어 시트(시간 칩)를 연다', (tester) async {
     await _pump(tester, reading: _reading(fan2: ActuatorState.off));
     await tester.tap(find.byKey(CageControlGrid.coolFanKey));
     await tester.pumpAndSettle();
     expect(find.byKey(DeviceControlSheet.segmentKey), findsOneWidget);
-    expect(find.text('home_cooling_end_label'), findsOneWidget);
-    expect(find.byKey(const Key('fan_timer_30')), findsOneWidget);
+    expect(find.text('home_cooling_end_label'), findsNothing);
+    // 옛 허브(fan2_timer_max_ms 미보고) — 1시간·2시간·계속.
+    expect(find.byKey(const Key('fan_timer_60')), findsOneWidget);
+    expect(find.byKey(const Key('fan_steady_on')), findsOneWidget);
+  });
+
+  RunningTimer heaterTimer({Duration startedAgo = const Duration(hours: 1)}) =>
+      RunningTimer(
+          id: 'h',
+          deviceId: _deviceId,
+          actuatorLabelKey: FanActuator.cooling.labelKey,
+          durationMinutes: 360,
+          endsAt: DateTime.now().add(const Duration(hours: 6) - startedAgo));
+
+  testWidgets('히터 타이머 이력이 있어도 텔레메트리 꺼짐이면 카운트다운을 숨기고 완료 알림을 내린다(재부팅)',
+      (tester) async {
+    final notifs = _RecordingNotifs();
+    await _pump(tester,
+        reading: _reading(fan2: ActuatorState.off),
+        timers: [heaterTimer()],
+        timerNotifs: notifs);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('home_tile_on_with_fmt'), findsNothing);
+    expect(notifs.cancelled, [(_deviceId, FanActuator.cooling)]);
+  });
+
+  testWidgets('막 켠 히터(15초 안)는 꺼짐 보고가 늦은 것일 수 있어 알림을 내리지 않는다',
+      (tester) async {
+    final notifs = _RecordingNotifs();
+    await _pump(tester,
+        reading: _reading(fan2: ActuatorState.off),
+        timers: [heaterTimer(startedAgo: const Duration(seconds: 3))],
+        timerNotifs: notifs);
+    await tester.pump(const Duration(seconds: 1));
+    expect(notifs.cancelled, isEmpty);
+  });
+
+  testWidgets('켜진 히터 타이머 → 타일 카운트다운, 알림은 그대로', (tester) async {
+    final notifs = _RecordingNotifs();
+    await _pump(tester,
+        reading: _reading(fan2: ActuatorState.on),
+        timers: [heaterTimer()],
+        timerNotifs: notifs);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('home_tile_on_with_fmt'), findsOneWidget);
+    expect(notifs.cancelled, isEmpty);
   });
 
   testWidgets('LED 탭 → 제어 시트, 밝기 보드면 슬라이더(보고 75 → 시드 80), 닫기만 하면 명령 없음',

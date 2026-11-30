@@ -14,7 +14,7 @@ Color? scheduleDeviceColor(BuildContext context, ScheduleDevice? device) {
     // 분무는 40 아이콘 export·Figma 편집기(1107:9236)와 같은 #2E408C —
     // `deviceMist`(라이트 #2A97DB)가 아니라 [GlassPalette.humidAccent].
     ScheduleDevice.mist => glass.humidAccent,
-    ScheduleDevice.cool => glass.deviceCool,
+    ScheduleDevice.cool => glass.deviceHeat,
     ScheduleDevice.led => glass.deviceLed,
     ScheduleDevice.heater => glass.deviceHeat,
     null => null,

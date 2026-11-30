@@ -83,3 +83,17 @@ int notificationIdFor(
   }
   return hash & 0x7FFFFFFF;
 }
+
+/// 완료 알림 문구의 시간 부분 — i18n 키와 인자(최종 사양 2026-11-30 §6).
+/// 60분 이상은 시간(`6시간`), 나누어떨어지지 않으면 시간+분, 미만은 분.
+typedef FanDurationText = ({String key, List<String> args});
+
+FanDurationText fanDoneDurationText(int minutes) {
+  if (minutes < 60) {
+    return (key: 'notif_duration_minutes', args: ['$minutes']);
+  }
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (m == 0) return (key: 'notif_duration_hours', args: ['$h']);
+  return (key: 'notif_duration_hours_minutes', args: ['$h', '$m']);
+}

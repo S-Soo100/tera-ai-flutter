@@ -90,6 +90,15 @@ class Device {
   /// 비활성화한다. 버전 문자열로 판별하지 않는다(형식이 섞여 있다).
   bool get isHub => capabilities?['hub'] == true;
 
+  /// 히터(fan2) 타이머 상한 ms(`capabilities.fan2_timer_max_ms`, 허브 0.5.40+가
+  /// 텔레메트리로 보고 — 관훈님 4차 회신 2026-11-30). **int > 0만 인정**하고 그
+  /// 밖(없음·문자열·실수·0 이하)은 null = 옛 허브(2시간 상한)로 본다 — 잘못
+  /// 읽어 옛 허브에 12시간을 보이면 2시간에 꺼져 저체온이 된다.
+  int? get fan2TimerMaxMs {
+    final v = capabilities?['fan2_timer_max_ms'];
+    return v is int && v > 0 ? v : null;
+  }
+
   /// `relay` / `mosfet` / null(미보고).
   String? get boardType => capabilities?['board'] as String?;
 

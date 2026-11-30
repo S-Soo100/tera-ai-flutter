@@ -1,3 +1,4 @@
+import 'fan_timer_duration.dart';
 import 'schedule.dart';
 
 /// 예약 편집기가 다루는 시간 입력 종류 — Figma 1106:7234(환기팬·LED 시작/종료),
@@ -55,6 +56,11 @@ enum ScheduleDevice {
     };
   }
 
-  /// 냉각팬 종료 선택지(분) — Figma 1107:9131 "30분 뒤 / 1시간 뒤 / 2시간 뒤".
-  static const coolDurations = [30, 60, 120];
+  /// 히터(fan2) 예약 종료 선택지(분) — 시트 즉시 작동과 같은 규칙
+  /// ([FanTimerDuration.heaterChoices], 최종 사양 2026-11-30 §7). 옛 허브 60/120,
+  /// 새 허브 360/480/720 중 [fan2TimerMaxMs] 이하.
+  static List<int> coolDurationsFor(int? fan2TimerMaxMs) => [
+        for (final d in FanTimerDuration.heaterChoices(fan2TimerMaxMs))
+          d.minutes
+      ];
 }

@@ -63,7 +63,7 @@ Color controlEntryColor(ControlLogEntry e, GlassPalette glass) =>
         ? glass.deviceOff
         : switch (e.kind) {
             MarkerKind.fan => glass.deviceFan,
-            MarkerKind.cooling => glass.deviceCool,
+            MarkerKind.cooling => glass.deviceHeat,
             MarkerKind.mist => glass.deviceMist,
             MarkerKind.heater => glass.deviceHeat,
             MarkerKind.led => glass.deviceLed,

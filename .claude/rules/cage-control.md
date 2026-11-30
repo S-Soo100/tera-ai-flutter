@@ -42,7 +42,8 @@ paths:
 - LED 실상태는 `telemetry.led`/`led_brightness`만 본다. 구 펌웨어(`unavailable`)는 "모름"으로 그리고 켜기/끄기 버튼을 둘 다 내놓는다. 로컬 추측 금지.
 
 ## 팬 타이머
-- `fan_on` + `payload.duration_ms`(최대 2h). 자동 OFF는 펌웨어, 취소는 `fan_off`. 히터 타이머는 미지원.
+- `fan_on` + `payload.duration_ms`(최대 2h). 자동 OFF는 펌웨어, 취소는 `fan_off`. 릴레이 히터(`heater_on`) 타이머는 미지원.
+- **fan2 히터(전기장판, 허브 전용, 2026-11-30)**: `fan2_on` + `duration_ms`. 새 허브(`capabilities.fan2_timer_max_ms` int>0)는 6·8·12시간 중 상한 이하, 옛 허브는 1·2시간, 둘 다 + 계속(duration 없음). 기본은 가장 짧은 시간. 켤 때 확인 모달(계속은 연결 끊김 경고), 끄기는 확인 없음. **켜진 동안 시간 칩 잠금** — 타이머 중 시간 있는 `fan2_on`은 busy로 무시되고, 계속 중 시간 있는 on·타이머 중 시간 없는 on은 상태를 바꾼다. 허브 아닌 기기는 비활성(`heaterAvailableProvider`). 경위 `docs/superpowers/plans/2026-11-30-fan2-heater-timer.md`.
 - 진행 표시는 타일 부제 카운트다운이다. 홈 상단 타이머 칩(구 `RunningTimerChip`, 2026-11-21 코드 삭제)을 되살리지 않는다.
 - 남은 시간은 서버 상태가 아니라 `commands` 이력의 `issued_at + duration_ms`로 계산한다(`RunningTimer.fanTimerFrom`).
 - 미ACK(`pending`/`sent`) 명령은 발행 15초(`kCommandAckGrace`)까지만 인정한다. `sent`는 publish 성공일 뿐이고 단절 중 명령은 영영 전달되지 않는다.
