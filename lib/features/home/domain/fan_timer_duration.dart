@@ -42,9 +42,12 @@ enum FanTimerDuration {
     if (long.isNotEmpty) return long;
     // 상한이 6시간 미만으로 보고되면 "계속"만 남기지 않는다 — 자동으로 꺼지는
     // 짧은 타이머가 안전하다(메인 검증 2026-11-30).
-    return [
+    final short = [
       for (final d in const [h1, h2])
         if (d.minutes * 60000 <= fan2TimerMaxMs) d
     ];
+    // 1시간 미만 상한은 비정상 보고로 보고 옛 허브 기준(1·2시간)으로 둔다 —
+    // 빈 목록이면 "계속"만 남고 예약 편집기가 first에서 깨진다.
+    return short.isNotEmpty ? short : const [h1, h2];
   }
 }

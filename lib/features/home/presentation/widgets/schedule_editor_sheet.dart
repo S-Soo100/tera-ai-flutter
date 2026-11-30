@@ -305,7 +305,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
         _coolMinutes =
             _coolDurations.contains(minutes) ? minutes : null;
       } else if (pair == null) {
-        _coolMinutes = _coolDurations.first;
+        _coolMinutes = _coolDurations.firstOrNull;
       } else {
         // 기존 구간 길이가 지금 선택지에 있으면 그 칩, 아니면 미선택(고르기 전엔
         // 저장 불가) — 원본에 없는 값을 만들어 넣지 않는다.

@@ -47,6 +47,13 @@ void main() {
       expect(FanTimerDuration.heaterChoices(3600000), [FanTimerDuration.h1]);
     });
 
+    test('상한이 1시간 미만(비정상 보고)이면 빈 목록 대신 1·2시간', () {
+      expect(FanTimerDuration.heaterChoices(1800000),
+          [FanTimerDuration.h1, FanTimerDuration.h2]);
+      expect(FanTimerDuration.heaterChoices(1),
+          [FanTimerDuration.h1, FanTimerDuration.h2]);
+    });
+
     test('옛 허브(null) → 1·2시간', () {
       expect(FanTimerDuration.heaterChoices(null),
           [FanTimerDuration.h1, FanTimerDuration.h2]);
