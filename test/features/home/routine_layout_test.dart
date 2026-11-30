@@ -256,18 +256,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('냉각팬 편집기 — 종료 칩 111×44 @ y310, 반복 378/405', (tester) async {
+  testWidgets('히터 편집기(옛 허브) — 종료 칩 2개 169.5×44 @ y310, 반복 378/405',
+      (tester) async {
     await pump(tester, const []);
     await tester.tap(find.byKey(RoutineSettingsScreen.addKey));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('routine_device_cool')));
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.byKey(const Key('routine_after_30'))),
-        const Rect.fromLTWH(24, 310, 111, 44));
-    expect(tester.getRect(find.byKey(const Key('routine_after_60'))).left, 141);
-    expect(
-        tester.getRect(find.byKey(const Key('routine_after_120'))).left, 258);
-    expect(find.text('30분 뒤'), findsOneWidget);
+    // 최종 사양 2026-11-30: 옛 허브는 1시간·2시간. 칩 줄 폭·간격(6)은 그대로.
+    expect(tester.getRect(find.byKey(const Key('routine_after_60'))),
+        const Rect.fromLTWH(24, 310, 169.5, 44));
+    expect(tester.getRect(find.byKey(const Key('routine_after_120'))).left,
+        199.5);
+    expect(find.byKey(const Key('routine_after_30')), findsNothing);
+    expect(find.text('1시간 뒤'), findsOneWidget);
     expect(find.text('2시간 뒤'), findsOneWidget);
     expect(tester.getRect(find.text('반복')).top, 378);
     expect(tester.getRect(find.byKey(const Key('routine_day_1'))).top, 405);

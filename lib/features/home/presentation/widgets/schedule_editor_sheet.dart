@@ -78,21 +78,32 @@ Future<ScheduleEditorResult?> showScheduleEditor(
   ScheduleDevice? device,
   Schedule? initial,
   SchedulePair? initialPair,
+  List<int>? coolDurations,
 }) {
   assert(initial == null || initialPair == null);
   assert(device != null || initial != null || initialPair != null);
   return Navigator.of(context).push<ScheduleEditorResult>(MaterialPageRoute(
       builder: (_) => ScheduleEditorScreen(
-          device: device, initial: initial, initialPair: initialPair)));
+          device: device,
+          initial: initial,
+          initialPair: initialPair,
+          coolDurations: coolDurations)));
 }
 
 class ScheduleEditorScreen extends StatefulWidget {
   const ScheduleEditorScreen(
-      {super.key, this.device, this.initial, this.initialPair});
+      {super.key,
+      this.device,
+      this.initial,
+      this.initialPair,
+      this.coolDurations});
 
   final ScheduleDevice? device;
   final Schedule? initial;
   final SchedulePair? initialPair;
+
+  /// 히터 종료 선택지(분) — [ScheduleEditorBody.coolDurations].
+  final List<int>? coolDurations;
 
   @override
   State<ScheduleEditorScreen> createState() => _ScheduleEditorScreenState();
@@ -139,6 +150,7 @@ class _ScheduleEditorScreenState extends State<ScheduleEditorScreen> {
                             device: widget.device,
                             initial: widget.initial,
                             initialPair: widget.initialPair,
+                            coolDurations: widget.coolDurations,
                             onChanged: (d) => setState(() => _draft = d)))),
               ])),
           Positioned(
@@ -210,11 +222,17 @@ class ScheduleEditorBody extends StatefulWidget {
       this.device,
       this.initial,
       this.initialPair,
+      this.coolDurations,
       required this.onChanged});
 
   final ScheduleDevice? device;
   final Schedule? initial;
   final SchedulePair? initialPair;
+
+  /// 히터(fan2) 종료 선택지(분, [ScheduleDevice.coolDurationsFor]). 기기 상한을
+  /// 아는 쪽(시트·예약 화면)이 넘긴다. null이면 옛 허브 기준(1·2시간) — 모든
+  /// 허브가 지키는 상한이라 모르는 기기에 긴 시간을 보이지 않는다.
+  final List<int>? coolDurations;
   final ValueChanged<ScheduleDraft?> onChanged;
 
   @override
@@ -228,6 +246,9 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
   late final ScheduleClock _end;
   int? _coolMinutes;
   late final Set<int> _days;
+
+  List<int> get _coolDurations =>
+      widget.coolDurations ?? ScheduleDevice.coolDurationsFor(null);
 
   /// 분무 예약의 분사 시간. 새 예약은 5초. 옛 1/2/3초 예약을 열면 null(칩
   /// 미선택)이고 저장값을 그대로 둔다 — 고르기 전엔 원본에 없는 값을 만들어
@@ -282,17 +303,17 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
       if (singleCool) {
         final minutes = singleDurationMs ~/ 60000;
         _coolMinutes =
-            ScheduleDevice.coolDurations.contains(minutes) ? minutes : null;
+            _coolDurations.contains(minutes) ? minutes : null;
       } else if (pair == null) {
-        _coolMinutes = ScheduleDevice.coolDurations.first;
+        _coolMinutes = _coolDurations.first;
       } else {
-        // 기존 구간 길이가 30/60/120분이면 그 칩, 아니면 미선택(고르기 전엔
+        // 기존 구간 길이가 지금 선택지에 있으면 그 칩, 아니면 미선택(고르기 전엔
         // 저장 불가) — 원본에 없는 값을 만들어 넣지 않는다.
         final diff = ((pair.off.hour * 60 + pair.off.minute) -
                 (pair.on.hour * 60 + pair.on.minute)) %
             (24 * 60);
         _coolMinutes =
-            ScheduleDevice.coolDurations.contains(diff) ? diff : null;
+            _coolDurations.contains(diff) ? diff : null;
       }
     }
     if (_isMistPoint) {
@@ -449,7 +470,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
             label: 'routine_end'.tr(),
             gap: 8,
             child: Row(children: [
-              for (final (i, m) in ScheduleDevice.coolDurations.indexed) ...[
+              for (final (i, m) in _coolDurations.indexed) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
                     child: ScheduleChoiceChip(

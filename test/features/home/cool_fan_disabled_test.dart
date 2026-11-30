@@ -88,7 +88,8 @@ void main() {
     final sent = await _pumpSheet(tester, ActuatorState.on);
     expect(find.byKey(DeviceControlSheet.segmentKey), findsNothing);
     expect(find.text('home_cooling_end_label'), findsNothing);
-    expect(find.byKey(const Key('fan_timer_30')), findsNothing);
+    expect(find.byKey(const Key('fan_timer_60')), findsNothing);
+    expect(find.byKey(const Key('fan_steady_on')), findsNothing);
     expect(find.byKey(const Key('cool_fan_off_only_hint')), findsOneWidget);
     await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
     await tester.pump();
