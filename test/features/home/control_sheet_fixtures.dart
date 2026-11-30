@@ -111,6 +111,7 @@ List<Override> controlOverrides({
       deviceSettingsRepositoryProvider
           .overrideWithValue(settingsRepo ?? FakeDeviceSettingsRepo()),
       coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
+      heaterAvailableProvider.overrideWithValue(coolFanEnabled),
       currentDeviceIdProvider.overrideWith((ref) async => kTestDeviceId),
       telemetryStreamProvider.overrideWith(
           (ref, id) => telemetryStream ?? Stream.value(telemetry ?? reading())),

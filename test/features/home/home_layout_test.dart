@@ -79,6 +79,7 @@ Future<void> _pump(WidgetTester tester,
         // 냉각팬이 살아 있던 Figma 레이아웃을 검증한다 — 꺼 둔 상태는
         // cool_fan_disabled_test.dart.
         coolFanEnabledProvider.overrideWithValue(true),
+        heaterAvailableProvider.overrideWithValue(true),
         homeDeviceSetsProvider.overrideWith((ref) async {
           // 첫 조립은 바로 끝나고, 방아쇠가 당겨진 뒤의 재조립만 gate에서 멈춘다.
           final tick = ref.watch(_reloadTick);

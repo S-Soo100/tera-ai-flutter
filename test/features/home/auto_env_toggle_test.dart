@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vivanaut/features/home/presentation/home_control_providers.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/core/theme/glass_palette.dart';
 import 'package:vivanaut/features/home/domain/auto_env.dart';
@@ -46,7 +47,7 @@ class _Strings extends AssetLoader {
 Widget _localized(List<Override> overrides, Widget home) => ProviderScope(
     // 한 테스트에서 다시 그릴 때 이전 트리(열린 모달)를 물려받지 않게.
     key: UniqueKey(),
-    overrides: overrides,
+    overrides: [heaterAvailableProvider.overrideWithValue(true), ...overrides],
     child: EasyLocalization(
         supportedLocales: const [Locale('ko')],
         startLocale: const Locale('ko'),

@@ -160,6 +160,7 @@ Future<void> _pump(WidgetTester tester, _FakeRepo repo,
     ProviderScope(
       overrides: [
         coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
+        heaterAvailableProvider.overrideWithValue(coolFanEnabled),
         scheduleRepositoryProvider.overrideWithValue(repo),
         currentDeviceIdProvider.overrideWith((ref) async => 'd1'),
       ],

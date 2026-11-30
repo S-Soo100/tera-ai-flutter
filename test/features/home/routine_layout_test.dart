@@ -51,6 +51,7 @@ void main() {
           // 냉각팬이 살아 있던 Figma 레이아웃을 검증한다 — 꺼 둔 상태는
           // cool_fan_disabled_test.dart.
           coolFanEnabledProvider.overrideWithValue(true),
+          heaterAvailableProvider.overrideWithValue(true),
           scheduleRepositoryProvider.overrideWithValue(FakeScheduleRepo(items)),
           currentDeviceIdProvider.overrideWith((ref) async => 'd1'),
         ],

@@ -85,6 +85,11 @@ class Device {
   /// 자동으로 맞는다. 앱은 이 분기만 갖고 기다린다.
   bool get ledDimmable => capabilities?['led_dimmable'] == true;
 
+  /// 허브 보드 여부(`capabilities.hub`, 관훈님 회신 2026-11-30). fan2 단자의
+  /// 히터(전기장판)는 허브에만 달린다 — nano(+카메라) 기기는 히터 칸을
+  /// 비활성화한다. 버전 문자열로 판별하지 않는다(형식이 섞여 있다).
+  bool get isHub => capabilities?['hub'] == true;
+
   /// `relay` / `mosfet` / null(미보고).
   String? get boardType => capabilities?['board'] as String?;
 
