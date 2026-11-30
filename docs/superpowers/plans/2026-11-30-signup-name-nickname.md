@@ -29,7 +29,7 @@
 
 ### 1. DB — 마이그레이션 1개 (운영 적용은 사용자 승인 뒤, 앱보다 먼저)
 
-`supabase/migrations/20261130000000_signup_real_name_nickname.sql`
+`supabase/migrations/20261130000100_signup_real_name_nickname.sql` (같은 날 `20261130000000_user_profiles_block_is_admin.sql`이 먼저 적용된다)
 
 1. **`user_profiles.full_name text`** 컬럼 추가(nullable).
 2. **`handle_new_user` 교체** (`set search_path = ''`, 스키마 이름 붙임):
@@ -93,9 +93,9 @@
 |---|---|
 | 트리거는 signUp(인증 전) 때 돌고 metadata가 들어 있다 | 확인 |
 | anon이 public 함수를 실행할 수 있다 | 확인(`pg_default_acl`) |
-| AFTER INSERT 트리거 안에서 `auth.users` metadata를 고칠 수 있고, 첫 세션 JWT에 `real_name`이 없다 | 미확인 → 격리 DB |
-| 미인증 재가입 때 GoTrue가 기존 행을 UPDATE한다 | 미확인 → 격리 DB |
-| 가드가 23505를 내면 PostgREST가 앱에 `code: 23505`로 전달한다 | 미확인 → 격리 DB |
+| AFTER INSERT 트리거 안에서 `auth.users` metadata를 고칠 수 있고, 첫 세션 JWT에 `real_name`이 없다 | 확인(로컬 격리 DB 2026-11-30) |
+| 미인증 재가입 때 GoTrue가 기존 행을 UPDATE한다 | **아니다**(로컬 GoTrue v2.186.0) — 첫 가입의 비밀번호·닉네임·이름이 그대로 남는다. 동기화 트리거는 안전망으로 둔다 |
+| 가드가 23505를 내면 PostgREST가 앱에 `code: 23505`로 전달한다 | 확인(409, code 23505) |
 
 ## 실패 시나리오
 
@@ -120,3 +120,17 @@
 - **U3** 이름 30자 상한.
 - **U4** 개인정보 처리방침에 "이름" 추가, 탈퇴 시 실명 파기(지금은 소프트 삭제라 30일 이상 남는다 — terra-server 탈퇴 경로에서 `full_name` null 처리를 서버팀에 요청할지).
 - **U5** 실명을 앱에서 보고 고치는 화면(내 계정)이 필요한지. 없으면 가입 때 오타는 고객지원으로만 고친다. 기존 약 53명은 이름이 비어 있다.
+
+## 격리 검증 결과 (2026-11-30, 로컬 Supabase CLI 2.75.0 · GoTrue v2.186.0 · 포트 563xx)
+
+운영에서 SELECT로 읽은 `user_profiles` 정의(컬럼·RLS 4개·전 컬럼 INSERT/UPDATE 권한·`handle_new_user`·`public_profiles`·`community_is_admin`)를 재현한 뒤 두 마이그레이션을 적용했다.
+
+| 시나리오 | 결과 |
+|---|---|
+| ① 정상 가입 | display_name·full_name 앞뒤 공백 제거해 저장. DB metadata·인증 뒤 JWT에 `real_name` 없음. 본인 SELECT로 full_name 보임, `public_profiles`엔 3컬럼뿐. 단, signUp **응답 본문**의 user_metadata에는 보낸 값이 그대로 돌아온다(요청한 본인에게만) |
+| ② 미인증 재가입 | GoTrue가 행을 바꾸지 않아 첫 값 유지(비밀번호 포함, 기존 동작) |
+| ③ 활성 계정과 같은 닉네임 | RPC false(공백·빈 값 포함), 본인은 true. 직결 UPDATE 409/23505. 공백만 바꾼 자기 닉네임·다른 컬럼만 저장은 통과. 확인과 가입 사이 경합은 가입 500(code 23505) |
+| ④ 미인증·탈퇴 계정 닉네임 | RPC true, 다른 계정이 UPDATE로 가져갈 수 있음 |
+| is_admin | 수정 전: 자기 행 UPDATE와 DELETE 후 INSERT 둘 다로 관리자 승격 재현. 수정 뒤: 둘 다 403/42501, 일반 프로필 저장·SQL 관리자 지정 통과. 운영 is_admin=true 행 0개 |
+| 권한 | anon이 `is_active_account` 호출 401, 트리거 함수 RPC 노출 없음 |
+| 되돌리기 | 머리 주석 SQL 실행 → 트리거 `on_auth_user_created`만 남고 가입 정상. 다시 적용(멱등) 정상 |
