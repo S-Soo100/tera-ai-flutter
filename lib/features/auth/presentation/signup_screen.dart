@@ -111,6 +111,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     decoration: InputDecoration(
                       labelText: 'auth_real_name'.tr(),
                       helperText: 'auth_real_name_helper'.tr(),
+                      // 13 mini(폭 360)에서 한 줄이면 말줄임으로 잘린다.
+                      helperMaxLines: 2,
                       prefixIcon: const Icon(Icons.badge_outlined),
                     ),
                     textInputAction: TextInputAction.next,
