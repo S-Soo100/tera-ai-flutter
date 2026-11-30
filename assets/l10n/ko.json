@@ -1041,7 +1041,7 @@
   "device_state_running": "작동 중",
   "home_fan_duration_label": "작동 시간",
   "home_mist_duration_label": "분무 시간",
-  "home_heater_spec_hint": "권장 사양: 5V 2A (10W) 온열매트",
+  "home_heater_spec_hint": "권장 사양: 5V/2A (10W) 온열매트",
   "home_heater_confirm_timer": "온열매트를 {} 켤까요? 과열은 개체에 위험하니 온도 변화를 지켜봐 주세요.",
   "home_heater_confirm_steady": "온열매트를 계속 켤까요? 과열은 개체에 위험하니 온도 변화를 지켜봐 주세요.",
   "home_heater_confirm_steady_detail": "끌 때까지 계속 켜져 있어요. 기기 연결이 끊기면 앱에서 끌 수 없어요.",
