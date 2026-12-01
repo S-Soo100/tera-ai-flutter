@@ -166,3 +166,5 @@ INTERNET, ACCESS_NETWORK_STATE, BLUETOOTH_SCAN(`neverForLocation`)·CONNECT, BLU
 - 테스트 트랙: https://support.google.com/googleplay/android-developer/answer/9845334 , 개인 계정 테스트 요건 https://support.google.com/googleplay/android-developer/answer/14151465
 - 정확한 알람: https://support.google.com/googleplay/android-developer/answer/16558241
 - developer verification: https://developer.android.com/developer-verification/guides
+
+- **2026-12-01 개인정보처리방침 개정(이름 실명 추가):** 앱 0.190.0부터 가입 때 실명을 받아 처리방침 제2조 앱 회원 항목에 "이름(실명)"·비공개 안내를 넣고 시행일을 12-01로, 계정 삭제 페이지 계정 정보에도 이름을 넣었다(홈페이지 `500ab10`, 운영 확인). Play 데이터 보안은 "이름"이 이미 필수·앱 기능·계정 관리로 신고돼 있어 바꾸지 않았다. Apple 앱 개인정보에는 같은 날 "이름"을 추가했다.
