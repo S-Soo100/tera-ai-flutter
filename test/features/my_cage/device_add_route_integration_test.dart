@@ -351,4 +351,102 @@ void main() {
     expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
     expect(find.text('device_add_group_error'.tr()), findsNothing);
   });
+
+
+  // 허브(2026-11-30): 카메라 행 1 + 사육장 행 1, cameras.device_id로 잇는다.
+  // BLE 등록 결과는 카메라 하나뿐이라 Route가 짝을 찾아 함께 묶는다.
+  void hubRows({String? deviceGroup, String? cameraGroup}) {
+    server.devices
+        .add({'id': 'D-hub', 'name': '허브 1', 'enclosure_id': deviceGroup});
+    server.cameras.add({
+      'id': 'C-new',
+      'name': '허브 1',
+      'enclosure_id': cameraGroup,
+      'device_id': 'D-hub'
+    });
+  }
+
+  testWidgets('hub pair creates group with both keys', (tester) async {
+    hubRows();
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(saves(), hasLength(1));
+    final save = saves().single;
+    expect(save['p_group_id'], isNull);
+    expect(save['p_name'], isNull, reason: '서버 기본 이름');
+    expect(save['p_device_id'], 'D-hub');
+    expect(save['p_camera_id'], 'C-new');
+    expect(
+        save['p_expected_members'],
+        unorderedEquals([
+          {'kind': 'device', 'id': 'D-hub', 'group_id': null},
+          {'kind': 'camera', 'id': 'C-new', 'group_id': null},
+        ]));
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(server.groupOf('camera', 'C-new'), 'g-new-1');
+    expect(stateOf(tester).groupId, 'g-new-1');
+    expect(stateOf(tester).groupError, isFalse);
+    expect(stateOf(tester).groupSettled, isTrue);
+    // 허브는 합류 카드를 띄우지 않고 결과 화면에 도마뱀 등록을 권한다.
+    expect(find.byKey(const Key('device_add_join')), findsNothing);
+    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hub pair one side grouped joins that group', (tester) async {
+    server.enclosures.add({'id': 'g1', 'name': '마뱀이네 집'});
+    server.pets.add({'id': 'P1', 'name': '꼬꼬', 'enclosure_id': 'g1'});
+    hubRows(deviceGroup: 'g1');
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(saves(), hasLength(1));
+    final save = saves().single;
+    expect(save['p_group_id'], 'g1');
+    expect(save['p_device_id'], 'D-hub');
+    expect(save['p_camera_id'], 'C-new');
+    expect(save['p_pet_id'], 'P1', reason: '그 그룹의 도마뱀은 그대로');
+    expect(
+        save['p_expected_members'],
+        unorderedEquals([
+          {'kind': 'device', 'id': 'D-hub', 'group_id': 'g1'},
+          {'kind': 'pet', 'id': 'P1', 'group_id': 'g1'},
+          {'kind': 'camera', 'id': 'C-new', 'group_id': null},
+        ]));
+    expect(server.groupOf('device', 'D-hub'), 'g1');
+    expect(server.groupOf('camera', 'C-new'), 'g1');
+    expect(server.groupOf('pet', 'P1'), 'g1');
+    expect(stateOf(tester).groupId, 'g1');
+    expect(stateOf(tester).groupError, isFalse);
+    expect(find.byKey(const Key('device_add_join')), findsNothing);
+  });
+
+  testWidgets('hub pair in different groups stays as is', (tester) async {
+    server.enclosures
+      ..add({'id': 'g1', 'name': '마뱀이네 집'})
+      ..add({'id': 'g2', 'name': '둘째네 집'});
+    hubRows(deviceGroup: 'g1', cameraGroup: 'g2');
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(saves(), isEmpty);
+    expect(stateOf(tester).groupId, isNull);
+    expect(stateOf(tester).groupError, isFalse);
+  });
+
+  testWidgets('single camera without pair returns null', (tester) async {
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(server.rpcCalls, isEmpty);
+    expect(stateOf(tester).groupId, isNull);
+    expect(stateOf(tester).groupError, isFalse);
+    expect(stateOf(tester).groupSettled, isTrue);
+    expect(find.text('device_add_group_error'.tr()), findsNothing);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
+  });
 }

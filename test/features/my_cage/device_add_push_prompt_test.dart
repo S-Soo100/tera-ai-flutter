@@ -33,6 +33,7 @@ void main() {
   DeviceAddState results(Map<String, DeviceAddResult> r) =>
       DeviceAddState(
           step: DeviceAddStep.results,
+          groupSettled: true,
           candidates: const [device, camera],
           results: r);
 

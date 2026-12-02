@@ -1363,4 +1363,84 @@ void main() {
       await settle(); // 해제 뒤 state= 이면 여기서 예외
     });
   });
+
+  // 허브(2026-11-30): BLE 등록 결과가 카메라 1개뿐이어도 자동 묶기를 부른다 —
+  // 짝 사육장 행을 찾아 함께 묶는 판단은 Route가 한다.
+  group('허브 자동 묶기', () {
+    late List<Map<PairTargetKind, String>> calls;
+    DeviceAddFlowController build(
+            Future<String?> Function(Map<PairTargetKind, String>) group) =>
+        DeviceAddFlowController(
+            gateway: gateway,
+            accountId: 'owner',
+            isCurrent: () => active,
+            token: () => 'jwt',
+            namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+            names: () async => [],
+            confirm: (kind, id) async => '${kind.name}-uuid',
+            saveCredentials: (ssid, password) async {},
+            readCredentials: () async => {},
+            autoGroup: (owner, ids) async {
+              calls.add(ids);
+              return group(ids);
+            });
+    setUp(() {
+      controller.dispose();
+      calls = [];
+    });
+
+    test('single camera auto group sets groupId', () async {
+      controller = build((_) async => 'hub-group');
+      expect(controller.state.groupSettled, isFalse);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(calls, [
+        {PairTargetKind.camera: 'camera-uuid'}
+      ]);
+      expect(controller.state.groupId, 'hub-group');
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+      expect(controller.state.busy, isFalse);
+    });
+
+    test('single camera null keeps no error', () async {
+      controller = build((_) async => null);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(calls, hasLength(1));
+      expect(controller.state.groupId, isNull);
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+      controller.dispose();
+
+      // 예외가 나도 카메라 1개 경로는 '다시 묶기'를 띄우지 않는다.
+      controller = build((_) async => throw StateError('load failed'));
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(controller.state.groupId, isNull);
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+      expect(controller.state.busy, isFalse);
+    });
+
+    test('single device skips auto group', () async {
+      controller = build((_) async => 'unexpected');
+      controller.select(device);
+      await controller.connect('home', 'password');
+      expect(calls, isEmpty);
+      expect(controller.state.groupId, isNull);
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+    });
+
+    test('두 기기 묶기 실패는 지금처럼 groupError, 판정은 끝난다', () async {
+      controller = build((_) async => throw StateError('save failed'));
+      controller.select(device);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(calls.single.length, 2);
+      expect(controller.state.groupError, isTrue);
+      expect(controller.state.groupSettled, isTrue);
+    });
+  });
 }

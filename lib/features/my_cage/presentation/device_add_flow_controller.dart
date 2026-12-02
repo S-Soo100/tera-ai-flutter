@@ -514,8 +514,12 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
               : 1);
     if (pending.isEmpty) return;
     final remember = state.remember;
-    state =
-        state.copyWith(step: DeviceAddStep.connecting, busy: true, ssid: ssid);
+    // 이번 연결의 묶기 판정을 새로 한다 — 합류 카드는 판정이 끝난 뒤에 뜬다.
+    state = state.copyWith(
+        step: DeviceAddStep.connecting,
+        busy: true,
+        ssid: ssid,
+        groupSettled: false);
     try {
       final names = await _names();
       if (!_active) return;
@@ -628,14 +632,24 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
       } catch (_) {/* Read failure cannot turn into a re-pair. */}
     }
     if (!_active) return confirmed;
-    state = state.copyWith(results: Map.unmodifiable(results), busy: false);
+    // 새로 확인된 기기가 있으면 묶기를 다시 판정한다(합류 카드도 그 뒤).
+    state = state.copyWith(
+        results: Map.unmodifiable(results),
+        busy: false,
+        groupSettled: confirmed ? false : null);
     await groupConfirmed();
     return confirmed;
   }
 
+  /// 새로 등록한 기기를 묶는다. 어느 길로 끝나든 [DeviceAddState.groupSettled]를
+  /// 참으로 둔다 — 합류 카드가 그 뒤에 판정한다.
   Future<void> groupConfirmed() async {
+    if (!_active) return;
     // 네트워크 관리는 등록하지 않는다 — 묶을 새 기기가 없다.
-    if (!_active || state.groupId != null || _network != null) return;
+    if (state.groupId != null || _network != null) {
+      _settleGroup();
+      return;
+    }
     // 새로 등록한 기기끼리만 묶는다. Wi-Fi만 바꾼 카메라는 이미 제 사육
     // 환경이 있을 수 있어 자동으로 옮기지 않는다.
     final ids = <PairTargetKind, String>{
@@ -643,16 +657,38 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
         if (e.value.outcome == DeviceAddOutcome.registered)
           if (e.value.registeredId case final id?) e.value.candidate.kind: id
     };
-    if (ids.length != 2) return;
+    // 카메라 하나뿐이면 허브일 수 있다 — 짝 사육장 행과 묶을지는 Route가
+    // 판단하고, 짝이 없으면 null이 온다(2026-11-30). 사육장 하나는 부르지
+    // 않는다(nano 흐름 그대로).
+    final singleCamera =
+        ids.length == 1 && ids.containsKey(PairTargetKind.camera);
+    if (ids.length != 2 && !singleCamera) {
+      _settleGroup();
+      return;
+    }
     state = state.copyWith(busy: true, groupError: false);
     try {
       final groupId = await _group(_account, Map.unmodifiable(ids));
       if (_active) {
-        state =
-            state.copyWith(groupId: groupId, busy: false, groupError: false);
+        state = state.copyWith(
+            groupId: groupId,
+            busy: false,
+            groupError: false,
+            groupSettled: true);
       }
     } catch (_) {
-      if (_active) state = state.copyWith(busy: false, groupError: true);
+      // 카메라 하나 경로의 실패는 '다시 묶기'를 띄우지 않는다 — 단독 카메라
+      // 결과 화면(이어 추가·기존 연결)이 그대로 남는다.
+      if (_active) {
+        state = state.copyWith(
+            busy: false, groupError: !singleCamera, groupSettled: true);
+      }
+    }
+  }
+
+  void _settleGroup() {
+    if (_active && !state.groupSettled) {
+      state = state.copyWith(groupSettled: true);
     }
   }
 

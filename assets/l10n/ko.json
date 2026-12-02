@@ -83,6 +83,8 @@
   "device_add_selected_network": "선택한 네트워크: {}",
   "device_add_device_done": "사육장 추가완료",
   "device_add_camera_done": "카메라 추가완료",
+  "device_add_hub_done": "허브를 등록했어요",
+  "device_add_hub_done_subtitle": "사육장과 카메라를 한 그룹에 묶었어요",
   "device_add_done_subtitle": "이 사육 환경에서 지낼 도마뱀을 등록해 주세요",
   "device_add_joined_subtitle": "기존 사육 환경에 연결했어요",
   "device_add_continue_camera_subtitle": "이어서 카메라를 추가해 주세요",

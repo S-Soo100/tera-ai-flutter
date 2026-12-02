@@ -218,6 +218,7 @@ class DeviceAddState {
       this.activePhysicalId,
       this.groupId,
       this.groupError = false,
+      this.groupSettled = false,
       this.registered = const {},
       this.matched = const {},
       this.targetGone = false,
@@ -246,6 +247,11 @@ class DeviceAddState {
   final bool busy, remember, showPassword, groupError;
   final String ssid;
   final String? errorKey, activePhysicalId, groupId;
+
+  /// 이번 등록의 자동 묶기 판정이 끝났다(묶었든, 안 묶기로 했든, 실패했든).
+  /// 합류 카드는 이 값이 참이 된 뒤에 판정한다 — 허브는 카메라 하나만 등록돼도
+  /// Route가 짝 사육장과 묶으므로 그 결과를 보고 카드를 생략한다(2026-11-30).
+  final bool groupSettled;
 
   /// 이 폰이 등록해 계정에 남아 있는 기기의 BLE 주소 — 목록에 '이미 등록됨'.
   final Set<String> registered;
@@ -299,6 +305,7 @@ class DeviceAddState {
           String? activePhysicalId,
           String? groupId,
           bool? groupError,
+          bool? groupSettled,
           Set<String>? registered,
           Set<String>? matched,
           bool? targetGone,
@@ -320,6 +327,7 @@ class DeviceAddState {
           activePhysicalId: activePhysicalId,
           groupId: groupId ?? this.groupId,
           groupError: groupError ?? this.groupError,
+          groupSettled: groupSettled ?? this.groupSettled,
           registered: registered ?? this.registered,
           matched: matched ?? this.matched,
           targetGone: targetGone ?? this.targetGone,
@@ -382,7 +390,9 @@ abstract interface class DeviceAddGateway {
   Future<void> dispose();
 }
 
-typedef DeviceAddAutoGroup = Future<String> Function(
+/// 새로 등록한 기기를 한 그룹으로 묶고 그 그룹 id를 돌려준다. 묶지 않기로
+/// 했으면(카메라 1개인데 허브 짝이 없음 등) null.
+typedef DeviceAddAutoGroup = Future<String?> Function(
     String accountId, Map<PairTargetKind, String> registeredIds);
 
 /// 검색을 시작하지 못한 이유 — 유저가 할 일이 다르다(2026-09-25).

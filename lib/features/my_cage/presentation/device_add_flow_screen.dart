@@ -108,7 +108,9 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
 
   /// 단독 성공 뒤 반대 종류 기기만 있는 그룹이 딱 하나면 합류 카드(Figma
   /// 990:7508)를 한 번 띄운다 — 2026-09-16 사용자 결정. 여러 개면 기존
-  /// '기존 기기와 연결'(그룹 편집기) 경로.
+  /// '기존 기기와 연결'(그룹 편집기) 경로. 자동 묶기 판정이 끝난 뒤에 부른다
+  /// (`groupSettled`). 이미 묶였거나 새 기기가 허브면 띄우지 않는다 — 허브는
+  /// 사육장 기기를 품고 있어 다른 사육장과 합칠 수 없다(2026-11-30).
   bool _joinPrompted = false;
   String? _joinedGroupId;
   bool _joinedGroupHasPet = false;
@@ -118,7 +120,9 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     final registered = state.results.values
         .where((r) => r.outcome == DeviceAddOutcome.registered)
         .toList();
-    if (_joinPrompted || registered.length != 1) return;
+    if (_joinPrompted || registered.length != 1 || state.groupId != null) {
+      return;
+    }
     _joinPrompted = true;
     final result = registered.single;
     final newKind = result.candidate.kind == PairTargetKind.device
@@ -127,24 +131,30 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     final otherKind = newKind == ManagementKind.device
         ? ManagementKind.camera
         : ManagementKind.device;
+    final newKey = ManagementKey(kind: newKind, id: result.registeredId!);
     final ManagementInventory inventory;
     try {
       inventory = await ref.read(managementInventoryProvider.future);
     } catch (_) {
       return;
     }
-    if (!mounted) return;
+    if (!mounted || inventory.pairOf(newKey) != null) return;
+    // 표시 기준(허브는 카메라 행 하나)으로 본다. 허브가 든 그룹은 사육장·카메라
+    // 자리가 모두 찼으니 후보가 아니다.
     final candidates = [
       for (final g in inventory.groups)
-        if (inventory.members(g.id).any((i) => i.key.kind == otherKind) &&
-            !inventory.members(g.id).any((i) => i.key.kind == newKind))
+        if (inventory.displayMembers(g.id) case final shown
+            when shown.any((i) => i.key.kind == otherKind) &&
+                !shown.any((i) => i.key.kind == newKind) &&
+                !shown.any((i) =>
+                    i.key.kind == ManagementKind.camera && i.isPairedHub))
           g
     ];
     if (candidates.length != 1) return;
     final group = candidates.single;
-    final other =
-        inventory.members(group.id).firstWhere((i) => i.key.kind == otherKind);
-    final newKey = ManagementKey(kind: newKind, id: result.registeredId!);
+    final other = inventory
+        .displayMembers(group.id)
+        .firstWhere((i) => i.key.kind == otherKind);
     // BLE 광고 이름("terra-iot")이 아니라 등록한 이름("사육장 5")을 보인다.
     final newName = result.registeredName ?? result.candidate.name;
     final deviceName = newKind == ManagementKind.device ? newName : other.name;
@@ -310,10 +320,13 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
       }
     });
     ref.listen(deviceAddFlowProvider(_key), (previous, next) {
-      if (next.step == DeviceAddStep.results) {
+      // 자동 묶기 판정(groupSettled)이 끝난 뒤에만 — 허브는 카메라 하나만
+      // 등록돼도 짝 사육장과 묶이므로 그 결과를 보고 합류 카드를 정한다.
+      if (next.step == DeviceAddStep.results && next.groupSettled) {
+        final settledNow = previous?.groupSettled != true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
-          await _maybeOfferJoin(next);
+          if (settledNow) await _maybeOfferJoin(next);
           // 사육장 등록 직후 알림 권한(2026-09-18 사용자 추가) — 합류 확인이
           // 끝난 뒤 결과 화면 위에서 묻는다. 권한이 이미 있으면 flow가 건너뛴다.
           final deviceRegistered = next.results.values.any((r) =>
@@ -910,13 +923,17 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     final retry = state.results.values.any((r) => r.canRetry);
     final pending = state.results.values
         .any((r) => r.outcome == DeviceAddOutcome.registrationPending);
+    // 허브: 카메라 하나만 등록됐어도 짝 사육장과 한 그룹에 묶였다(2026-11-30).
+    final hubDone = confirmed == 1 && state.groupId != null;
     final titleKey = confirmed == 2
         ? 'device_add_both_done'
-        : confirmed == 1
-            ? (isNew(PairTargetKind.device)
-                ? 'device_add_device_done'
-                : 'device_add_camera_done')
-            : 'device_add_results';
+        : hubDone
+            ? 'device_add_hub_done'
+            : confirmed == 1
+                ? (isNew(PairTargetKind.device)
+                    ? 'device_add_device_done'
+                    : 'device_add_camera_done')
+                : 'device_add_results';
     final topBar = state.results.values.any((r) => !_succeeded(r));
     final body = [
       // Figma 982:3643 — 체크 64 y308(상단바 없음: 62+16+230), 제목 y396(+24),
@@ -946,13 +963,15 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
       // 뜨면 모순된다(2026-09-22).
       if (!retry && !pending && !updated && confirmed > 0 && !state.groupError)
         Text(
-            (_joinedGroupId != null && _joinedGroupHasPet
-                    ? 'device_add_joined_subtitle'
-                    : confirmed == 2 || _joinedGroupId != null
-                        ? 'device_add_done_subtitle'
-                        : isNew(PairTargetKind.device)
-                            ? 'device_add_continue_camera_subtitle'
-                            : 'device_add_continue_device_subtitle')
+            (hubDone
+                    ? 'device_add_hub_done_subtitle'
+                    : _joinedGroupId != null && _joinedGroupHasPet
+                        ? 'device_add_joined_subtitle'
+                        : confirmed == 2 || _joinedGroupId != null
+                            ? 'device_add_done_subtitle'
+                            : isNew(PairTargetKind.device)
+                                ? 'device_add_continue_camera_subtitle'
+                                : 'device_add_continue_device_subtitle')
                 .tr(),
             textAlign: TextAlign.center,
             style: managementStyle(context, color: context.glass.bodySecondary)
@@ -962,7 +981,7 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
       // Wi-Fi만 바꾼 카메라와 섞여도 새로 등록한 기기는 기존 사육 환경에
       // 연결할 수 있어야 한다 — 안 그러면 '나중에 하기'만 남는다(2026-09-21).
       // 카메라는 자동으로 옮기지 않는다(사용자가 환경을 고른다).
-      if (confirmed == 1 && !pending && _joinedGroupId == null)
+      if (confirmed == 1 && !pending && _joinedGroupId == null && !hubDone)
         _PairingTextButton(
             key: const Key('device_add_link_existing'),
             onPressed: state.busy
@@ -1006,7 +1025,11 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
         ManagementButton(
             label: 'device_add_retry_group'.tr(),
             onPressed: state.busy ? null : controller.groupConfirmed),
-      if (confirmed == 1 && !pending && !updated && _joinedGroupId == null)
+      if (confirmed == 1 &&
+          !pending &&
+          !updated &&
+          _joinedGroupId == null &&
+          !hubDone)
         ManagementButton(
             key: const Key('device_add_continue_kind'),
             label: (isNew(PairTargetKind.device)
@@ -1015,6 +1038,7 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
                 .tr(),
             onPressed: state.busy ? null : controller.continueAdding),
       if ((confirmed == 2 && !state.groupError) ||
+          hubDone ||
           (_joinedGroupId != null && !_joinedGroupHasPet))
         ManagementButton(
             key: const Key('device_add_pet'),

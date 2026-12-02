@@ -345,7 +345,8 @@ void main() {
     final c = await pump(tester,
         const DeviceAddState(step: DeviceAddStep.connecting, ssid: 'home'),
         overrides: joinOverrides(rpcCalls));
-    c.set(const DeviceAddState(step: DeviceAddStep.results, results: {
+    c.set(const DeviceAddState(
+        step: DeviceAddStep.results, groupSettled: true, results: {
       'physical-b': DeviceAddResult(
           candidate: camera,
           outcome: DeviceAddOutcome.registered,
@@ -402,7 +403,8 @@ void main() {
           managementInventoryProvider.overrideWith((ref) async =>
               ManagementInventory(groups: const [], items: const [])),
         ]);
-    c.set(const DeviceAddState(step: DeviceAddStep.results, results: {
+    c.set(const DeviceAddState(
+        step: DeviceAddStep.results, groupSettled: true, results: {
       'physical-b': DeviceAddResult(
           candidate: camera,
           outcome: DeviceAddOutcome.registered,
@@ -429,7 +431,8 @@ void main() {
           managementMutationCompletedProvider
               .overrideWithValue(() => refreshed++),
         ]);
-    c.set(const DeviceAddState(step: DeviceAddStep.results, results: {
+    c.set(const DeviceAddState(
+        step: DeviceAddStep.results, groupSettled: true, results: {
       'physical-b': DeviceAddResult(
           candidate: camera,
           outcome: DeviceAddOutcome.registered,

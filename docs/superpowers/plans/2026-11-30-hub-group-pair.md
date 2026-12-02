@@ -181,11 +181,11 @@
   - 기존 테스트 '카메라만 등록 → 따로 사용 → 사육장 이어 추가'(`device_add_route_integration_test.dart:316` 부근)는 짝이 없으면 지금과 같은 흐름이어야 한다.
 - Acceptance: 아래 테스트와 기존 device_add 테스트 전부 통과.
 
-- [ ] Step 1: 실패 테스트 — controller: `single camera auto group sets groupId`, `single camera null keeps no error`, `single device skips auto group`(autoGroup 호출 0). route: `hub pair creates group with both keys`, `hub pair one side grouped joins that group`, `single camera without pair returns null`(rpc 호출 0). screen: `hub result shows pet button not continue`, `join card waits for settle and skips hub`
-- [ ] Step 2: 실패 확인 `flutter test test/features/my_cage/device_add_flow_test.dart test/features/my_cage/device_add_route_integration_test.dart test/features/my_cage/device_add_flow_screen_test.dart`
-- [ ] Step 3: 구현
-- [ ] Step 4: 통과 + `flutter test test/features/my_cage/`
-- [ ] Step 5: 커밋 `feat(my_cage): 허브를 등록하면 사육장과 함께 새 그룹으로`
+- [x] Step 1: 실패 테스트 — controller: `single camera auto group sets groupId`, `single camera null keeps no error`, `single device skips auto group`(autoGroup 호출 0). route: `hub pair creates group with both keys`, `hub pair one side grouped joins that group`, `single camera without pair returns null`(rpc 호출 0). screen: `hub result shows pet button not continue`, `join card waits for settle and skips hub`
+- [x] Step 2: 실패 확인 `flutter test test/features/my_cage/device_add_flow_test.dart test/features/my_cage/device_add_route_integration_test.dart test/features/my_cage/device_add_flow_screen_test.dart`
+- [x] Step 3: 구현
+- [x] Step 4: 통과 + `flutter test test/features/my_cage/`
+- [x] Step 5: 커밋 `feat(my_cage): 허브를 등록하면 사육장과 함께 새 그룹으로`
 
 ### Task 5: `group_slot_taken` 안내와 [새 그룹 만들기]
 
