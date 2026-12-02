@@ -78,6 +78,30 @@ class _GroupEditorBody extends ConsumerWidget {
   bool _isHubDevice(ManagementKey key) =>
       key.kind == ManagementKind.device &&
       (inventory.item(key)?.isPairedHub ?? false);
+
+  /// 서버가 "그룹에 같은 종류 자리가 찼다"고 거절한 실패 키.
+  static const _slotTakenKeys = {
+    'management_slot_taken_device',
+    'management_slot_taken_camera',
+    'management_slot_taken',
+  };
+
+  /// 자리가 찬 그룹에 넣으려던 기기 — 원래 이 그룹이 아니던 사육장·카메라
+  /// 키. 허브면 대표 카메라 키, 아니면 첫 키. 없으면 null(빈 새 그룹).
+  ManagementKey? _newGroupItem(GroupEditDraft draft) {
+    final incoming = draft.members
+        .where((key) =>
+            (key.kind == ManagementKind.device ||
+                key.kind == ManagementKind.camera) &&
+            draft.expectedGroups[key] != draft.groupId)
+        .toList();
+    for (final key in incoming) {
+      final partner = inventory.pairOf(key);
+      if (partner == null) continue;
+      return key.kind == ManagementKind.camera ? key : partner.key;
+    }
+    return incoming.firstOrNull;
+  }
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(groupEditorControllerProvider);
@@ -380,6 +404,24 @@ class _GroupEditorBody extends ConsumerWidget {
                                         style: managementStyle(context,
                                             size: 14,
                                             color: context.glass.navSelected))),
+                              if (_slotTakenKeys.contains(draft.errorKey))
+                                Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton(
+                                        key: const Key(
+                                            'management_new_group_with_item'),
+                                        onPressed: draft.saving
+                                            ? null
+                                            : () => context.pushReplacement(
+                                                '/groups/new',
+                                                extra: _newGroupItem(draft)),
+                                        child: Text(
+                                            'management_new_group_with_item'
+                                                .tr(),
+                                            style: managementStyle(context,
+                                                weight: FontWeight.w600,
+                                                color: context
+                                                    .glass.navSelected)))),
                             ]),
                         if (floatingSelection)
                           Positioned(

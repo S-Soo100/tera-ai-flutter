@@ -275,6 +275,56 @@ void main() {
     }
   });
 
+  group('group_slot_taken', () {
+    Future<void> expectKey(PostgrestException error, String key) async {
+      final repo = RedesignGroupRepository(
+          loadRows: (_) async => [], rpc: (_, __) async => throw error);
+      await expectLater(
+          repo.saveGroup(
+              GroupEditDraft(groupId: 'g', name: 'n', members: {
+                const ManagementKey(kind: ManagementKind.camera, id: 'c')
+              }, expectedGroups: {
+                const ManagementKey(kind: ManagementKind.camera, id: 'c'): null
+              }),
+              requestId: 'r'),
+          throwsA(isA<ManagementFailure>().having((e) => e.key, 'key', key)));
+    }
+
+    test('kind=camera는 카메라 자리 안내', () async {
+      await expectKey(
+          const PostgrestException(
+              message: 'group_slot_taken',
+              code: 'PT409',
+              details: 'kind=camera occupied_by=8f3c'),
+          'management_slot_taken_camera');
+    });
+    test('kind=device는 사육장 자리 안내', () async {
+      await expectKey(
+          const PostgrestException(
+              message: 'group_slot_taken',
+              code: 'PT409',
+              details: 'kind=device occupied_by=8f3c'),
+          'management_slot_taken_device');
+    });
+    test('details가 없거나 종류를 못 읽으면 공용 안내', () async {
+      await expectKey(
+          const PostgrestException(message: 'group_slot_taken', code: 'PT409'),
+          'management_slot_taken');
+      await expectKey(
+          const PostgrestException(
+              message: 'group_slot_taken', code: 'PT409', details: 'kind=pet'),
+          'management_slot_taken');
+    });
+    test('다른 PT409는 기존 구성 변경 안내 유지', () async {
+      await expectKey(
+          const PostgrestException(
+              message: 'group changed',
+              code: 'PT409',
+              details: 'kind=camera'),
+          'management_members_changed');
+    });
+  });
+
   // 허브 = 카메라 행 1 + 사육장 행 1. cameras.device_id(uuid)가 devices.id를
   // 가리킨다. devices 행의 device_id는 하드웨어 문자열이라 짝 판단에 쓰지 않는다.
   group('hub pair from cameras.device_id', () {

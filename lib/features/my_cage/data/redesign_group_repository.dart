@@ -262,6 +262,17 @@ class RedesignGroupRepository {
       if (error.code == '23505') {
         throw const ManagementFailure('management_name_duplicate');
       }
+      // 그룹에 같은 종류 기기 자리가 이미 찼다(서버 방안 2026-11-30). 종류는
+      // details `kind=device occupied_by=<uuid>`에서 읽고, 못 읽으면 공용 안내.
+      // 일반 PT409보다 먼저 본다.
+      if (error.code == 'PT409' && error.message == 'group_slot_taken') {
+        final kind = RegExp(r'kind=(device|camera)')
+            .firstMatch(_text(error.details) ?? '')
+            ?.group(1);
+        throw ManagementFailure(kind == null
+            ? 'management_slot_taken'
+            : 'management_slot_taken_$kind');
+      }
       // PT409: 2026-09-22부터의 '구성 변경'. 구 40001은 PostgREST가 무한
       // 재시도해 앱까지 오지 않지만 호환을 위해 같이 읽는다.
       if (error.code == '40001' || error.code == 'PT409') {

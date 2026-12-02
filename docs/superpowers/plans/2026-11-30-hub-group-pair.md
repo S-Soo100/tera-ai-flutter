@@ -208,7 +208,7 @@
   - REST 409는 처리하지 않는다(앱이 `PATCH enclosure_id`를 쓰지 않음).
 - Acceptance: `PT409/group_slot_taken/kind=camera` → `management_slot_taken_camera`. 다른 PT409 → `management_members_changed` 유지. details 없음 → `management_slot_taken`. 위젯: 저장 실패 후 버튼이 보이고, 누르면 `/groups/new`로 바뀐다.
 
-- [ ] Step 1~5: 실패 테스트 → 실패 확인(`flutter test test/features/my_cage/redesign_group_repository_test.dart test/features/my_cage/group_selection_layout_test.dart`) → 구현 → 통과 → 커밋 `feat(my_cage): 그룹 자리가 찼을 때 새 그룹 만들기 안내`
+- [x] Step 1~5: 실패 테스트 → 실패 확인(`flutter test test/features/my_cage/redesign_group_repository_test.dart test/features/my_cage/group_selection_layout_test.dart`) → 구현 → 통과 → 커밋 `feat(my_cage): 그룹 자리가 찼을 때 새 그룹 만들기 안내`
 
 ### Task 6: 허브 이름·빼기·해제
 
