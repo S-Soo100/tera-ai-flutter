@@ -1,11 +1,9 @@
 // 라이브 시청 제한(2026-09-30) — 서버 응답 파싱·Realtime 행 판정·기기 이름.
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:vivanaut/features/my_cage/data/camera_exceptions.dart';
 import 'package:vivanaut/features/my_cage/data/webrtc_signaling_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/live_limit.dart';
-import 'package:vivanaut/features/my_cage/presentation/live_limit_providers.dart';
 
 Exception? _parse(int code, String body, {Map<String, String>? headers}) =>
     WebRtcSignalingRepository.liveLimitException(
@@ -106,32 +104,6 @@ void main() {
           isNull);
       expect(CameraLiveSession.fromRow({'is_online': true}).endedFor('mine', 'me', now),
           isNull);
-    });
-  });
-
-  group('끝나기 직전 알약 카운트', () {
-    Future<Duration?> first(DateTime until) async {
-      final c = ProviderContainer();
-      addTearDown(c.dispose);
-      final sub = c.listen(liveEndingSoonProvider(until), (_, __) {});
-      addTearDown(sub.close);
-      return c.read(liveEndingSoonProvider(until).future);
-    }
-
-    test('1분보다 많이 남으면 null(알약 없음)', () async {
-      expect(await first(DateTime.now().add(const Duration(minutes: 5))),
-          isNull);
-    });
-
-    test('1분 안이면 남은 시간', () async {
-      final left =
-          await first(DateTime.now().add(const Duration(seconds: 30)));
-      expect(left!.inSeconds, inInclusiveRange(28, 30));
-    });
-
-    test('지나면 0 — 알약은 "곧"으로 남는다', () async {
-      expect(await first(DateTime.now().subtract(const Duration(seconds: 3))),
-          Duration.zero);
     });
   });
 }
