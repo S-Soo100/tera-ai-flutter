@@ -70,4 +70,60 @@ void main() {
     expect(tester.widget<FilledButton>(filledButton).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('hub selected hides camera list', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final inventory = ManagementInventory(groups: const [
+      ManagementGroup(id: 'g', name: 'Group')
+    ], items: const [
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+          name: 'Hub',
+          pairedId: 'c1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.device, id: 'd2'),
+          name: 'Nano'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+          name: 'Hub',
+          pairedId: 'd1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+          name: 'Cam2'),
+    ]);
+    final repo = RedesignGroupRepository(
+      loadRows: (_) async => [],
+      rpc: (_, __) async => throw StateError('No writes during selection'),
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        managementInventoryProvider.overrideWith((ref) async => inventory),
+        redesignGroupRepositoryProvider.overrideWith((ref) => repo),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: const GroupEditorScreen(groupId: 'g', selectMembers: true),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    const hint = 'management_hub_includes_camera';
+    // 허브는 사육장 칸에 한 줄로만 보인다.
+    expect(find.text('Hub'), findsOneWidget);
+    expect(find.text('Cam2'), findsOneWidget);
+    expect(find.text(hint), findsNothing);
+    await tester.tap(find.text('Hub'));
+    await tester.pumpAndSettle();
+    expect(find.text(hint), findsOneWidget);
+    expect(find.text('Cam2'), findsNothing);
+    final hubRow = find.ancestor(
+        of: find.text('Hub'), matching: find.byType(ManagementItemRow));
+    expect(tester.widget<ManagementItemRow>(hubRow).selected, isTrue);
+    // nano 사육장을 고르면 허브가 풀리고 카메라 목록이 돌아온다.
+    await tester.tap(find.text('Nano'));
+    await tester.pumpAndSettle();
+    expect(find.text(hint), findsNothing);
+    expect(find.text('Cam2'), findsOneWidget);
+    expect(tester.widget<ManagementItemRow>(hubRow).selected, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }

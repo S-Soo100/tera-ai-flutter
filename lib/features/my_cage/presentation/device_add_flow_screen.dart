@@ -153,8 +153,8 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     // 빼고 보내면 서버가 '구성 변경'(40001)으로 거절하고 — PostgREST는 이를
     // 무한 재시도해 응답이 오지 않는다 — 통과해도 도마뱀이 환경에서 빠진다
     // (2026-09-22).
-    final draft = GroupEditDraft.existing(group, inventory)
-        .select(ManagementItem(key: newKey, name: newName, groupId: null));
+    final draft = GroupEditDraft.existing(group, inventory).select(
+        ManagementItem(key: newKey, name: newName, groupId: null), inventory);
     // 시간 초과 뒤 다시 눌러도 같은 요청으로 본다(서버 멱등 키).
     final requestId = const Uuid().v4();
     final joined = await Navigator.of(context).push<bool>(MaterialPageRoute(

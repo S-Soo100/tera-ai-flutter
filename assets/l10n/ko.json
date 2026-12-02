@@ -289,6 +289,7 @@
   "management_kind_camera": "카메라",
   "management_kind_pet": "개체",
   "management_kind_hub": "허브",
+  "management_hub_includes_camera": "허브에 카메라가 함께 들어 있어요",
   "management_members": "이 그룹의 목록",
   "management_choose_members": "이 그룹에 기기 · 개체 추가",
   "management_select": "선택",

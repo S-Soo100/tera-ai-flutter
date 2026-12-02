@@ -152,17 +152,29 @@ class GroupEditDraft {
       this.useDefaultName = false})
       : members = Set.unmodifiable(members),
         expectedGroups = Map.unmodifiable(expectedGroups);
+
+  /// 그룹의 원래 구성으로 draft를 연다. 허브 짝 한쪽만 그룹에 있으면(반쪽
+  /// 상태) 빠진 짝을 보충해 두 키를 함께 저장하게 한다. 짝의 비교 기준은
+  /// 짝의 현재 그룹이다.
   factory GroupEditDraft.existing(
-          ManagementGroup group, ManagementInventory inventory) =>
-      GroupEditDraft(
-          groupId: group.id,
-          name: group.name,
-          members: inventory.members(group.id).map((i) => i.key).toSet(),
-          expectedGroups: {
-            for (final item in inventory.members(group.id))
-              item.key: item.groupId
-          },
-          step: GroupEditorStep.review);
+      ManagementGroup group, ManagementInventory inventory) {
+    final current = inventory.members(group.id);
+    final expected = <ManagementKey, String?>{
+      for (final item in current) item.key: item.groupId
+    };
+    for (final item in current) {
+      final partner = inventory.pairOf(item.key);
+      if (partner != null && !expected.containsKey(partner.key)) {
+        expected[partner.key] = partner.groupId;
+      }
+    }
+    return GroupEditDraft(
+        groupId: group.id,
+        name: group.name,
+        members: expected.keys.toSet(),
+        expectedGroups: expected,
+        step: GroupEditorStep.review);
+  }
   final String? groupId;
   final String name;
   final Set<ManagementKey> members;
@@ -174,13 +186,47 @@ class GroupEditDraft {
   final String? savedGroupId;
   final bool finished;
   final bool useDefaultName;
-  bool requiresMoveConfirmation(ManagementItem item) =>
-      item.groupId != null && item.groupId != groupId;
-  GroupEditDraft select(ManagementItem item) {
+
+  /// 대표 행이나 허브 짝 중 하나라도 다른 그룹에 있으면 이동 확인이 필요하다.
+  bool requiresMoveConfirmation(
+      ManagementItem item, ManagementInventory inventory) {
+    bool elsewhere(ManagementItem? i) =>
+        i != null && i.groupId != null && i.groupId != groupId;
+    return elsewhere(item) || elsewhere(inventory.pairOf(item.key));
+  }
+
+  /// 허브(카메라 행 + 사육장 행)는 두 키를 한 덩어리로 넣고 뺀다. 일반 행은
+  /// 같은 종류를 바꿔치기하고, 그때 빠지는 키가 허브 짝이면 짝도 함께 뺀다.
+  GroupEditDraft select(ManagementItem item, ManagementInventory inventory) {
     final next = {...members};
+    final partner = inventory.pairOf(item.key);
+    void removeWithPartner(bool Function(ManagementKey) test) {
+      final removed = next.where(test).toList();
+      for (final key in removed) {
+        next.remove(key);
+        final removedPartner = inventory.pairOf(key);
+        if (removedPartner != null) next.remove(removedPartner.key);
+      }
+    }
+
+    if (partner != null) {
+      final pair = {item.key, partner.key};
+      if (pair.any(next.contains)) {
+        next.removeAll(pair);
+      } else {
+        removeWithPartner((m) =>
+            m.kind == ManagementKind.device || m.kind == ManagementKind.camera);
+        next.addAll(pair);
+      }
+      return copy(members: next, expectedGroups: {
+        ...expectedGroups,
+        item.key: item.groupId,
+        partner.key: partner.groupId,
+      });
+    }
     final already = next.remove(item.key);
     if (!already) {
-      next.removeWhere((m) => m.kind == item.key.kind);
+      removeWithPartner((m) => m.kind == item.key.kind);
       next.add(item.key);
     }
     return copy(

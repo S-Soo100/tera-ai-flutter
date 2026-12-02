@@ -108,10 +108,12 @@ void main() {
           ]);
           return {'group_id': 'new'};
         });
-    final draft = GroupEditDraft(name: '사육 환경 1').select(const ManagementItem(
-        key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
-        name: 'camera',
-        groupId: 'old'));
+    final draft = GroupEditDraft(name: '사육 환경 1').select(
+        const ManagementItem(
+            key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
+            name: 'camera',
+            groupId: 'old'),
+        ManagementInventory(groups: const [], items: const []));
     expect(await repo.saveGroup(draft, requestId: 'request'), 'new');
     expect(calls, 1);
   });
@@ -123,9 +125,11 @@ void main() {
           return {'group_id': 'new'};
         });
     final draft = GroupEditDraft(name: 'preview 1', useDefaultName: true)
-        .select(const ManagementItem(
-            key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
-            name: 'camera'));
+        .select(
+            const ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
+                name: 'camera'),
+            ManagementInventory(groups: const [], items: const []));
     expect(await repo.saveGroup(draft, requestId: 'request'), 'new');
   });
   test('empty mutation response cannot be reported as rename success',

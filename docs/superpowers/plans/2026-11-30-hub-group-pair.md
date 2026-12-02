@@ -154,13 +154,13 @@
   - `saveGroup`은 바꾸지 않는다.
 - Acceptance: 아래 테스트 통과.
 
-- [ ] Step 1: 실패 테스트(domain) — `select hub adds both keys`, `select hub replaces nano device and camera`, `select nano device replaces hub`, `half selected hub tap removes both`, `existing supplements missing partner`, `move confirmation when partner in other group`
-- [ ] Step 1b: 실패 테스트(controller) — `existing hub group resends both keys`(가짜 rpc가 `p_device_id=='d1'`, `p_camera_id=='c1'`, `p_expected_members` 길이 2를 받음). 회귀 방지(지금도 통과): `hub plus extra camera rejected locally`
-- [ ] Step 1c: 실패 테스트(위젯) — `hub selected hides camera list`
-- [ ] Step 2: 실패 확인 `flutter test test/features/my_cage/`
-- [ ] Step 3: 구현
-- [ ] Step 4: 통과 + `flutter test test/design/text_scale_overflow_test.dart`
-- [ ] Step 5: 커밋 `feat(my_cage): 그룹 편집에서 허브를 한 덩어리로 선택`
+- [x] Step 1: 실패 테스트(domain) — `select hub adds both keys`, `select hub replaces nano device and camera`, `select nano device replaces hub`, `half selected hub tap removes both`, `existing supplements missing partner`, `move confirmation when partner in other group`
+- [x] Step 1b: 실패 테스트(controller) — `existing hub group resends both keys`(가짜 rpc가 `p_device_id=='d1'`, `p_camera_id=='c1'`, `p_expected_members` 길이 2를 받음). 회귀 방지(지금도 통과): `hub plus extra camera rejected locally`
+- [x] Step 1c: 실패 테스트(위젯) — `hub selected hides camera list`
+- [x] Step 2: 실패 확인 `flutter test test/features/my_cage/`
+- [x] Step 3: 구현
+- [x] Step 4: 통과 + `flutter test test/design/text_scale_overflow_test.dart`
+- [x] Step 5: 커밋 `feat(my_cage): 그룹 편집에서 허브를 한 덩어리로 선택`
 
 ### Task 4: 허브 등록 → 자동 그룹, 결과 화면, 합류 카드 생략
 

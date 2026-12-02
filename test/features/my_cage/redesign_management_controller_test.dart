@@ -50,7 +50,7 @@ void main() {
             rpc: (_, __) async =>
                 throw const ManagementFailure('management_server_unsupported')),
         GroupEditDraft(name: '환경')
-            .select(member)
+            .select(member, inventory)
             .copy(step: GroupEditorStep.review));
     addTearDown(controller.dispose);
     expect(await controller.save(inventory), isFalse);
@@ -85,5 +85,63 @@ void main() {
     expect(await device.save(inventory), isFalse);
     expect(device.state.nameErrorKey, 'management_name_duplicate');
     expect(calls, 0);
+  });
+  group('hub pair save', () {
+    final inventory = ManagementInventory(groups: const [
+      ManagementGroup(id: 'g', name: '허브 그룹')
+    ], items: const [
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+          name: '허브 1',
+          groupId: 'g',
+          pairedId: 'c1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+          name: '허브 1',
+          groupId: 'g',
+          pairedId: 'd1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+          name: '카메라 2'),
+    ]);
+
+    test('existing hub group resends both keys', () async {
+      final calls = <Map<String, Object?>>[];
+      final controller = GroupEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (name, params) async {
+                expect(name, 'redesign_save_group_v1');
+                calls.add(params);
+                return {'group_id': 'g'};
+              }),
+          GroupEditDraft.existing(inventory.group('g')!, inventory));
+      addTearDown(controller.dispose);
+      expect(await controller.save(inventory), isTrue);
+      expect(calls, hasLength(1));
+      expect(calls.single['p_device_id'], 'd1');
+      expect(calls.single['p_camera_id'], 'c1');
+      expect(calls.single['p_expected_members'], hasLength(2));
+    });
+
+    test('hub plus extra camera rejected locally', () async {
+      var calls = 0;
+      final controller = GroupEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (_, __) async {
+                calls++;
+                return {'group_id': 'g'};
+              }),
+          GroupEditDraft(groupId: 'g', name: '허브 그룹', members: {
+            const ManagementKey(kind: ManagementKind.device, id: 'd1'),
+            const ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+            const ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+          }));
+      addTearDown(controller.dispose);
+      expect(await controller.save(inventory), isFalse);
+      expect(controller.state.errorKey, 'management_one_per_kind');
+      expect(calls, 0);
+    });
   });
 }
