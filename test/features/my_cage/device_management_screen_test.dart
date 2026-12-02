@@ -17,6 +17,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_management_screen.
 import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/group_editor_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
+import 'package:vivanaut/shared/widgets/app_tag.dart';
 
 void main() {
   for (final fail in [false, true]) {
@@ -85,6 +86,77 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // 허브 = 카메라 행 + 사육장 행 한 쌍. 미지정 목록엔 한 줄(허브 태그),
+  // 그룹 카드는 전체 구성원 기준이라 사육장·카메라 아이콘이 둘 다 보인다.
+  group('hub pair display', () {
+    Future<void> pump(WidgetTester tester, ManagementInventory inventory) async {
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            managementInventoryProvider.overrideWith((ref) async => inventory)
+          ],
+          child: MaterialApp(
+              theme: AppTheme.light, home: const DeviceManagementScreen())));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hub pair renders one row', (tester) async {
+      await pump(
+          tester,
+          ManagementInventory(groups: const [], items: const [
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+                name: '허브 1',
+                pairedId: 'c1'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+                name: '허브 1',
+                pairedId: 'd1'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.device, id: 'd2'),
+                name: '사육장 2'),
+          ]));
+      expect(find.byType(ManagementItemRow), findsNWidgets(2));
+      expect(find.widgetWithText(AppTag, 'management_kind_hub'),
+          findsOneWidget);
+      final hubRow = find.ancestor(
+          of: find.byType(AppTag), matching: find.byType(ManagementItemRow));
+      expect(
+          tester
+              .widget<ManagementItemIcon>(find.descendant(
+                  of: hubRow, matching: find.byType(ManagementItemIcon)))
+              .kind,
+          ManagementKind.device);
+    });
+
+    testWidgets('hub group card keeps both icons', (tester) async {
+      await pump(
+          tester,
+          ManagementInventory(groups: const [
+            ManagementGroup(id: 'g', name: 'hub group')
+          ], items: const [
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+                name: '허브 1',
+                groupId: 'g',
+                pairedId: 'c1'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+                name: '허브 1',
+                groupId: 'g',
+                pairedId: 'd1'),
+          ]));
+      final icons = tester
+          .widgetList<ManagementItemIcon>(find.descendant(
+              of: find.byType(ManagementGroupCard),
+              matching: find.byType(ManagementItemIcon)))
+          .map((icon) => icon.kind)
+          .toList();
+      expect(icons, [ManagementKind.device, ManagementKind.camera]);
+      expect(find.byType(ManagementItemRow), findsNothing);
+      expect(find.byKey(const Key('management_add_group')), findsNothing);
+    });
+  });
 
   testWidgets('group-add CTA is hidden for only single-member groups',
       (tester) async {

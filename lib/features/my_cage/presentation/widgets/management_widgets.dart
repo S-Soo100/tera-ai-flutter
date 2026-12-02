@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/glass_palette.dart';
+import '../../../../shared/widgets/app_tag.dart';
 import '../../../../shared/widgets/figma_icon.dart';
 import '../../domain/redesign_management.dart';
 import '../management_colors.dart';
@@ -277,6 +278,7 @@ class ManagementItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
+    final isHub = item.key.kind == ManagementKind.camera && item.isPairedHub;
     return InkWell(
         onTap: onTap,
         child: Container(
@@ -287,17 +289,25 @@ class ManagementItemRow extends StatelessWidget {
                     bottom:
                         BorderSide(color: glass.border, width: kVivaHairline))),
             child: Row(children: [
-              ManagementItemIcon(item.key.kind),
+              // 허브 대표 행(짝이 있는 카메라)은 사육장 아이콘 + 허브 태그.
+              ManagementItemIcon(isHub ? ManagementKind.device : item.key.kind),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(item.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            managementStyle(context, weight: FontWeight.w600)),
+                    Row(children: [
+                      Flexible(
+                          child: Text(item.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: managementStyle(context,
+                                  weight: FontWeight.w600))),
+                      if (isHub) ...[
+                        const SizedBox(width: 6),
+                        AppTag(label: 'management_kind_hub'.tr()),
+                      ],
+                    ]),
                     const SizedBox(height: 4),
                     Text(
                         // 기기는 실제 연결 상태 — 전엔 늘 "ON"이라 꺼진 기기·다른

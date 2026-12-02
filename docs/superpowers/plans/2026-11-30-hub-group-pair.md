@@ -108,11 +108,11 @@
 - Must know: `items`/`members`/`ungrouped`는 바꾸지 않는다. 쌍은 표시 대상 카메라의 `device_id`가 표시 대상 기기 id일 때만 맺는다. 두 카메라가 같은 기기를 가리키면 쌍을 맺지 않는다. devices 행의 `device_id`(하드웨어 문자열)와 cameras 행의 `device_id`(uuid FK)는 이름만 같으니 섞지 않는다.
 - Acceptance: 아래 테스트 통과, `flutter analyze` 0.
 
-- [ ] Step 1: 실패 테스트 — 쌍 맺기(c1→d1, d1→c1). 짝 기기에 `unlinked_at`이 있으면 null. `displayUngrouped`에 d1 없음. 갈라진 쌍(c1∈g2, d1∈g1)이면 `displayMembers('g2')`에 c1이 있고, `members('g1')`에 d1이 있다. `canAddGroup`: 허브만 든 그룹 1개, 미지정 0이면 false.
-- [ ] Step 2: 실패 확인 `flutter test test/features/my_cage/redesign_management_domain_test.dart test/features/my_cage/redesign_group_repository_test.dart`
-- [ ] Step 3: 구현 + 버전·CHANGELOG·스키마 문서
-- [ ] Step 4: 통과 확인
-- [ ] Step 5: 커밋 `feat(my_cage): 허브 카메라·사육장 짝 읽기와 표시용 목록`
+- [x] Step 1: 실패 테스트 — 쌍 맺기(c1→d1, d1→c1). 짝 기기에 `unlinked_at`이 있으면 null. `displayUngrouped`에 d1 없음. 갈라진 쌍(c1∈g2, d1∈g1)이면 `displayMembers('g2')`에 c1이 있고, `members('g1')`에 d1이 있다. `canAddGroup`: 허브만 든 그룹 1개, 미지정 0이면 false.
+- [x] Step 2: 실패 확인 `flutter test test/features/my_cage/redesign_management_domain_test.dart test/features/my_cage/redesign_group_repository_test.dart`
+- [x] Step 3: 구현 + 버전·CHANGELOG·스키마 문서
+- [x] Step 4: 통과 확인
+- [x] Step 5: 커밋 `feat(my_cage): 허브 카메라·사육장 짝 읽기와 표시용 목록`
 
 ### Task 2: 목록에서 허브 한 줄로 표시
 
@@ -125,11 +125,11 @@
 - Must know: 행 아이콘은 `ManagementItemIcon(kind)`다. 허브 대표 행은 `ManagementItemIcon(ManagementKind.device)` + `AppTag('management_kind_hub'.tr())`로 그린다. 그룹 카드(`ManagementGroupCard`)는 바꾸지 않는다.
 - Acceptance: 미지정 허브 쌍 + nano 사육장 → 미지정 행 2개, "허브" 태그 1개. 허브 그룹 카드에 사육장·카메라 아이콘이 둘 다 보인다.
 
-- [ ] Step 1: 위젯 테스트 `hub pair renders one row`, `hub group card keeps both icons`
-- [ ] Step 2: 실패 확인 `flutter test test/features/my_cage/device_management_screen_test.dart`
-- [ ] Step 3: 구현
-- [ ] Step 4: 통과 + `flutter test test/design/text_scale_overflow_test.dart`
-- [ ] Step 5: 커밋 `feat(my_cage): 기기 관리에서 허브를 한 줄로`
+- [x] Step 1: 위젯 테스트 `hub pair renders one row`, `hub group card keeps both icons`
+- [x] Step 2: 실패 확인 `flutter test test/features/my_cage/device_management_screen_test.dart`
+- [x] Step 3: 구현
+- [x] Step 4: 통과 + `flutter test test/design/text_scale_overflow_test.dart`
+- [x] Step 5: 커밋 `feat(my_cage): 기기 관리에서 허브를 한 줄로`
 
 ### Task 3: 그룹 편집 — 허브를 한 덩어리로 선택·저장
 

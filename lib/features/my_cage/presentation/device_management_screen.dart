@@ -73,7 +73,9 @@ class DeviceManagementScreen extends ConsumerWidget {
                                     ManagementLabel(
                                         'management_ungrouped'.tr()),
                                     const SizedBox(height: 12),
-                                    if (inventory.ungrouped.isEmpty)
+                                    // 허브는 대표 카메라 행 한 줄(짝 사육장 행은 숨김). 그룹 카드는
+                                    // 종류 아이콘이라 전체 members를 그대로 쓴다.
+                                    if (inventory.displayUngrouped.isEmpty)
                                       Container(
                                           constraints: const BoxConstraints(
                                               minHeight: 64),
@@ -97,7 +99,7 @@ class DeviceManagementScreen extends ConsumerWidget {
                                         clipBehavior: Clip.antiAlias,
                                         child: Column(children: [
                                           for (final item
-                                              in inventory.ungrouped)
+                                              in inventory.displayUngrouped)
                                             ManagementItemRow(
                                                 item: item,
                                                 onTap: () => context.push(item
