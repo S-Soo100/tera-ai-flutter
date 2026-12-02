@@ -305,7 +305,9 @@ class ManagementItemRow extends StatelessWidget {
                                   weight: FontWeight.w600))),
                       if (isHub) ...[
                         const SizedBox(width: 6),
-                        AppTag(label: 'management_kind_hub'.tr()),
+                        AppTag(
+                            label: 'management_kind_hub'.tr(),
+                            color: glass.bodySecondary),
                       ],
                     ]),
                     const SizedBox(height: 4),
