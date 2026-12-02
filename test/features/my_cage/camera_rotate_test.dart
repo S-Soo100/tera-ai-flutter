@@ -31,9 +31,6 @@ class _FakeCameraRepo implements CameraRepository {
   Future<TerraCamera?> getById(String id) async => null;
 
   @override
-  Future<void> assignEnclosure(String cameraId, String? enclosureId) async {}
-
-  @override
   Future<SysHealth> fetchHealth(String cameraUuid) async =>
       SysHealth.empty;
 

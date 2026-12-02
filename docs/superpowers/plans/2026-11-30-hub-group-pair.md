@@ -237,8 +237,8 @@
 - Must know: 지우기 전 `grep -rn "assignEnclosure" lib test` 결과가 정확히 3줄인지 확인한다. 서버가 `PATCH enclosure_id`를 막는 것과 짝이 되는 정리다.
 - Acceptance: `flutter analyze` 0, `flutter test` 전체 통과, `test/regression/redesign_baseline_guard_test.dart` 통과.
 
-- [ ] Step 1: grep 확인 → 삭제 → `flutter analyze` → `flutter test`
-- [ ] Step 2: 커밋 `chore(my_cage): 쓰지 않는 직결 그룹 배정 삭제`
+- [x] Step 1: grep 확인 → 삭제 → `flutter analyze` → `flutter test`
+- [x] Step 2: 커밋 `chore(my_cage): 쓰지 않는 직결 그룹 배정 삭제`
 
 ### 병합
 

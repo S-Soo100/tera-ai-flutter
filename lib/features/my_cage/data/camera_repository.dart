@@ -64,14 +64,6 @@ class CameraRepository {
   // 카메라 hard delete는 앱에서 호출하지 않는다(2026-09-15 회신 §2.1 —
   // motion_clips cascade 삭제). 등록 해제는 RedesignGroupRepository.unlink.
 
-  /// 카메라를 사육장에 배정. enclosureId=null 이면 배정 해제.
-  /// RLS(owner_id=auth.uid)로 본인 카메라만 UPDATE 가능.
-  Future<void> assignEnclosure(String cameraId, String? enclosureId) async {
-    await _supabase
-        .from('cameras')
-        .update({'enclosure_id': enclosureId}).eq('id', cameraId);
-  }
-
   /// 네트워크 신호 약함 안내 끄기(terra-server
   /// `docs/APP_CAMERA_WEAK_SIGNAL_2026-11-13.md` §5) — 값이 있으면 서버가 그
   /// 카메라엔 새 안내를 넣지 않는다. 본인 카메라 행 UPDATE는 기존 RLS로 된다.
