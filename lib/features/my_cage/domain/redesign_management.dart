@@ -106,9 +106,17 @@ class ManagementInventory {
       groups.where((g) => g.id == id).firstOrNull;
   ManagementItem? item(ManagementKey key) =>
       items.where((i) => i.key == key).firstOrNull;
-  Iterable<String> deviceNames({ManagementKey? excluding}) => items
-      .where((i) => i.key.kind != ManagementKind.pet && i.key != excluding)
-      .map((i) => i.name);
+  /// 이름 중복 검사 대상. [excluding]이 허브 행이면 짝 행 이름도 뺀다 — 허브
+  /// 두 행은 같은 이름을 쓰고, 서버 트리거가 짝 이름을 함께 바꾼다.
+  Iterable<String> deviceNames({ManagementKey? excluding}) {
+    final partner = excluding == null ? null : pairOf(excluding)?.key;
+    return items
+        .where((i) =>
+            i.key.kind != ManagementKind.pet &&
+            i.key != excluding &&
+            i.key != partner)
+        .map((i) => i.name);
+  }
 }
 
 /// Comparison contract: trim leading/trailing whitespace, otherwise exact

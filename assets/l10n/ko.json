@@ -325,6 +325,7 @@
   "management_remove_group": "그룹에서 제외",
   "management_delete_confirm": "이 기기를 삭제하시겠습니까?\n다시 등록하면 새 기기가 되어 이름·그룹·예약·기록이 이어지지 않아요",
   "management_delete_confirm_wifi": "이 기기를 삭제하시겠습니까?\n다시 등록하면 새 기기가 되어 이름·그룹·예약·기록이 이어지지 않아요. Wi-Fi만 바꾸려면 삭제하지 말고 [네트워크 관리]를 쓰세요",
+  "management_delete_confirm_hub": "허브를 삭제하시겠습니까?\n카메라와 사육장이 함께 해제돼요. 다시 등록하면 새 기기가 되어 이름·그룹·예약·기록이 이어지지 않아요. Wi-Fi만 바꾸려면 삭제하지 말고 [네트워크 관리]를 쓰세요",
   "management_delete": "삭제",
   "management_delete_device": "이 기기 삭제",
   "redesign_manage": "관리",

@@ -225,7 +225,7 @@
   - 종류 라벨은 `isPairedHub`면 `management_kind_hub`.
 - Acceptance: `rename hub ignores partner name`(카메라를 사육장 행 이름과 같게 저장 → 오류 없음, `redesign_rename_item_v1` 1회 `p_kind=='camera'`). 일반 카메라는 다른 기기와 이름이 같으면 여전히 `management_name_duplicate`.
 
-- [ ] Step 1~5: 실패 테스트 → 실패 확인(`flutter test test/features/my_cage/redesign_management_controller_test.dart`) → 구현 → 통과 → 커밋 `feat(my_cage): 허브 이름 변경·함께 해제 안내`
+- [x] Step 1~5: 실패 테스트 → 실패 확인(`flutter test test/features/my_cage/redesign_management_controller_test.dart`) → 구현 → 통과 → 커밋 `feat(my_cage): 허브 이름 변경·함께 해제 안내`
 
 ### Task 7: 쓰지 않는 직결 그룹 배정 삭제
 

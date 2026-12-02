@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/glass_palette.dart';
+import '../../../shared/widgets/app_tag.dart';
 import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/figma_icon.dart';
 import '../domain/device_add_flow.dart';
@@ -176,11 +177,22 @@ class _DeviceDetailBody extends ConsumerWidget {
                                     const EdgeInsets.symmetric(horizontal: 12),
                                 child: Column(children: [
                                   Row(children: [
-                                    ManagementItemIcon(item.key.kind),
+                                    // 허브는 사육장 아이콘 + '허브' 태그(기기 관리 행과 같다).
+                                    ManagementItemIcon(item.isPairedHub
+                                        ? ManagementKind.device
+                                        : item.key.kind),
                                     const SizedBox(width: 12),
                                     Text('management_device_info'.tr(),
                                         style: managementStyle(context,
                                             weight: FontWeight.w600)),
+                                    if (item.isPairedHub) ...[
+                                      const SizedBox(width: 6),
+                                      AppTag(
+                                          key: const Key(
+                                              'management_detail_hub_tag'),
+                                          label: 'management_kind_hub'.tr(),
+                                          color: glass.bodySecondary),
+                                    ],
                                     const SizedBox(width: 12),
                                     Expanded(
                                         // Figma 990:6405 — 값은 #1E1E1E.
@@ -360,9 +372,12 @@ class _DeviceDetailBody extends ConsumerWidget {
                                     : () async {
                                         if (await managementConfirm(
                                                 context,
-                                                (wifiKind == null
-                                                        ? 'management_delete_confirm'
-                                                        : 'management_delete_confirm_wifi')
+                                                (item.isPairedHub
+                                                        // 허브는 카메라·사육장이 함께 해제된다(서버).
+                                                        ? 'management_delete_confirm_hub'
+                                                        : wifiKind == null
+                                                            ? 'management_delete_confirm'
+                                                            : 'management_delete_confirm_wifi')
                                                     .tr(),
                                                 action:
                                                     'management_delete'.tr()) &&

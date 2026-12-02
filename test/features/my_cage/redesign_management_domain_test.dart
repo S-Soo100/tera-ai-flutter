@@ -120,6 +120,22 @@ void main() {
       expect(inventory.members('g').length, 2);
       expect(inventory.canAddGroup, isFalse);
     });
+    test('deviceNames excluding a hub row also drops its partner', () {
+      final inventory = ManagementInventory(groups: const [], items: [
+        item('d1', ManagementKind.device, name: 'hub d', paired: 'c1'),
+        item('c1', ManagementKind.camera, name: 'hub c', paired: 'd1'),
+        item('c2', ManagementKind.camera, name: 'cam'),
+        item('p', ManagementKind.pet, name: 'pet'),
+      ]);
+      expect(inventory.deviceNames(excluding: c1), ['cam']);
+      expect(inventory.deviceNames(excluding: d1), ['cam']);
+      expect(
+          inventory.deviceNames(
+              excluding:
+                  const ManagementKey(kind: ManagementKind.camera, id: 'c2')),
+          ['hub d', 'hub c']);
+      expect(inventory.deviceNames(), ['hub d', 'hub c', 'cam']);
+    });
   });
   group('hub pair group edit', () {
     const d1 = ManagementKey(kind: ManagementKind.device, id: 'd1');
