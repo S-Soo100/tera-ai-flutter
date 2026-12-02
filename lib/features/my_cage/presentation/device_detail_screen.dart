@@ -426,7 +426,9 @@ class _DeviceGroupSettings extends ConsumerWidget {
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
-                ManagementItemIcon(item.key.kind),
+                ManagementItemIcon(item.isPairedHub
+                    ? ManagementKind.device
+                    : item.key.kind),
                 const SizedBox(width: 12),
                 Expanded(
                     child: Text(item.name,
