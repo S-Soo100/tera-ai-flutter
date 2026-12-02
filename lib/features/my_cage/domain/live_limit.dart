@@ -53,9 +53,6 @@ DateTime clampServerDeadline(DateTime serverAt, DateTime now, Duration max) {
 const kLiveMaxDuration = Duration(minutes: 15);
 const kLiveCooldownDuration = Duration(minutes: 5);
 
-/// 남은 시간이 이만큼 이하면 영상 위에 "곧 쉬어요" 알약(2026-09-30 사용자 결정).
-const kLiveEndingSoon = Duration(minutes: 1);
-
 /// cameras 행의 라이브 세션 컬럼(보고 있는 카메라만 Realtime으로 받는다).
 class CameraLiveSession {
   const CameraLiveSession({
