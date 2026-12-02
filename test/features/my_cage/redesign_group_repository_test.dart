@@ -270,4 +270,84 @@ void main() {
               .having((e) => e.key, 'key', 'management_members_changed')));
     }
   });
+
+  // 허브 = 카메라 행 1 + 사육장 행 1. cameras.device_id(uuid)가 devices.id를
+  // 가리킨다. devices 행의 device_id는 하드웨어 문자열이라 짝 판단에 쓰지 않는다.
+  group('hub pair from cameras.device_id', () {
+    RedesignGroupRepository repo(
+            List<Map<String, Object?>> devices,
+            List<Map<String, Object?>> cameras) =>
+        RedesignGroupRepository(
+            loadRows: (table) async => switch (table) {
+                  'devices' => devices,
+                  'cameras' => cameras,
+                  _ => <Map<String, Object?>>[],
+                },
+            rpc: (_, __) async => null);
+    const d1 = ManagementKey(kind: ManagementKind.device, id: 'd1');
+    const c1 = ManagementKey(kind: ManagementKind.camera, id: 'c1');
+
+    test('camera pointing at a visible device pairs both ways', () async {
+      final inventory = await repo([
+        {'id': 'd1', 'name': '허브 1', 'device_id': 'terra-hub-1'},
+        {'id': 'd2', 'name': '사육장 2', 'device_id': 'terra-2'},
+      ], [
+        {'id': 'c1', 'name': '허브 1', 'camera_id': 'p4-1', 'device_id': 'd1'},
+        {'id': 'c2', 'name': '카메라 2', 'camera_id': 'p4-2'},
+      ]).load();
+      expect(inventory.item(c1)!.pairedId, 'd1');
+      expect(inventory.item(d1)!.pairedId, 'c1');
+      expect(inventory.item(d1)!.hardwareId, 'terra-hub-1');
+      expect(
+          inventory
+              .item(const ManagementKey(kind: ManagementKind.device, id: 'd2'))!
+              .pairedId,
+          isNull);
+      expect(
+          inventory
+              .item(const ManagementKey(kind: ManagementKind.camera, id: 'c2'))!
+              .pairedId,
+          isNull);
+      expect(inventory.displayUngrouped.map((i) => i.key.id),
+          ['d2', 'c1', 'c2']);
+    });
+    test('unlinked partner device leaves the camera unpaired', () async {
+      final inventory = await repo([
+        {
+          'id': 'd1',
+          'name': '허브 1',
+          'device_id': 'terra-hub-1',
+          'unlinked_at': '2026-11-30T00:00:00Z'
+        },
+      ], [
+        {'id': 'c1', 'name': '허브 1', 'camera_id': 'p4-1', 'device_id': 'd1'},
+      ]).load();
+      expect(inventory.item(c1)!.pairedId, isNull);
+      expect(inventory.pairOf(c1), isNull);
+    });
+    test('hidden camera does not claim the device', () async {
+      final inventory = await repo([
+        {'id': 'd1', 'name': '허브 1', 'device_id': 'terra-hub-1'},
+      ], [
+        {
+          'id': 'c1',
+          'name': '허브 1',
+          'camera_id': 'p4-1',
+          'device_id': 'd1',
+          'superseded_at': '2026-11-10T03:40:00Z'
+        },
+      ]).load();
+      expect(inventory.item(d1)!.pairedId, isNull);
+    });
+    test('two cameras pointing at the same device pair neither', () async {
+      final inventory = await repo([
+        {'id': 'd1', 'name': '허브 1', 'device_id': 'terra-hub-1'},
+      ], [
+        {'id': 'c1', 'name': '카메라 1', 'camera_id': 'p4-1', 'device_id': 'd1'},
+        {'id': 'c2', 'name': '카메라 2', 'camera_id': 'p4-2', 'device_id': 'd1'},
+      ]).load();
+      expect(inventory.items.where((i) => i.isPairedHub), isEmpty);
+      expect(inventory.displayItems.length, 3);
+    });
+  });
 }

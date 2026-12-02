@@ -24,8 +24,17 @@ class ManagementItem {
       this.hardwareId,
       this.isOnline,
       this.subtitle,
-      this.wifiName});
+      this.wifiName,
+      this.pairedId});
   final ManagementKey key;
+
+  /// 허브 짝 행 id. 허브는 카메라 행 1 + 사육장 행 1이고 `cameras.device_id`
+  /// (uuid → devices.id)로 잇는다. 카메라 행이면 짝 사육장 id, 사육장 행이면
+  /// 짝 카메라 id. 두 행이 모두 표시 대상일 때만 채운다.
+  final String? pairedId;
+
+  /// 허브 쌍의 한쪽인지. `Device.isHub`(히터·LCD 기능 판단)와는 다른 개념이다.
+  bool get isPairedHub => pairedId != null;
 
   /// 기기가 보고한 연결 Wi-Fi 이름(서버 `wifi_ssid`) — 펌웨어 보고 전엔 null이고
   /// 기기 상세는 이 폰이 붙인 이름으로 대신한다(2026-09-28 요청).
@@ -64,8 +73,35 @@ class ManagementInventory {
   List<ManagementItem> get ungrouped =>
       items.where((i) => i.groupId == null).toList()
         ..sort((a, b) => a.key.kind.index.compareTo(b.key.kind.index));
+
+  /// 화면 표시용 목록. 허브는 카메라 행이 대표하고 짝 사육장 행은 숨긴다.
+  /// 저장·비교(expected members)는 원본 [items]/[members]를 쓴다.
+  List<ManagementItem> get displayItems => items
+      .where((i) => !(i.key.kind == ManagementKind.device && i.isPairedHub))
+      .toList();
+  List<ManagementItem> displayMembers(String groupId) =>
+      displayItems.where((i) => i.groupId == groupId).toList()
+        ..sort((a, b) => a.key.kind.index.compareTo(b.key.kind.index));
+  List<ManagementItem> get displayUngrouped =>
+      displayItems.where((i) => i.groupId == null).toList()
+        ..sort((a, b) => a.key.kind.index.compareTo(b.key.kind.index));
+
+  /// 허브 짝 행. 짝이 없으면 null.
+  ManagementItem? pairOf(ManagementKey key) {
+    final pairedId = item(key)?.pairedId;
+    if (pairedId == null) return null;
+    final ManagementKind? partnerKind = switch (key.kind) {
+      ManagementKind.device => ManagementKind.camera,
+      ManagementKind.camera => ManagementKind.device,
+      ManagementKind.pet => null,
+    };
+    if (partnerKind == null) return null;
+    return item(ManagementKey(kind: partnerKind, id: pairedId));
+  }
+
   bool get canAddGroup =>
-      ungrouped.isNotEmpty || groups.any((g) => members(g.id).length >= 2);
+      displayUngrouped.isNotEmpty ||
+      groups.any((g) => displayMembers(g.id).length >= 2);
   ManagementGroup? group(String? id) =>
       groups.where((g) => g.id == id).firstOrNull;
   ManagementItem? item(ManagementKey key) =>
