@@ -437,6 +437,51 @@ void main() {
     expect(stateOf(tester).groupError, isFalse);
   });
 
+  // 리뷰(2026-12-03): 허브와 nano 사육장을 함께 등록하면 두 기기 경로가
+  // {허브 카메라, nano 사육장}을 묶어 서버 트리거와 사육장 자리가 겹쳤다.
+  testWidgets('hub with nano device groups only the hub pair', (tester) async {
+    hubRows();
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [device, camera]);
+
+    expect(saves(), hasLength(1));
+    final save = saves().single;
+    expect(save['p_device_id'], 'D-hub');
+    expect(save['p_camera_id'], 'C-new');
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(server.groupOf('camera', 'C-new'), 'g-new-1');
+    expect(server.groupOf('device', 'D-new'), isNull,
+        reason: 'nano 사육장은 허브 그룹에 넣지 않는다');
+    expect(stateOf(tester).groupId, 'g-new-1');
+    expect(stateOf(tester).groupError, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  // 리뷰(2026-12-03): 같은 구성을 다시 보낼 때만 같은 request_id를 쓴다.
+  testWidgets('hub save retried after continue reuses request id',
+      (tester) async {
+    hubRows();
+    server.failNext = 1;
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    // 허브 묶기 실패는 조용히 끝나고 단독 카메라 결과가 남는다.
+    expect(saves(), hasLength(1));
+    expect(stateOf(tester).groupId, isNull);
+    expect(stateOf(tester).groupError, isFalse);
+    await tester.tap(find.byKey(const Key('device_add_continue_kind')));
+    await tester.pump();
+    await addDevices(tester, c, [device]);
+
+    expect(saves(), hasLength(2));
+    expect(saves()[1]['p_device_id'], 'D-hub');
+    expect(saves()[1]['p_camera_id'], 'C-new');
+    expect(saves()[1]['p_request_id'], saves()[0]['p_request_id']);
+    expect(server.groupOf('device', 'D-new'), isNull);
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(stateOf(tester).groupError, isFalse);
+  });
+
   testWidgets('single camera without pair returns null', (tester) async {
     final c = await pumpRoute(tester);
     await addDevices(tester, c, [camera]);
