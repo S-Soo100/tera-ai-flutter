@@ -1049,7 +1049,7 @@
   "device_state_running": "작동 중",
   "home_fan_duration_label": "작동 시간",
   "home_mist_duration_label": "분무 시간",
-  "home_heater_spec_hint": "과열은 개체에 위험하니 온도 변화를 지켜봐 주세요. 권장사양: 5V 2A (10W)",
+  "home_heater_spec_hint": "과열은 개체에 위험하니 온도 변화를 지켜봐 주세요.\n권장사양: 5V 2A (10W)",
   "home_heater_locked_hint": "켜진 동안에는 시간을 바꿀 수 없어요. 끄고 다시 켜 주세요.",
   "home_cool_fan_off_only_hint": "지금은 끄기만 할 수 있어요",
   "home_timer_later_fmt": "{} 뒤",
