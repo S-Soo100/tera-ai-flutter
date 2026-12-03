@@ -71,10 +71,9 @@ NSArray<RTCDesktopSource*>* _captureSources;
     } else {
       NSLog(@"Not able to find the %@ key", kRTCScreenSharingExtension);
     }
-    SEL selector = NSSelectorFromString(@"buttonPressed:");
-    if ([picker respondsToSelector:selector]) {
-      [picker performSelector:selector withObject:nil];
-    }
+    // 비바나트 수정(2026-12-03): 피커의 비공개 메서드를 이름으로 눌러 방송 선택 창을
+    // 자동으로 띄우던 호출을 지웠다 — App Store 2.5.1(비공개 API)로 반려됐다.
+    // 앱은 화면 공유를 쓰지 않는다. 필요하면 피커를 화면에 두고 사용자가 누르게 한다.
   }
 #endif
 
