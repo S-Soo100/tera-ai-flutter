@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
+import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
 import 'package:vivanaut/features/my_pets/data/pet_repository.dart';
 import 'package:vivanaut/features/my_pets/domain/pet.dart';
 import 'package:vivanaut/features/my_pets/domain/pet_form_state.dart';
@@ -262,5 +264,66 @@ void main() {
     expect(saved.single.$2, 'g1');
     expect(find.byKey(const ValueKey('pet-form-done-devices')), findsOneWidget);
     expect(find.text('도마뱀과 기기를 연결합니다'), findsNothing);
+  });
+
+  // 허브모듈(2026-12-03): 허브 그룹은 사육장·카메라 두 아이콘 대신 허브모듈
+  // 아이콘 하나, 등록 뒤 연결 확인은 "허브모듈 · 이름" 한 줄.
+  const hubGroup = [
+    PetFormGroupOption(
+        id: 'g1',
+        name: '마뱀이네 집',
+        number: 1,
+        hasDevice: true,
+        hasCamera: true,
+        hasHub: true,
+        deviceName: '허브모듈 1',
+        cameraName: '허브모듈 1',
+        hubName: '허브모듈 1'),
+  ];
+
+  testWidgets('허브 그룹 카드는 허브모듈 아이콘 하나', (tester) async {
+    await pump(tester, groups: [...hubGroup, _groups[1]]);
+    await openGroups(tester);
+    final hubIcons = tester
+        .widgetList<ManagementItemIcon>(find.descendant(
+            of: find.byKey(const ValueKey('pet-form-group-g1')),
+            matching: find.byType(ManagementItemIcon)))
+        .toList();
+    expect(hubIcons.map((i) => i.hub), [true]);
+    // 체크는 그대로 오른쪽 끝, 아이콘은 그 앞 자리(x285).
+    expect(
+        tester
+            .getRect(find.descendant(
+                of: find.byKey(const ValueKey('pet-form-group-g1')),
+                matching: find.byType(ManagementItemIcon)))
+            .left,
+        285);
+    final plain = tester
+        .widgetList<ManagementItemIcon>(find.descendant(
+            of: find.byKey(const ValueKey('pet-form-group-g2')),
+            matching: find.byType(ManagementItemIcon)))
+        .map((i) => (i.kind, i.hub))
+        .toList();
+    expect(plain, [(ManagementKind.device, false)]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('허브 그룹 연결 확인은 허브모듈 한 줄', (tester) async {
+    await pump(tester, groups: hubGroup);
+    await register(tester);
+    expect(find.text('도마뱀과 기기를 연결합니다'), findsOneWidget);
+    expect(find.text('허브모듈'), findsOneWidget);
+    expect(find.text('허브모듈 1'), findsOneWidget);
+    expect(find.text('사육장'), findsNothing);
+    expect(find.text('카메라'), findsNothing);
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is FigmaIcon && w.name == kHubModuleGlyph),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pet-form-link-confirm')));
+    await tester.pumpAndSettle();
+    expect(saved.length, 2);
+    expect(saved[1].$2, 'g1');
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1184,11 +1184,16 @@ class _GroupCard extends StatelessWidget {
                   ])),
               const SizedBox(width: 4),
               // 아이콘 순서: 사육장 → 카메라 (→ 개체는 이 화면에 없음).
-              if (group.hasDevice) ...[
+              // 허브모듈 그룹은 두 아이콘 대신 허브모듈 하나(2026-12-03).
+              if (group.hasHub) ...[
+                const ManagementItemIcon.hub(),
+                const SizedBox(width: 8),
+              ],
+              if (group.hasDevice && !group.hasHub) ...[
                 const ManagementItemIcon(ManagementKind.device),
                 const SizedBox(width: 8),
               ],
-              if (group.hasCamera) ...[
+              if (group.hasCamera && !group.hasHub) ...[
                 const ManagementItemIcon(ManagementKind.camera),
                 const SizedBox(width: 8),
               ],
@@ -1220,12 +1225,18 @@ class _PetRegisteredScreen extends StatelessWidget {
           title: 'pet_form_link_title'.tr(),
           subtitle: 'pet_form_link_subtitle'.tr(),
           rows: [
-            if (group.hasDevice)
+            // 허브모듈은 한 기기 — "허브모듈 · 이름" 한 줄(2026-12-03).
+            if (group.hasHub)
+              LinkConfirmRow(
+                  icon: kHubModuleGlyph,
+                  label: 'management_kind_hub'.tr(),
+                  name: group.hubName ?? 'management_kind_hub'.tr()),
+            if (group.hasDevice && !group.hasHub)
               LinkConfirmRow(
                   icon: FigmaIcons.homeGlyph,
                   label: 'management_kind_device'.tr(),
                   name: group.deviceName ?? 'management_kind_device'.tr()),
-            if (group.hasCamera)
+            if (group.hasCamera && !group.hasHub)
               LinkConfirmRow(
                   icon: FigmaIcons.cameraGlyph,
                   label: 'management_kind_camera'.tr(),
