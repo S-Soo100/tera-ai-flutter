@@ -16,7 +16,6 @@ import '../../../../shared/providers/clock_providers.dart';
 import '../../../../shared/widgets/viva_modal.dart';
 import '../../domain/live_limit.dart';
 import '../../domain/sys_health.dart';
-import '../live_limit_providers.dart';
 import '../live_zoom_providers.dart';
 import '../my_cage_providers.dart';
 import '../sys_health_controllers.dart';
@@ -263,7 +262,6 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
           zoom: _zoom,
           onZoomLockChanged: _setZoomLock,
           pillLabelKey: WebRtcLiveView.pillKeyFor(state),
-          liveUntil: state.liveUntil,
         ),
       WebRtcLivePhase.limited => _LimitedView(
           limit: state.limit ?? const LiveLimit(LiveLimitKind.rateLimited),
@@ -286,10 +284,9 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
 // ── 알약 (연결 중 문구·영상 위 안내 공용) ──────────────────────────────────────
 
 class _LivePill extends StatelessWidget {
-  const _LivePill({required this.labelKey, this.args});
+  const _LivePill({required this.labelKey});
 
   final String labelKey;
-  final List<String>? args;
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +301,7 @@ class _LivePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppStyles.chipRadius),
       ),
       child: Text(
-        labelKey.tr(args: args),
+        labelKey.tr(),
         style: const TextStyle(
           color: Colors.white,
           fontSize: 12,
@@ -355,7 +352,6 @@ class _StreamingView extends StatelessWidget {
     this.zoom,
     this.onZoomLockChanged,
     this.pillLabelKey,
-    this.liveUntil,
   });
 
   final RTCVideoRenderer renderer;
@@ -364,9 +360,6 @@ class _StreamingView extends StatelessWidget {
   final TransformationController? zoom;
   final ValueChanged<bool>? onZoomLockChanged;
   final String? pillLabelKey;
-
-  /// 서버가 라이브를 끝낼 시각 — 마지막 [kLiveEndingSoon]만 알약으로 알린다.
-  final DateTime? liveUntil;
 
   @override
   Widget build(BuildContext context) {
@@ -385,28 +378,15 @@ class _StreamingView extends StatelessWidget {
             child: raw)
         : raw;
     final key = pillLabelKey;
-    final until = liveUntil;
-    if (key == null && until == null) return video;
+    if (key == null) return video;
+    // 라이브 종료 예고 알약은 없앴다(2026-12-03 사용자 결정) — 15분에 끄지 않는
+    // 카메라 보드가 나와, 끝낼지는 보드·서버가 정한다. 끊기면 쉼 안내만 뜬다.
     // 영상은 가리지 않는다 — 마지막 장면이 남아 있는 편이 멈춤을 이해하기 쉽다.
     return Stack(
       fit: StackFit.expand,
       children: [
         video,
-        if (key != null)
-          Center(child: _LivePill(labelKey: key))
-        else
-          Consumer(builder: (context, ref, _) {
-            final left = ref.watch(liveEndingSoonProvider(until!)).valueOrNull;
-            if (left == null) return const SizedBox.shrink();
-            // 0이 돼도 서버 스윕(15초 주기)까지 영상이 조금 더 나온다 — 알약을
-            // 거두지 않고 "곧"으로 둔다.
-            return Center(
-                child: left > Duration.zero
-                    ? _LivePill(
-                        labelKey: 'crecam_live_ending_soon',
-                        args: [formatCountdown(left)])
-                    : const _LivePill(labelKey: 'crecam_live_ending_now'));
-          }),
+        Center(child: _LivePill(labelKey: key)),
       ],
     );
   }
