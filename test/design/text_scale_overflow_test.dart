@@ -80,6 +80,10 @@ import 'package:vivanaut/features/my_cage/presentation/lcd_settings_screen.dart'
 import 'package:vivanaut/features/my_cage/domain/device_add_flow.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_screen.dart';
+import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
+import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart';
+import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 
 import '../features/home/control_sheet_fixtures.dart';
 import '../features/my_cage/device_add_flow_screen_test.dart' show Controller;
@@ -641,6 +645,40 @@ void main() {
               findsOneWidget);
         });
       }
+
+      // 허브모듈 상세(2026-12-03) — '기기 정보' 줄에 태그가 '허브'(2자)에서
+      // '허브모듈'(4자)로 늘었다. 아이콘 36 + 제목 + 태그 + hw_id가 한 줄이다.
+      testWidgets('허브모듈 상세 — 기기 정보 줄 태그', (tester) async {
+        final inventory = ManagementInventory(groups: const [
+          ManagementGroup(id: 'g', name: '마뱀이네 집', number: 1)
+        ], items: const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+              name: '허브모듈 10',
+              groupId: 'g',
+              pairedId: 'c1'),
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+              name: '허브모듈 10',
+              groupId: 'g',
+              hardwareId: 'FB2_P4_CAM_HUB_ab12',
+              isOnline: true,
+              pairedId: 'd1'),
+        ]);
+        await _pump(tester, system,
+            const DeviceDetailScreen(kind: ManagementKind.camera, itemId: 'c1'),
+            overrides: [
+              managementInventoryProvider
+                  .overrideWith((ref) async => inventory),
+              redesignGroupRepositoryProvider.overrideWith((ref) =>
+                  RedesignGroupRepository(
+                      loadRows: (_) async => [], rpc: (_, __) async => null)),
+              deviceAddAccountProvider.overrideWithValue('a'),
+              deviceWifiNameStoreProvider.overrideWithValue(NmWifiNames()),
+            ]);
+        expect(find.text('기기 정보'), findsOneWidget);
+        expect(find.text('허브모듈'), findsOneWidget);
+      });
 
       // 카메라 오프라인 안내(Figma 1525:10689) — 홈·카메라 탭 면(369:271)과
       // 확대 세로 면(4:3). 낮은 면은 안에서 스크롤, 버튼 라벨은 한 줄 축소.

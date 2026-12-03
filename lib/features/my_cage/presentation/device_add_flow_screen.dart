@@ -629,11 +629,14 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 12),
                             child: Row(children: [
-                              ManagementItemIcon(c.kind == PairTargetKind.device
-                                  ? ManagementKind.device
-                                  : ManagementKind.camera),
+                              c.isHub
+                                  ? const ManagementItemIcon.hub()
+                                  : ManagementItemIcon(
+                                      c.kind == PairTargetKind.device
+                                          ? ManagementKind.device
+                                          : ManagementKind.camera),
                               const SizedBox(width: 12),
-                              Text(_kind(c.kind),
+                              Text(_kindLabel(c),
                                   style: managementStyle(context,
                                       weight: FontWeight.w600)),
                               const SizedBox(width: 12),
@@ -923,10 +926,15 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     final retry = state.results.values.any((r) => r.canRetry);
     final pending = state.results.values
         .any((r) => r.outcome == DeviceAddOutcome.registrationPending);
-    // 허브: 카메라 하나만 등록됐어도 짝 사육장과 한 그룹에 묶였다(2026-11-30).
-    final hubDone = confirmed == 1 && state.groupId != null;
+    // 허브모듈: 카메라 하나만 등록됐어도 짝 사육장이 함께 든 한 기기다. 제목·
+    // [사육장 추가하기] 숨김은 후보(BLE 광고 이름) 기준이라 자동 묶기가 실패해도
+    // 허브모듈 완료다(2026-12-03). 이름에 `_HUB_`가 없는 옛 펌웨어 허브는
+    // 지금처럼 묶인 그룹(groupId)으로 알아본다(2026-11-30).
+    final hubNew = isNew(PairTargetKind.camera) &&
+        state.resultOf(PairTargetKind.camera)!.candidate.isHub;
+    final hubDone = confirmed == 1 && (hubNew || state.groupId != null);
     final titleKey = confirmed == 2
-        ? 'device_add_both_done'
+        ? (hubNew ? 'device_add_hub_device_done' : 'device_add_both_done')
         : hubDone
             ? 'device_add_hub_done'
             : confirmed == 1
@@ -964,7 +972,10 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
       if (!retry && !pending && !updated && confirmed > 0 && !state.groupError)
         Text(
             (hubDone
-                    ? 'device_add_hub_done_subtitle'
+                    // "한 그룹에 묶었어요"는 실제로 묶였을 때만.
+                    ? (state.groupId != null
+                        ? 'device_add_hub_done_subtitle'
+                        : 'device_add_done_subtitle')
                     : _joinedGroupId != null && _joinedGroupHasPet
                         ? 'device_add_joined_subtitle'
                         : confirmed == 2 || _joinedGroupId != null
@@ -1213,7 +1224,7 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
   Widget _result(BuildContext context, DeviceAddResult result) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
       child: Text(
-          '${_kind(result.candidate.kind)} · ${switch (result.outcome) {
+          '${_kindLabel(result.candidate)} · ${switch (result.outcome) {
             DeviceAddOutcome.registered => 'device_add_registered'.tr(),
             DeviceAddOutcome.registrationPending => (result.wifiConnected
                     ? 'device_add_wifi_pending'
@@ -1437,10 +1448,9 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     context.go('/home');
   }
 
-  String _kind(PairTargetKind kind) => (kind == PairTargetKind.device
-          ? 'device_add_device'
-          : 'device_add_camera')
-      .tr();
+  /// 기기 종류 표시 — 허브는 "허브모듈"(새 등록 기본 이름 접두와 같은 키).
+  String _kindLabel(DeviceAddCandidate candidate) =>
+      deviceAddNamePrefixKey(candidate).tr();
 }
 
 class _PairingProgress extends StatefulWidget {
@@ -1580,6 +1590,12 @@ class _NetworkDeviceRow extends ConsumerWidget {
         ]),
       ],
     ];
+    // 허브는 BLE 광고가 하나(카메라)라 한 줄 — 허브모듈 아이콘(2026-12-03).
+    final icon = candidate.isHub
+        ? const ManagementItemIcon.hub()
+        : ManagementItemIcon(device.kind == PairTargetKind.device
+            ? ManagementKind.device
+            : ManagementKind.camera);
     return Semantics(
         selected: selected,
         child: InkWell(
@@ -1594,9 +1610,7 @@ class _NetworkDeviceRow extends ConsumerWidget {
                     // 왼쪽은 줄 폭의 절반까지만(긴 이름이 오른쪽을 밀지 않게).
                     child: LayoutBuilder(
                         builder: (context, box) => Row(children: [
-                      ManagementItemIcon(device.kind == PairTargetKind.device
-                          ? ManagementKind.device
-                          : ManagementKind.camera),
+                      icon,
                       const SizedBox(width: 12),
                       ConstrainedBox(
                           constraints:

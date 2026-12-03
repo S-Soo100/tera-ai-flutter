@@ -17,6 +17,7 @@ import 'package:vivanaut/features/my_cage/domain/wifi_access_point.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
+import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
 import 'device_add_flow_test.dart' show Gateway, device, camera;
 import 'network_manage_screen_fixtures.dart';
@@ -1174,6 +1175,126 @@ void main() {
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
     expect(find.byKey(const Key('device_add_link_existing')), findsNothing);
     expect(find.byKey(const Key('device_add_later')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  // 허브모듈(2026-12-03): 스캔·결과 표시는 BLE 광고 이름(`FB2_P4_CAM_HUB`)으로
+  // 가린다. 종류는 카메라 그대로다.
+  const hubCandidate = DeviceAddCandidate(
+      physicalId: 'physical-h',
+      kind: PairTargetKind.camera,
+      name: 'FB2_P4_CAM_HUB_ab12',
+      rssi: -41);
+  const hubRegistered = DeviceAddResult(
+      candidate: hubCandidate,
+      outcome: DeviceAddOutcome.registered,
+      registeredId: 'c1',
+      registeredName: '허브모듈 1',
+      wifiConnected: true);
+  ManagementItemIcon iconIn(WidgetTester tester, String physicalId) =>
+      tester.widget<ManagementItemIcon>(find.descendant(
+          of: find.byKey(Key('device_add_candidate_$physicalId')),
+          matching: find.byType(ManagementItemIcon)));
+
+  testWidgets('스캔 목록 — 허브 줄은 허브모듈, 일반 카메라 줄은 그대로', (tester) async {
+    await pumpFlow(tester,
+        const DeviceAddState(candidates: [hubCandidate, camera, device]));
+    expect(tester.takeException(), isNull);
+    final hubRow =
+        find.byKey(Key('device_add_candidate_${hubCandidate.physicalId}'));
+    final cameraRow =
+        find.byKey(Key('device_add_candidate_${camera.physicalId}'));
+    expect(find.descendant(of: hubRow, matching: find.text('허브모듈')),
+        findsOneWidget);
+    expect(iconIn(tester, hubCandidate.physicalId).hub, isTrue);
+    expect(find.descendant(of: cameraRow, matching: find.text('카메라')),
+        findsOneWidget);
+    expect(iconIn(tester, camera.physicalId).hub, isFalse);
+    expect(iconIn(tester, camera.physicalId).kind, ManagementKind.camera);
+    expect(iconIn(tester, device.physicalId).kind, ManagementKind.device);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  // 자동 묶기가 실패해(groupId 없음) 혼자 남은 허브도 허브모듈 완료 화면이다 —
+  // 제목·[사육장 추가하기] 숨김은 후보 기준, "한 그룹에 묶었어요"만 groupId 기준.
+  testWidgets('허브 결과 — 묶기 실패해도 사육장 추가하기 없음', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupSettled: true,
+            results: {'physical-h': hubRegistered}));
+    expect(tester.takeException(), isNull);
+    expect(find.text('허브모듈을 등록했어요'), findsOneWidget);
+    expect(find.text('device_add_hub_done_subtitle'.tr()), findsNothing);
+    expect(find.text('device_add_continue_device_subtitle'.tr()), findsNothing);
+    expect(find.text('device_add_done_subtitle'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(find.byKey(const Key('device_add_link_existing')), findsNothing);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 결과 — 묶였으면 한 그룹 부제', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupId: 'g-hub',
+            groupSettled: true,
+            results: {'physical-h': hubRegistered}));
+    expect(find.text('허브모듈을 등록했어요'), findsOneWidget);
+    expect(find.text('device_add_hub_done_subtitle'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 + 사육장 동시 등록 제목', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupId: 'g-hub',
+            groupSettled: true,
+            results: {
+              'physical-h': hubRegistered,
+              'physical-a': DeviceAddResult(
+                  candidate: device,
+                  outcome: DeviceAddOutcome.registered,
+                  registeredId: 'd9',
+                  registeredName: '사육장 9',
+                  wifiConnected: true),
+            }));
+    expect(find.text('허브모듈, 사육장 추가완료'), findsOneWidget);
+    expect(find.text('device_add_both_done'.tr()), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 결과 줄은 허브모듈로 적는다', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupSettled: true,
+            results: {
+              'physical-h': DeviceAddResult(
+                  candidate: hubCandidate,
+                  outcome: DeviceAddOutcome.registrationPending,
+                  registeredName: '허브모듈 1',
+                  wifiConnected: true),
+            }));
+    expect(find.textContaining('허브모듈 · '), findsOneWidget);
+    expect(find.textContaining('카메라 · '), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });

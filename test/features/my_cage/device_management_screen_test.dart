@@ -87,10 +87,12 @@ void main() {
     });
   }
 
-  // 허브 = 카메라 행 + 사육장 행 한 쌍. 미지정 목록엔 한 줄(허브 태그),
-  // 그룹 카드는 전체 구성원 기준이라 사육장·카메라 아이콘이 둘 다 보인다.
+  // 허브모듈 = 카메라 행 + 사육장 행 한 쌍. 미지정 목록엔 한 줄(허브모듈 태그),
+  // 그룹 카드는 같은 그룹에 짝 두 행이 모두 있으면 허브모듈 아이콘 하나다
+  // (2026-12-03 사용자 결정 — 사육장·카메라 두 아이콘 조합은 쓰지 않는다).
   group('hub pair display', () {
-    Future<void> pump(WidgetTester tester, ManagementInventory inventory) async {
+    Future<void> pump(
+        WidgetTester tester, ManagementInventory inventory) async {
       await tester.pumpWidget(ProviderScope(
           overrides: [
             managementInventoryProvider.overrideWith((ref) async => inventory)
@@ -117,19 +119,35 @@ void main() {
                 name: '사육장 2'),
           ]));
       expect(find.byType(ManagementItemRow), findsNWidgets(2));
-      expect(find.widgetWithText(AppTag, 'management_kind_hub'),
-          findsOneWidget);
+      expect(
+          find.widgetWithText(AppTag, 'management_kind_hub'), findsOneWidget);
       final hubRow = find.ancestor(
           of: find.byType(AppTag), matching: find.byType(ManagementItemRow));
       expect(
           tester
               .widget<ManagementItemIcon>(find.descendant(
                   of: hubRow, matching: find.byType(ManagementItemIcon)))
-              .kind,
-          ManagementKind.device);
+              .hub,
+          isTrue);
+      // 일반 사육장 줄은 원래 사육장 아이콘이다.
+      final plain = tester.widget<ManagementItemIcon>(find.descendant(
+          of: find.ancestor(
+              of: find.text('사육장 2'), matching: find.byType(ManagementItemRow)),
+          matching: find.byType(ManagementItemIcon)));
+      expect((plain.kind, plain.hub), (ManagementKind.device, false));
     });
 
-    testWidgets('hub group card keeps both icons', (tester) async {
+    List<(ManagementKind, bool)> cardIcons(WidgetTester tester, String name) =>
+        tester
+            .widgetList<ManagementItemIcon>(find.descendant(
+                of: find.ancestor(
+                    of: find.text(name),
+                    matching: find.byType(ManagementGroupCard)),
+                matching: find.byType(ManagementItemIcon)))
+            .map((icon) => (icon.kind, icon.hub))
+            .toList();
+
+    testWidgets('hub group card shows hub icon', (tester) async {
       await pump(
           tester,
           ManagementInventory(groups: const [
@@ -146,15 +164,139 @@ void main() {
                 groupId: 'g',
                 pairedId: 'd1'),
           ]));
-      final icons = tester
-          .widgetList<ManagementItemIcon>(find.descendant(
-              of: find.byType(ManagementGroupCard),
-              matching: find.byType(ManagementItemIcon)))
-          .map((icon) => icon.kind)
-          .toList();
-      expect(icons, [ManagementKind.device, ManagementKind.camera]);
+      expect(cardIcons(tester, 'hub group'), [(ManagementKind.device, true)]);
       expect(find.byType(ManagementItemRow), findsNothing);
       expect(find.byKey(const Key('management_add_group')), findsNothing);
+    });
+
+    testWidgets('hub group card keeps the pet icon next to the hub icon',
+        (tester) async {
+      await pump(
+          tester,
+          ManagementInventory(groups: const [
+            ManagementGroup(id: 'g', name: 'hub group')
+          ], items: const [
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+                name: '허브모듈 1',
+                groupId: 'g',
+                pairedId: 'c1'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+                name: '허브모듈 1',
+                groupId: 'g',
+                pairedId: 'd1'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.pet, id: 'p1'),
+                name: '마뱀',
+                groupId: 'g'),
+          ]));
+      expect(cardIcons(tester, 'hub group'),
+          [(ManagementKind.device, true), (ManagementKind.pet, false)]);
+    });
+
+    // 짝이 서로 다른 그룹에 갈라졌으면(운영 0) 각 카드는 원래 종류 아이콘이다.
+    testWidgets('split hub pair cards keep their own kind icons',
+        (tester) async {
+      await pump(
+          tester,
+          ManagementInventory(groups: const [
+            ManagementGroup(id: 'g1', name: 'device side'),
+            ManagementGroup(id: 'g2', name: 'camera side'),
+          ], items: const [
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+                name: '허브모듈 1',
+                groupId: 'g1',
+                pairedId: 'c1'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+                name: '허브모듈 1',
+                groupId: 'g2',
+                pairedId: 'd1'),
+          ]));
+      expect(
+          cardIcons(tester, 'device side'), [(ManagementKind.device, false)]);
+      expect(
+          cardIcons(tester, 'camera side'), [(ManagementKind.camera, false)]);
+    });
+
+    // 상세 '기기 정보' 줄·그룹 설정 줄은 허브모듈 아이콘 + 태그, 그룹 설정
+    // 목록의 허브 그룹은 허브모듈 아이콘 하나(+개체 자리).
+    testWidgets('hub detail and group settings list show hub icon',
+        (tester) async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: 'hub group'),
+        ManagementGroup(id: 'g2', name: 'nano group'),
+      ], items: const [
+        ManagementItem(
+            key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+            name: '허브모듈 1',
+            groupId: 'g',
+            pairedId: 'c1'),
+        ManagementItem(
+            key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+            name: '허브모듈 1',
+            groupId: 'g',
+            hardwareId: 'p4-hub',
+            pairedId: 'd1'),
+        ManagementItem(
+            key: ManagementKey(kind: ManagementKind.device, id: 'd2'),
+            name: '사육장 2',
+            groupId: 'g2'),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            managementInventoryProvider.overrideWith((ref) async => inventory),
+            redesignGroupRepositoryProvider.overrideWith((ref) =>
+                RedesignGroupRepository(
+                    loadRows: (_) async => [], rpc: (_, __) async => null)),
+            deviceAddAccountProvider.overrideWithValue('a'),
+            deviceWifiNameStoreProvider.overrideWithValue(_WifiNames({})),
+          ],
+          child: MaterialApp(
+              theme: AppTheme.light,
+              home: const DeviceDetailScreen(
+                  kind: ManagementKind.camera, itemId: 'c1'))));
+      await tester.pumpAndSettle();
+      final infoRow = find.ancestor(
+          of: find.text('management_device_info'), matching: find.byType(Row));
+      expect(
+          tester
+              .widget<ManagementItemIcon>(find.descendant(
+                  of: infoRow.first, matching: find.byType(ManagementItemIcon)))
+              .hub,
+          isTrue);
+      expect(
+          find.byKey(const Key('management_detail_hub_tag')), findsOneWidget);
+
+      await tester.tap(find.text('management_group_setting'));
+      await tester.pumpAndSettle();
+      // 맨 위 줄(이 기기) — 허브모듈 아이콘 + 태그. 상세 화면은 뒤에 가려져
+      // 찾기에서 빠진다.
+      expect(
+          tester
+              .widgetList<ManagementItemIcon>(find.byType(ManagementItemIcon))
+              .first
+              .hub,
+          isTrue);
+      expect(
+          find.widgetWithText(AppTag, 'management_kind_hub'), findsOneWidget);
+      List<(ManagementKind, bool)> rowIcons(String name) => tester
+          .widgetList<ManagementItemIcon>(find.descendant(
+              of: find
+                  .ancestor(of: find.text(name), matching: find.byType(Row))
+                  .first,
+              matching: find.byType(ManagementItemIcon)))
+          .map((icon) => (icon.kind, icon.hub))
+          .toList();
+      expect(rowIcons('hub group'),
+          [(ManagementKind.device, true), (ManagementKind.pet, false)]);
+      expect(rowIcons('nano group'), [
+        (ManagementKind.device, false),
+        (ManagementKind.camera, false),
+        (ManagementKind.pet, false),
+      ]);
     });
   });
 
