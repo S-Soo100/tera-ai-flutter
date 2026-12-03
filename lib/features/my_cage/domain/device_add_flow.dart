@@ -125,6 +125,17 @@ class DeviceAddCandidate {
   final PairTargetKind kind;
   final String name;
   final int rssi;
+
+  /// 허브(카메라+사육장 한 몸) — 광고 이름 접두로 가린다. 종류는 카메라 그대로다.
+  bool get isHub => kind == PairTargetKind.camera && isHubAdvName(name);
+}
+
+/// 새 등록 기본 이름("사육장 N"·"카메라 N"·"허브모듈 N")의 접두 l10n 키.
+String deviceAddNamePrefixKey(DeviceAddCandidate candidate) {
+  if (candidate.isHub) return 'management_kind_hub';
+  return candidate.kind == PairTargetKind.device
+      ? 'device_add_device'
+      : 'device_add_camera';
 }
 
 class DeviceAddResult {

@@ -91,10 +91,7 @@ final deviceAddFlowProvider = StateNotifierProvider.autoDispose
       isCurrent: () => active && account != null && sessionUser() == account,
       // 등록 직전에 갱신한 토큰 — 만료 토큰이면 기기의 /devices/pair가 401.
       token: () async => await freshToken() ?? '',
-      namePrefix: (kind) => (kind == PairTargetKind.device
-              ? 'device_add_device'
-              : 'device_add_camera')
-          .tr(),
+      namePrefix: (candidate) => deviceAddNamePrefixKey(candidate).tr(),
       names: () => registration.names(account!),
       confirm: (kind, id) => registration.confirm(account!, kind, id),
       saveCredentials: (ssid, password) =>
@@ -155,7 +152,7 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
       required String accountId,
       required bool Function() isCurrent,
       required FutureOr<String> Function() token,
-      required String Function(PairTargetKind) namePrefix,
+      required String Function(DeviceAddCandidate) namePrefix,
       required Future<List<String>> Function() names,
       required Future<String?> Function(PairTargetKind, String) confirm,
       required Future<void> Function(String, String) saveCredentials,
@@ -235,7 +232,7 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
   final String _account;
   final bool Function() _isCurrent;
   final FutureOr<String> Function() _token;
-  final String Function(PairTargetKind) _namePrefix;
+  final String Function(DeviceAddCandidate) _namePrefix;
   final Future<List<String>> Function() _names;
   final Future<String?> Function(PairTargetKind, String) _confirm;
   final Future<void> Function(String, String) _save;
@@ -532,7 +529,7 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
           await _updateWifi(candidate, existing, ssid, password, remember);
           continue;
         }
-        final prefix = _namePrefix(candidate.kind);
+        final prefix = _namePrefix(candidate);
         final name = nextManagementName(prefix, names);
         names.add(name);
         final receipt = await _gateway.provision(candidate,

@@ -89,7 +89,7 @@ void main() {
         accountId: 'owner',
         isCurrent: () => active,
         token: () => 'jwt',
-        namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+        namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
         names: () async => [],
         confirm: (kind, id) async => '${kind.name}-uuid',
         saveCredentials: (ssid, password) async {
@@ -233,7 +233,7 @@ void main() {
         accountId: 'owner',
         isCurrent: () => active,
         token: () => 'jwt',
-        namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+        namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
         names: () async => [],
         confirm: (kind, id) async => '${kind.name}-uuid',
         saveCredentials: (ssid, password) async {},
@@ -584,7 +584,7 @@ void main() {
         accountId: 'owner',
         isCurrent: () => active,
         token: () => 'jwt',
-        namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+        namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
         names: () async => [],
         confirm: (kind, id) async => '${kind.name}-uuid',
         saveCredentials: (ssid, password) async {},
@@ -893,7 +893,7 @@ void main() {
             accountId: 'owner',
             isCurrent: () => active,
             token: () => 'jwt',
-            namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+            namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
             names: () async => [],
             confirm: (kind, id) async => '${kind.name}-uuid',
             saveCredentials: (ssid, password) async {},
@@ -1386,7 +1386,7 @@ void main() {
             accountId: 'owner',
             isCurrent: () => active,
             token: () => 'jwt',
-            namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+            namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
             names: () async => [],
             confirm: (kind, id) async => '${kind.name}-uuid',
             saveCredentials: (ssid, password) async {},
@@ -1452,6 +1452,72 @@ void main() {
       expect(calls.single.length, 2);
       expect(controller.state.groupError, isTrue);
       expect(controller.state.groupSettled, isTrue);
+    });
+  });
+
+  /// 허브(카메라+사육장 한 몸)는 BLE 광고 이름 `FB2_P4_CAM_HUB`(등록 뒤
+  /// `_HUB_R_`)로 가린다. 종류는 카메라 그대로 두고 표시·기본 이름만 바꾼다.
+  group('허브모듈 판별·기본 이름', () {
+    DeviceAddCandidate named(String name) => DeviceAddCandidate(
+        physicalId: 'physical-$name',
+        kind: PairTargetKind.camera,
+        name: name,
+        rssi: -41);
+
+    test('광고 이름 접두로 허브를 가리고, 종류는 카메라 그대로다', () {
+      for (final name in ['FB2_P4_CAM_HUB_ab12', 'FB2_P4_CAM_HUB_R_ab12']) {
+        expect(isHubAdvName(name), isTrue, reason: name);
+        expect(named(name).isHub, isTrue, reason: name);
+      }
+      expect(isHubAdvName('FB2_P4_CAM_ab12'), isFalse);
+      expect(named('FB2_P4_CAM_ab12').isHub, isFalse);
+      expect(isHubAdvName(null), isFalse);
+      expect(isHubAdvName('terra-iot'), isFalse);
+      expect(device.isHub, isFalse);
+      for (final name in [
+        'FB2_P4_CAM_HUB_ab12',
+        'FB2_P4_CAM_HUB_R_ab12',
+        'FB2_P4_CAM_ab12'
+      ]) {
+        expect(PairTargetKind.camera.matchesAdvName(name), isTrue,
+            reason: name);
+        expect(PairTargetKind.device.matchesAdvName(name), isFalse,
+            reason: name);
+      }
+    });
+
+    test('기본 이름 접두 키는 사육장·카메라·허브모듈 셋이다', () {
+      expect(deviceAddNamePrefixKey(device), 'device_add_device');
+      expect(deviceAddNamePrefixKey(camera), 'device_add_camera');
+      expect(deviceAddNamePrefixKey(named('FB2_P4_CAM_ab12')),
+          'device_add_camera');
+      expect(deviceAddNamePrefixKey(named('FB2_P4_CAM_HUB_ab12')),
+          'management_kind_hub');
+    });
+
+    test('허브 후보는 주입한 허브모듈 접두 + 다음 번호로 등록한다', () async {
+      controller.dispose();
+      const prefixes = {
+        'device_add_device': '사육장',
+        'device_add_camera': '카메라',
+        'management_kind_hub': '허브모듈',
+      };
+      final hub = named('FB2_P4_CAM_HUB_ab12');
+      controller = DeviceAddFlowController(
+          gateway: gateway,
+          accountId: 'owner',
+          isCurrent: () => active,
+          token: () => 'jwt',
+          namePrefix: (c) => prefixes[deviceAddNamePrefixKey(c)]!,
+          names: () async => ['허브모듈 1', '카메라 1'],
+          confirm: (kind, id) async => '${kind.name}-uuid',
+          saveCredentials: (ssid, password) async {},
+          readCredentials: () async => {},
+          autoGroup: (owner, ids) async => 'group');
+      controller.select(hub);
+      await controller.connect('home', 'password');
+      expect(controller.state.resultOf(PairTargetKind.camera)?.registeredName,
+          '허브모듈 2');
     });
   });
 }
