@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/glass_palette.dart';
+import '../../../shared/widgets/app_tag.dart';
 import '../../../shared/widgets/skeleton_loading.dart';
 import '../../../shared/widgets/figma_icon.dart';
 import '../domain/device_add_flow.dart';
@@ -176,11 +177,22 @@ class _DeviceDetailBody extends ConsumerWidget {
                                     const EdgeInsets.symmetric(horizontal: 12),
                                 child: Column(children: [
                                   Row(children: [
-                                    ManagementItemIcon(item.key.kind),
+                                    // 허브는 허브모듈 아이콘 + '허브모듈' 태그(기기 관리 행과 같다).
+                                    item.isPairedHub
+                                        ? const ManagementItemIcon.hub()
+                                        : ManagementItemIcon(item.key.kind),
                                     const SizedBox(width: 12),
                                     Text('management_device_info'.tr(),
                                         style: managementStyle(context,
                                             weight: FontWeight.w600)),
+                                    if (item.isPairedHub) ...[
+                                      const SizedBox(width: 6),
+                                      AppTag(
+                                          key: const Key(
+                                              'management_detail_hub_tag'),
+                                          label: 'management_kind_hub'.tr(),
+                                          color: glass.bodySecondary),
+                                    ],
                                     const SizedBox(width: 12),
                                     Expanded(
                                         // Figma 990:6405 — 값은 #1E1E1E.
@@ -360,9 +372,12 @@ class _DeviceDetailBody extends ConsumerWidget {
                                     : () async {
                                         if (await managementConfirm(
                                                 context,
-                                                (wifiKind == null
-                                                        ? 'management_delete_confirm'
-                                                        : 'management_delete_confirm_wifi')
+                                                (item.isPairedHub
+                                                        // 허브는 카메라·사육장이 함께 해제된다(서버).
+                                                        ? 'management_delete_confirm_hub'
+                                                        : wifiKind == null
+                                                            ? 'management_delete_confirm'
+                                                            : 'management_delete_confirm_wifi')
                                                     .tr(),
                                                 action:
                                                     'management_delete'.tr()) &&
@@ -398,6 +413,12 @@ class _DeviceGroupSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(_selectedDeviceGroupProvider);
     final glass = context.glass;
+    // 허브 짝이 다 든 그룹 — 사육장·카메라 자리 대신 허브모듈 아이콘 하나
+    // (그룹 카드와 같다, 2026-12-03).
+    final hubGroups = {
+      for (final group in inventory.groups)
+        if (managementHoldsHubPair(inventory.members(group.id))) group.id
+    };
     return Scaffold(
         body: SafeArea(
             child: Padding(
@@ -411,12 +432,23 @@ class _DeviceGroupSettings extends ConsumerWidget {
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
-                ManagementItemIcon(item.key.kind),
+                item.isPairedHub
+                    ? const ManagementItemIcon.hub()
+                    : ManagementItemIcon(item.key.kind),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Text(item.name,
-                        style:
-                            managementStyle(context, weight: FontWeight.w600))),
+                    child: Row(children: [
+                  Flexible(
+                      child: Text(item.name,
+                          style: managementStyle(context,
+                              weight: FontWeight.w600))),
+                  if (item.isPairedHub) ...[
+                    const SizedBox(width: 6),
+                    AppTag(
+                        label: 'management_kind_hub'.tr(),
+                        color: glass.bodySecondary),
+                  ],
+                ])),
                 const SizedBox(width: 12),
                 Expanded(
                     child: Text(item.hardwareId ?? '--',
@@ -462,15 +494,21 @@ class _DeviceGroupSettings extends ConsumerWidget {
                                     style: managementStyle(context,
                                         weight: FontWeight.w600)),
                               ])),
-                          for (final kind in ManagementKind.values) ...[
+                          if (hubGroups.contains(group.id)) ...[
                             const SizedBox(width: 8),
-                            ManagementItemIcon(kind,
-                                backgroundColor: inventory
-                                        .members(group.id)
-                                        .any((item) => item.key.kind == kind)
-                                    ? glass.textSecondary
-                                    : glass.textTertiary),
+                            const ManagementItemIcon.hub(),
                           ],
+                          for (final kind in ManagementKind.values)
+                            if (kind == ManagementKind.pet ||
+                                !hubGroups.contains(group.id)) ...[
+                              const SizedBox(width: 8),
+                              ManagementItemIcon(kind,
+                                  backgroundColor: inventory
+                                          .members(group.id)
+                                          .any((item) => item.key.kind == kind)
+                                      ? glass.textSecondary
+                                      : glass.textTertiary),
+                            ],
                           const SizedBox(width: 8),
                           FigmaIcon.tinted(
                               selected == group.id

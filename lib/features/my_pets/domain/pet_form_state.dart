@@ -34,7 +34,9 @@ class PetFormGroupOption {
       this.hasDevice = false,
       this.hasCamera = false,
       this.deviceName,
-      this.cameraName});
+      this.cameraName,
+      this.hasHub = false,
+      this.hubName});
   final String id;
   final String name;
 
@@ -46,6 +48,14 @@ class PetFormGroupOption {
 
   /// 카드 오른쪽 사육장·카메라 아이콘 표시 여부.
   final bool hasDevice, hasCamera;
+
+  /// 허브모듈(카메라+사육장 한 몸)이 든 그룹 — 사육장·카메라 두 아이콘 대신
+  /// 허브모듈 아이콘 하나, 연결 확인도 한 줄(2026-12-03). [hasDevice]·
+  /// [hasCamera]는 그대로 true다(연결 카드 판단은 바뀌지 않는다).
+  final bool hasHub;
+
+  /// 연결 확인 줄에 보일 허브모듈 이름. [hasHub]일 때만.
+  final String? hubName;
 }
 
 /// The handler must persist profile + history-aware assignment as one logical

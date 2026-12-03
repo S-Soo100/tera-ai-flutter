@@ -89,7 +89,7 @@ void main() {
         accountId: 'owner',
         isCurrent: () => active,
         token: () => 'jwt',
-        namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+        namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
         names: () async => [],
         confirm: (kind, id) async => '${kind.name}-uuid',
         saveCredentials: (ssid, password) async {
@@ -233,7 +233,7 @@ void main() {
         accountId: 'owner',
         isCurrent: () => active,
         token: () => 'jwt',
-        namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+        namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
         names: () async => [],
         confirm: (kind, id) async => '${kind.name}-uuid',
         saveCredentials: (ssid, password) async {},
@@ -584,7 +584,7 @@ void main() {
         accountId: 'owner',
         isCurrent: () => active,
         token: () => 'jwt',
-        namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+        namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
         names: () async => [],
         confirm: (kind, id) async => '${kind.name}-uuid',
         saveCredentials: (ssid, password) async {},
@@ -893,7 +893,7 @@ void main() {
             accountId: 'owner',
             isCurrent: () => active,
             token: () => 'jwt',
-            namePrefix: (kind) => kind == PairTargetKind.device ? '사육장' : '카메라',
+            namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
             names: () async => [],
             confirm: (kind, id) async => '${kind.name}-uuid',
             saveCredentials: (ssid, password) async {},
@@ -974,6 +974,17 @@ void main() {
       expect(results[cageB.physicalId]!.registeredId, 'd2');
       expect(results.values.map((r) => r.outcome),
           everyElement(DeviceAddOutcome.wifiUpdated));
+    });
+
+    // 리뷰(2026-12-03): 네트워크 관리도 결과 단계에서 묶기 판정을 끝낸다
+    // (묶을 새 기기가 없으니 바로). 결과 화면 후처리는 이 값을 기다린다.
+    test('결과 단계에서 묶기 판정이 끝난다', () async {
+      await found([cageA]);
+      controller.select(cageA);
+      await controller.connect('home', 'password');
+      expect(controller.state.step, DeviceAddStep.results);
+      expect(controller.state.groupSettled, isTrue);
+      expect(groups, isEmpty);
     });
 
     test('행 로드 뒤 이미 잡힌 후보를 다시 맞춘다', () async {
@@ -1361,6 +1372,152 @@ void main() {
       c.dispose();
       late.complete(rows);
       await settle(); // 해제 뒤 state= 이면 여기서 예외
+    });
+  });
+
+  // 허브(2026-11-30): BLE 등록 결과가 카메라 1개뿐이어도 자동 묶기를 부른다 —
+  // 짝 사육장 행을 찾아 함께 묶는 판단은 Route가 한다.
+  group('허브 자동 묶기', () {
+    late List<Map<PairTargetKind, String>> calls;
+    DeviceAddFlowController build(
+            Future<String?> Function(Map<PairTargetKind, String>) group) =>
+        DeviceAddFlowController(
+            gateway: gateway,
+            accountId: 'owner',
+            isCurrent: () => active,
+            token: () => 'jwt',
+            namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
+            names: () async => [],
+            confirm: (kind, id) async => '${kind.name}-uuid',
+            saveCredentials: (ssid, password) async {},
+            readCredentials: () async => {},
+            autoGroup: (owner, ids) async {
+              calls.add(ids);
+              return group(ids);
+            });
+    setUp(() {
+      controller.dispose();
+      calls = [];
+    });
+
+    test('single camera auto group sets groupId', () async {
+      controller = build((_) async => 'hub-group');
+      expect(controller.state.groupSettled, isFalse);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(calls, [
+        {PairTargetKind.camera: 'camera-uuid'}
+      ]);
+      expect(controller.state.groupId, 'hub-group');
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+      expect(controller.state.busy, isFalse);
+    });
+
+    test('single camera null keeps no error', () async {
+      controller = build((_) async => null);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(calls, hasLength(1));
+      expect(controller.state.groupId, isNull);
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+      controller.dispose();
+
+      // 예외가 나도 카메라 1개 경로는 '다시 묶기'를 띄우지 않는다.
+      controller = build((_) async => throw StateError('load failed'));
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(controller.state.groupId, isNull);
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+      expect(controller.state.busy, isFalse);
+    });
+
+    test('single device skips auto group', () async {
+      controller = build((_) async => 'unexpected');
+      controller.select(device);
+      await controller.connect('home', 'password');
+      expect(calls, isEmpty);
+      expect(controller.state.groupId, isNull);
+      expect(controller.state.groupError, isFalse);
+      expect(controller.state.groupSettled, isTrue);
+    });
+
+    test('두 기기 묶기 실패는 지금처럼 groupError, 판정은 끝난다', () async {
+      controller = build((_) async => throw StateError('save failed'));
+      controller.select(device);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(calls.single.length, 2);
+      expect(controller.state.groupError, isTrue);
+      expect(controller.state.groupSettled, isTrue);
+    });
+  });
+
+  /// 허브(카메라+사육장 한 몸)는 BLE 광고 이름 `FB2_P4_CAM_HUB`(등록 뒤
+  /// `_HUB_R_`)로 가린다. 종류는 카메라 그대로 두고 표시·기본 이름만 바꾼다.
+  group('허브모듈 판별·기본 이름', () {
+    DeviceAddCandidate named(String name) => DeviceAddCandidate(
+        physicalId: 'physical-$name',
+        kind: PairTargetKind.camera,
+        name: name,
+        rssi: -41);
+
+    test('광고 이름 접두로 허브를 가리고, 종류는 카메라 그대로다', () {
+      for (final name in ['FB2_P4_CAM_HUB_ab12', 'FB2_P4_CAM_HUB_R_ab12']) {
+        expect(isHubAdvName(name), isTrue, reason: name);
+        expect(named(name).isHub, isTrue, reason: name);
+      }
+      expect(isHubAdvName('FB2_P4_CAM_ab12'), isFalse);
+      expect(named('FB2_P4_CAM_ab12').isHub, isFalse);
+      expect(isHubAdvName(null), isFalse);
+      expect(isHubAdvName('terra-iot'), isFalse);
+      expect(device.isHub, isFalse);
+      for (final name in [
+        'FB2_P4_CAM_HUB_ab12',
+        'FB2_P4_CAM_HUB_R_ab12',
+        'FB2_P4_CAM_ab12'
+      ]) {
+        expect(PairTargetKind.camera.matchesAdvName(name), isTrue,
+            reason: name);
+        expect(PairTargetKind.device.matchesAdvName(name), isFalse,
+            reason: name);
+      }
+    });
+
+    test('기본 이름 접두 키는 사육장·카메라·허브모듈 셋이다', () {
+      expect(deviceAddNamePrefixKey(device), 'device_add_device');
+      expect(deviceAddNamePrefixKey(camera), 'device_add_camera');
+      expect(deviceAddNamePrefixKey(named('FB2_P4_CAM_ab12')),
+          'device_add_camera');
+      expect(deviceAddNamePrefixKey(named('FB2_P4_CAM_HUB_ab12')),
+          'management_kind_hub');
+    });
+
+    test('허브 후보는 주입한 허브모듈 접두 + 다음 번호로 등록한다', () async {
+      controller.dispose();
+      const prefixes = {
+        'device_add_device': '사육장',
+        'device_add_camera': '카메라',
+        'management_kind_hub': '허브모듈',
+      };
+      final hub = named('FB2_P4_CAM_HUB_ab12');
+      controller = DeviceAddFlowController(
+          gateway: gateway,
+          accountId: 'owner',
+          isCurrent: () => active,
+          token: () => 'jwt',
+          namePrefix: (c) => prefixes[deviceAddNamePrefixKey(c)]!,
+          names: () async => ['허브모듈 1', '카메라 1'],
+          confirm: (kind, id) async => '${kind.name}-uuid',
+          saveCredentials: (ssid, password) async {},
+          readCredentials: () async => {},
+          autoGroup: (owner, ids) async => 'group');
+      controller.select(hub);
+      await controller.connect('home', 'password');
+      expect(controller.state.resultOf(PairTargetKind.camera)?.registeredName,
+          '허브모듈 2');
     });
   });
 }

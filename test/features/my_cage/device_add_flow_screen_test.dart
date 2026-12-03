@@ -9,11 +9,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
+import 'package:vivanaut/features/auth/presentation/auth_providers.dart';
 import 'package:vivanaut/features/my_cage/domain/device_add_flow.dart';
 import 'package:vivanaut/features/my_cage/domain/pair_target_kind.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/domain/wifi_access_point.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_screen.dart';
+import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
+import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
 import 'device_add_flow_test.dart' show Gateway, device, camera;
 import 'network_manage_screen_fixtures.dart';
@@ -1110,5 +1114,326 @@ void main() {
       expect(keys, contains(key));
       expect(keys, contains('${key}_device'));
     }
+  });
+
+  // 허브(2026-11-30): 카메라 하나만 등록됐어도 Route가 짝 사육장과 함께 새
+  // 그룹으로 묶었으면(groupId) 허브 완료 화면 — 이어 추가·기존 연결 대신 도마뱀.
+  Future<Controller> pumpFlow(WidgetTester tester, DeviceAddState initial,
+      {ManagementInventory? inventory}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+    final controller = Controller(initial);
+    await tester.pumpWidget(EasyLocalization(
+        supportedLocales: const [Locale('ko')],
+        path: 'assets/l10n',
+        assetLoader: const Translations(),
+        child: Builder(
+            builder: (context) => ProviderScope(
+                    overrides: [
+                      deviceAddAccountProvider.overrideWithValue('a'),
+                      deviceAddFlowProvider('test')
+                          .overrideWith((ref) => controller),
+                      // 로그아웃 상태 — 사육장 알림 권한 팝업은 묻지 않는다.
+                      currentUserProvider.overrideWithValue(null),
+                      if (inventory != null)
+                        managementInventoryProvider
+                            .overrideWith((ref) async => inventory),
+                    ],
+                    child: MaterialApp(
+                        theme: AppTheme.light,
+                        locale: context.locale,
+                        supportedLocales: context.supportedLocales,
+                        localizationsDelegates: context.localizationDelegates,
+                        home: const DeviceAddFlowScreen(flowKey: 'test'))))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    return controller;
+  }
+
+  const cameraRegistered = DeviceAddResult(
+      candidate: camera,
+      outcome: DeviceAddOutcome.registered,
+      registeredId: 'c1',
+      registeredName: '허브 3',
+      wifiConnected: true);
+
+  testWidgets('hub result shows pet button not continue', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupId: 'g-hub',
+            groupSettled: true,
+            results: {'physical-b': cameraRegistered}));
+    expect(tester.takeException(), isNull);
+    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(find.text('device_add_hub_done_subtitle'.tr()), findsOneWidget);
+    expect(find.text('device_add_camera_done'.tr()), findsNothing);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(find.byKey(const Key('device_add_link_existing')), findsNothing);
+    expect(find.byKey(const Key('device_add_later')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  // 허브모듈(2026-12-03): 스캔·결과 표시는 BLE 광고 이름(`FB2_P4_CAM_HUB`)으로
+  // 가린다. 종류는 카메라 그대로다.
+  const hubCandidate = DeviceAddCandidate(
+      physicalId: 'physical-h',
+      kind: PairTargetKind.camera,
+      name: 'FB2_P4_CAM_HUB_ab12',
+      rssi: -41);
+  const hubRegistered = DeviceAddResult(
+      candidate: hubCandidate,
+      outcome: DeviceAddOutcome.registered,
+      registeredId: 'c1',
+      registeredName: '허브모듈 1',
+      wifiConnected: true);
+  ManagementItemIcon iconIn(WidgetTester tester, String physicalId) =>
+      tester.widget<ManagementItemIcon>(find.descendant(
+          of: find.byKey(Key('device_add_candidate_$physicalId')),
+          matching: find.byType(ManagementItemIcon)));
+
+  testWidgets('스캔 목록 — 허브 줄은 허브모듈, 일반 카메라 줄은 그대로', (tester) async {
+    await pumpFlow(tester,
+        const DeviceAddState(candidates: [hubCandidate, camera, device]));
+    expect(tester.takeException(), isNull);
+    final hubRow =
+        find.byKey(Key('device_add_candidate_${hubCandidate.physicalId}'));
+    final cameraRow =
+        find.byKey(Key('device_add_candidate_${camera.physicalId}'));
+    expect(find.descendant(of: hubRow, matching: find.text('허브모듈')),
+        findsOneWidget);
+    expect(iconIn(tester, hubCandidate.physicalId).hub, isTrue);
+    expect(find.descendant(of: cameraRow, matching: find.text('카메라')),
+        findsOneWidget);
+    expect(iconIn(tester, camera.physicalId).hub, isFalse);
+    expect(iconIn(tester, camera.physicalId).kind, ManagementKind.camera);
+    expect(iconIn(tester, device.physicalId).kind, ManagementKind.device);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  // 자동 묶기가 실패해(groupId 없음) 혼자 남은 허브도 허브모듈 완료 화면이다 —
+  // 제목·[사육장 추가하기] 숨김은 후보 기준, "한 그룹에 묶었어요"만 groupId 기준.
+  testWidgets('허브 결과 — 묶기 실패해도 사육장 추가하기 없음', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupSettled: true,
+            results: {'physical-h': hubRegistered}));
+    expect(tester.takeException(), isNull);
+    expect(find.text('허브모듈을 등록했어요'), findsOneWidget);
+    expect(find.text('device_add_hub_done_subtitle'.tr()), findsNothing);
+    expect(find.text('device_add_continue_device_subtitle'.tr()), findsNothing);
+    expect(find.text('device_add_done_subtitle'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(find.byKey(const Key('device_add_link_existing')), findsNothing);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 결과 — 묶였으면 한 그룹 부제', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupId: 'g-hub',
+            groupSettled: true,
+            results: {'physical-h': hubRegistered}));
+    expect(find.text('허브모듈을 등록했어요'), findsOneWidget);
+    expect(find.text('device_add_hub_done_subtitle'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 + 사육장 동시 등록 제목', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupId: 'g-hub',
+            groupSettled: true,
+            results: {
+              'physical-h': hubRegistered,
+              'physical-a': DeviceAddResult(
+                  candidate: device,
+                  outcome: DeviceAddOutcome.registered,
+                  registeredId: 'd9',
+                  registeredName: '사육장 9',
+                  wifiConnected: true),
+            }));
+    expect(find.text('허브모듈, 사육장 추가완료'), findsOneWidget);
+    expect(find.text('device_add_both_done'.tr()), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 결과 줄은 허브모듈로 적는다', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupSettled: true,
+            results: {
+              'physical-h': DeviceAddResult(
+                  candidate: hubCandidate,
+                  outcome: DeviceAddOutcome.registrationPending,
+                  registeredName: '허브모듈 1',
+                  wifiConnected: true),
+            }));
+    expect(find.textContaining('허브모듈 · '), findsOneWidget);
+    expect(find.textContaining('카메라 · '), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('카메라 단독(묶이지 않음) 결과는 지금처럼 이어 추가', (tester) async {
+    await pumpFlow(
+        tester,
+        const DeviceAddState(
+            step: DeviceAddStep.results,
+            ssid: 'home',
+            groupSettled: true,
+            results: {'physical-b': cameraRegistered}));
+    expect(find.text('device_add_camera_done'.tr()), findsOneWidget);
+    expect(find.text('device_add_hub_done'.tr()), findsNothing);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_pet')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  /// 사육장(nano) d1만 든 그룹 g1 — 카메라 단독 등록이면 합류 후보다.
+  ManagementInventory inventoryWith(List<ManagementItem> extra,
+          {List<ManagementGroup> groups = const []}) =>
+      ManagementInventory(groups: [
+        const ManagementGroup(id: 'g1', name: '마뱀이네 집', number: 1),
+        ...groups,
+      ], items: [
+        const ManagementItem(
+            key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+            name: '사육장 1',
+            groupId: 'g1'),
+        ...extra,
+      ]);
+  const connecting = DeviceAddState(step: DeviceAddStep.connecting);
+  const results = DeviceAddState(
+      step: DeviceAddStep.results,
+      ssid: 'home',
+      results: {'physical-b': cameraRegistered});
+  final join = find.byKey(const Key('device_add_join'));
+
+  testWidgets('join card waits for settle and skips hub', (tester) async {
+    // 1) 판정은 결과 단계 진입이 아니라 묶기 판정이 끝난(groupSettled) 뒤다.
+    var c = await pumpFlow(tester, connecting,
+        inventory: inventoryWith(const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+              name: '카메라 1'),
+        ]));
+    c.emit(results);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(join, findsNothing, reason: '묶기 판정 전에는 묻지 않는다');
+    c.emit(results.copyWith(groupSettled: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(join, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    // 2) 새 카메라가 허브(짝 사육장 행이 있음)면 묶기가 실패해도 띄우지 않는다.
+    c = await pumpFlow(tester, connecting,
+        inventory: inventoryWith(const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+              name: '허브 3',
+              pairedId: 'dh'),
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.device, id: 'dh'),
+              name: '허브 3',
+              pairedId: 'c1'),
+        ]));
+    c.emit(results);
+    await tester.pump();
+    c.emit(results.copyWith(groupSettled: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(join, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    // 3) 이미 묶였으면(groupId) 띄우지 않는다.
+    c = await pumpFlow(tester, connecting,
+        inventory: inventoryWith(const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+              name: '카메라 1'),
+        ]));
+    c.emit(results);
+    await tester.pump();
+    c.emit(results.copyWith(groupSettled: true, groupId: 'g-new'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(join, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('허브 대표 행이 든 그룹은 합류 후보가 아니다', (tester) async {
+    // 새 사육장 d-new 등록. g2에는 허브 카메라 행(ch)만 있고 짝 사육장 행(dh)은
+    // 그룹 밖 — 구성원(members)으로는 '카메라만 있는 그룹'이지만 허브라 뺀다.
+    final c = await pumpFlow(tester, connecting,
+        inventory: ManagementInventory(groups: const [
+          ManagementGroup(id: 'g2', name: '허브네 집', number: 2),
+        ], items: const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.camera, id: 'ch'),
+              name: '허브 1',
+              groupId: 'g2',
+              pairedId: 'dh'),
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.device, id: 'dh'),
+              name: '허브 1',
+              pairedId: 'ch'),
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.device, id: 'd-new'),
+              name: '사육장 2'),
+        ]));
+    const deviceResults =
+        DeviceAddState(step: DeviceAddStep.results, ssid: 'home', results: {
+      'physical-a': DeviceAddResult(
+          candidate: device,
+          outcome: DeviceAddOutcome.registered,
+          registeredId: 'd-new',
+          wifiConnected: true)
+    });
+    c.emit(deviceResults);
+    await tester.pump();
+    c.emit(deviceResults.copyWith(groupSettled: true));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(join, findsNothing);
+    expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }

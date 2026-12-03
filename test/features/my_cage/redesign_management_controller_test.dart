@@ -50,7 +50,7 @@ void main() {
             rpc: (_, __) async =>
                 throw const ManagementFailure('management_server_unsupported')),
         GroupEditDraft(name: '환경')
-            .select(member)
+            .select(member, inventory)
             .copy(step: GroupEditorStep.review));
     addTearDown(controller.dispose);
     expect(await controller.save(inventory), isFalse);
@@ -85,5 +85,145 @@ void main() {
     expect(await device.save(inventory), isFalse);
     expect(device.state.nameErrorKey, 'management_name_duplicate');
     expect(calls, 0);
+  });
+  group('hub pair save', () {
+    final inventory = ManagementInventory(groups: const [
+      ManagementGroup(id: 'g', name: '허브 그룹')
+    ], items: const [
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+          name: '허브 1',
+          groupId: 'g',
+          pairedId: 'c1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+          name: '허브 1',
+          groupId: 'g',
+          pairedId: 'd1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+          name: '카메라 2'),
+    ]);
+
+    test('existing hub group resends both keys', () async {
+      final calls = <Map<String, Object?>>[];
+      final controller = GroupEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (name, params) async {
+                expect(name, 'redesign_save_group_v1');
+                calls.add(params);
+                return {'group_id': 'g'};
+              }),
+          GroupEditDraft.existing(inventory.group('g')!, inventory));
+      addTearDown(controller.dispose);
+      expect(await controller.save(inventory), isTrue);
+      expect(calls, hasLength(1));
+      expect(calls.single['p_device_id'], 'd1');
+      expect(calls.single['p_camera_id'], 'c1');
+      expect(calls.single['p_expected_members'], hasLength(2));
+    });
+
+    test('hub plus extra camera rejected locally', () async {
+      var calls = 0;
+      final controller = GroupEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (_, __) async {
+                calls++;
+                return {'group_id': 'g'};
+              }),
+          GroupEditDraft(groupId: 'g', name: '허브 그룹', members: {
+            const ManagementKey(kind: ManagementKind.device, id: 'd1'),
+            const ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+            const ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+          }));
+      addTearDown(controller.dispose);
+      expect(await controller.save(inventory), isFalse);
+      expect(controller.state.errorKey, 'management_one_per_kind');
+      expect(calls, 0);
+    });
+  });
+  group('hub device editor', () {
+    // 허브 짝 이름이 서버 트리거 전이라 잠깐 달라진 상태(사육장 행 '허브 사육장').
+    final inventory = ManagementInventory(groups: const [
+      ManagementGroup(id: 'g', name: '허브 그룹')
+    ], items: const [
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.device, id: 'd1'),
+          name: '허브 사육장',
+          groupId: 'g',
+          pairedId: 'c1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+          name: '허브 카메라',
+          groupId: 'g',
+          pairedId: 'd1'),
+      ManagementItem(
+          key: ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+          name: '카메라 2'),
+    ]);
+    ManagementItem item(ManagementKind kind, String id) =>
+        inventory.item(ManagementKey(kind: kind, id: id))!;
+
+    test('rename hub ignores partner name', () async {
+      final calls = <(String, Map<String, Object?>)>[];
+      final controller = DeviceEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (name, params) async {
+                calls.add((name, params));
+                return {'id': params['p_item_id']};
+              }),
+          item(ManagementKind.camera, 'c1'));
+      addTearDown(controller.dispose);
+      controller.renameDraft('허브 사육장');
+      expect(await controller.save(inventory), isTrue);
+      expect(controller.state.nameErrorKey, isNull);
+      expect(calls, hasLength(1));
+      expect(calls.single.$1, 'redesign_rename_item_v1');
+      expect(calls.single.$2['p_kind'], 'camera');
+      expect(calls.single.$2['p_item_id'], 'c1');
+    });
+
+    test('plain camera still rejects another device name', () async {
+      var calls = 0;
+      final controller = DeviceEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (_, __) async {
+                calls++;
+                return null;
+              }),
+          item(ManagementKind.camera, 'c2'));
+      addTearDown(controller.dispose);
+      controller.renameDraft('허브 사육장');
+      expect(await controller.save(inventory), isFalse);
+      expect(controller.state.nameErrorKey, 'management_name_duplicate');
+      expect(calls, 0);
+    });
+
+    test('hub remove from group and unlink touch the camera row once',
+        () async {
+      final rpcCalls = <(String, Map<String, Object?>)>[];
+      final unlinks = <(ManagementKind, String)>[];
+      final controller = DeviceEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (name, params) async {
+                rpcCalls.add((name, params));
+                return {'removed': true};
+              },
+              unlink: (kind, id, _) async => unlinks.add((kind, id))),
+          item(ManagementKind.camera, 'c1'));
+      addTearDown(controller.dispose);
+      expect(await controller.removeFromGroup('g'), isTrue);
+      expect(rpcCalls, hasLength(1));
+      expect(rpcCalls.single.$1, 'redesign_remove_group_member_v1');
+      expect(rpcCalls.single.$2['p_kind'], 'camera');
+      expect(rpcCalls.single.$2['p_item_id'], 'c1');
+      expect(await controller.unlink(), isTrue);
+      expect(unlinks, [(ManagementKind.camera, 'c1')]);
+    });
   });
 }

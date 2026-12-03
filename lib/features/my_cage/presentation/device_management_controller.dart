@@ -62,9 +62,9 @@ class GroupEditorController extends StateNotifier<GroupEditDraft> {
     }
   }
 
-  void select(ManagementItem item) {
+  void select(ManagementItem item, ManagementInventory inventory) {
     if (!state.saving) {
-      state = state.select(item);
+      state = state.select(item, inventory);
       _requestId = null;
     }
   }

@@ -26,3 +26,13 @@ enum PairTargetKind {
     return advName == advertisedName || advName.startsWith(advertisedName);
   }
 }
+
+/// 허브(카메라+사육장 한 몸 기기)의 BLE 광고 이름 접두. 등록 전
+/// `FB2_P4_CAM_HUB_<MAC4>`, 등록 뒤 `FB2_P4_CAM_HUB_R_<MAC4>`(펌웨어 0.5.1+,
+/// 2026-12-03 회신). 일반 카메라는 `FB2_P4_CAM_<MAC4>`라 이 접두가 없다.
+/// 허브도 종류는 [PairTargetKind.camera]다(등록·Wi-Fi 경로가 카메라와 같다).
+const kHubAdvPrefix = 'FB2_P4_CAM_HUB';
+
+/// 스캔 결과의 광고 이름이 허브인지 — 표시(아이콘·이름)만 바꾸는 데 쓴다.
+bool isHubAdvName(String? advName) =>
+    advName != null && advName.startsWith(kHubAdvPrefix);

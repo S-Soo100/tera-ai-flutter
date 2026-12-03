@@ -295,7 +295,7 @@ CREATE POLICY "User reads own clips" ON camera_clips
 
 terra-server는 `enclosures` / `devices` / `cameras` / `commands` / `telemetry` / `telemetry_1m` / `alerts` / `motion_clips` 테이블을 정의한다. **현재 Flutter 앱이 연동한 것은 `devices` / `telemetry` / `commands` / `cameras` / `motion_clips`(비디오·썸네일·활동량)**이며(+ petcam-lab `behavior_logs` 분류라벨 읽기[owner SELECT RLS, 2026-07-08] · 신규 `clip_favorites` 즐겨찾기 클라우드 동기화), 나머지는 명세만 존재하고 앱 미연동 상태다.
 
-> **주의 (2026-06-11)**: `cameras` 테이블은 terra-server 스키마(ESP32-P4 사육장 캠)로 교체되어 있다. 과거 petcam-lab RTSP 카메라용 컬럼(host/port/path/username)은 존재하지 않으며, 앱의 RTSP 등록 흐름(CameraAddScreen)도 제거됨. 앱 의존 컬럼: `id`(uuid, WebRTC API의 camera_uuid) / `camera_id`(text) / `name` / `model` / `resolution` / `is_online` / `last_seen_at` / `enclosure_id` / `created_at`. RLS: `auth.uid() = owner_id`. 라이브 영상은 WebRTC P2P — 시그널링 REST 계약은 `~/Downloads/APP_WEBRTC.md`(terra-server SOT), 클라 구현은 `lib/features/my_cage/{data/webrtc_signaling_repository,presentation/webrtc_live_controller}.dart`.
+> **주의 (2026-06-11)**: `cameras` 테이블은 terra-server 스키마(ESP32-P4 사육장 캠)로 교체되어 있다. 과거 petcam-lab RTSP 카메라용 컬럼(host/port/path/username)은 존재하지 않으며, 앱의 RTSP 등록 흐름(CameraAddScreen)도 제거됨. 앱 의존 컬럼: `id`(uuid, WebRTC API의 camera_uuid) / `camera_id`(text) / `name` / `model` / `resolution` / `is_online` / `last_seen_at` / `enclosure_id` / `created_at` / `device_id`(uuid → `devices.id` FK, 허브의 짝 사육장 행. `devices.device_id`(하드웨어 문자열)와는 다른 컬럼. 2026-11-30 운영 조회로 확인). RLS: `auth.uid() = owner_id`. 라이브 영상은 WebRTC P2P — 시그널링 REST 계약은 `~/Downloads/APP_WEBRTC.md`(terra-server SOT), 클라 구현은 `lib/features/my_cage/{data/webrtc_signaling_repository,presentation/webrtc_live_controller}.dart`.
 
 #### IoT-1. devices
 ```sql

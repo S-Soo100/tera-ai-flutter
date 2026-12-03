@@ -76,7 +76,7 @@ class _PairingPetSelectionBody extends ConsumerWidget {
 
     Future<void> select(ManagementItem item) async {
       if (draft.saving || draft.members.contains(item.key)) return;
-      if (draft.requiresMoveConfirmation(item)) {
+      if (draft.requiresMoveConfirmation(item, inventory)) {
         final confirmed = await managementConfirm(
             context,
             managementMoveMessage(
@@ -88,7 +88,7 @@ class _PairingPetSelectionBody extends ConsumerWidget {
             action: 'management_move'.tr());
         if (!confirmed || !context.mounted) return;
       }
-      ref.read(groupEditorControllerProvider.notifier).select(item);
+      ref.read(groupEditorControllerProvider.notifier).select(item, inventory);
     }
 
     Future<void> save() async {

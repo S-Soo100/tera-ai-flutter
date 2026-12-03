@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/glass_palette.dart';
+import '../../../../shared/widgets/app_tag.dart';
 import '../../../../shared/widgets/figma_icon.dart';
 import '../../domain/redesign_management.dart';
 import '../management_colors.dart';
@@ -239,10 +240,22 @@ class ManagementSymbolBadge extends StatelessWidget {
                   color: context.glass.surfaceHeader))));
 }
 
+/// 허브모듈 글리프 — 디자이너 `Module.svg`(36 원 + 20 글리프 @8)에서 원과
+/// mask를 빼고 `viewBox="8 8 20 20"`으로 자른 것(2026-12-03). 원·색은
+/// [ManagementItemIcon]이 그린다.
+const kHubModuleGlyph = 'hub_module';
+
 class ManagementItemIcon extends StatelessWidget {
-  const ManagementItemIcon(this.kind, {super.key, this.backgroundColor});
+  const ManagementItemIcon(this.kind, {super.key, this.backgroundColor})
+      : hub = false;
+
+  /// 허브모듈(카메라+사육장 한 몸) 전용 아이콘. 종류는 사육장으로 둔다.
+  const ManagementItemIcon.hub({super.key, this.backgroundColor})
+      : kind = ManagementKind.device,
+        hub = true;
   final Color? backgroundColor;
   final ManagementKind kind;
+  final bool hub;
   @override
   Widget build(BuildContext context) => Container(
       width: 36,
@@ -252,13 +265,27 @@ class ManagementItemIcon extends StatelessWidget {
           shape: BoxShape.circle),
       alignment: Alignment.center,
       child: FigmaIcon.tinted(
-          switch (kind) {
-            ManagementKind.device => 'nav_home',
-            ManagementKind.camera => 'nav_camera',
-            ManagementKind.pet => 'nav_mycre',
-          },
+          hub
+              ? kHubModuleGlyph
+              : switch (kind) {
+                  ManagementKind.device => 'nav_home',
+                  ManagementKind.camera => 'nav_camera',
+                  ManagementKind.pet => 'nav_mycre',
+                },
           size: 20,
           color: context.glass.surfaceHeader));
+}
+
+/// 같은 그룹 안에 허브 짝 두 행(카메라·사육장)이 모두 있는지. 그러면 그룹
+/// 아이콘 자리에 사육장·카메라 대신 허브모듈 아이콘 하나를 둔다. 짝이 다른
+/// 그룹에 갈라졌으면 false — 각 행을 원래 종류 아이콘으로 보인다.
+bool managementHoldsHubPair(Iterable<ManagementItem> members) {
+  final keys = {for (final m in members) m.key};
+  return members.any((m) =>
+      m.key.kind == ManagementKind.camera &&
+      m.pairedId != null &&
+      keys.contains(
+          ManagementKey(kind: ManagementKind.device, id: m.pairedId!)));
 }
 
 class ManagementItemRow extends StatelessWidget {
@@ -277,6 +304,7 @@ class ManagementItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
+    final isHub = item.key.kind == ManagementKind.camera && item.isPairedHub;
     return InkWell(
         onTap: onTap,
         child: Container(
@@ -287,17 +315,29 @@ class ManagementItemRow extends StatelessWidget {
                     bottom:
                         BorderSide(color: glass.border, width: kVivaHairline))),
             child: Row(children: [
-              ManagementItemIcon(item.key.kind),
+              // 허브 대표 행(짝이 있는 카메라)은 허브모듈 아이콘 + 허브모듈 태그.
+              isHub
+                  ? const ManagementItemIcon.hub()
+                  : ManagementItemIcon(item.key.kind),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(item.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            managementStyle(context, weight: FontWeight.w600)),
+                    Row(children: [
+                      Flexible(
+                          child: Text(item.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: managementStyle(context,
+                                  weight: FontWeight.w600))),
+                      if (isHub) ...[
+                        const SizedBox(width: 6),
+                        AppTag(
+                            label: 'management_kind_hub'.tr(),
+                            color: glass.bodySecondary),
+                      ],
+                    ]),
                     const SizedBox(height: 4),
                     Text(
                         // 기기는 실제 연결 상태 — 전엔 늘 "ON"이라 꺼진 기기·다른
@@ -365,42 +405,52 @@ class ManagementGroupCard extends StatelessWidget {
   final List<ManagementItem> members;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-          constraints: const BoxConstraints(minHeight: 78),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-              color: context.glass.overlay,
-              borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(
-                      group.number == null
-                          ? 'management_group'.tr()
-                          : 'management_group_number'
-                              .tr(namedArgs: {'number': '${group.number}'}),
-                      style: managementStyle(context,
-                          color: context.glass.textTertiary)),
-                  const SizedBox(height: 16),
-                  Text(group.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: managementStyle(context, weight: FontWeight.w600)),
-                ])),
-            for (final kind in ManagementKind.values
-                .where((k) => members.any((i) => i.key.kind == k)))
-              Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: ManagementItemIcon(kind)),
-            const SizedBox(width: 8),
-            FigmaIcon.tinted(FigmaIcons.arrowNext,
-                size: 18, color: context.glass.textSecondary),
-          ])));
+  Widget build(BuildContext context) {
+    final hub = managementHoldsHubPair(members);
+    return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+            constraints: const BoxConstraints(minHeight: 78),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+                color: context.glass.overlay,
+                borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(
+                        group.number == null
+                            ? 'management_group'.tr()
+                            : 'management_group_number'
+                                .tr(namedArgs: {'number': '${group.number}'}),
+                        style: managementStyle(context,
+                            color: context.glass.textTertiary)),
+                    const SizedBox(height: 16),
+                    Text(group.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            managementStyle(context, weight: FontWeight.w600)),
+                  ])),
+              // 허브 짝이 다 있으면 사육장·카메라 대신 허브모듈 하나(2026-12-03).
+              if (hub)
+                const Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: ManagementItemIcon.hub()),
+              for (final kind in ManagementKind.values.where((k) =>
+                  !(hub && k != ManagementKind.pet) &&
+                  members.any((i) => i.key.kind == k)))
+                Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: ManagementItemIcon(kind)),
+              const SizedBox(width: 8),
+              FigmaIcon.tinted(FigmaIcons.arrowNext,
+                  size: 18, color: context.glass.textSecondary),
+            ])));
+  }
 }
 
 /// Korean topic particle selection for Hangul and default numeric names.

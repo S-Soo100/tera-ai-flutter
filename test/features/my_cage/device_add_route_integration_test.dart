@@ -351,4 +351,167 @@ void main() {
     expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
     expect(find.text('device_add_group_error'.tr()), findsNothing);
   });
+
+  testWidgets('허브 이름 + 짝 연결이 아직 안 보여도 nano 그룹 합류를 권하지 않는다',
+      (tester) async {
+    server.enclosures.add({'id': 'g1', 'name': '마뱀이네 집'});
+    server.devices.add({'id': 'D-old', 'name': '사육장 1', 'enclosure_id': 'g1'});
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [
+      const DeviceAddCandidate(
+          physicalId: 'physical-b',
+          kind: PairTargetKind.camera,
+          name: 'FB2_P4_CAM_HUB_ab12',
+          rssi: -42)
+    ]);
+
+    expect(find.byKey(const Key('device_add_join')), findsNothing);
+    expect(saves(), isEmpty);
+    expect(server.groupOf('camera', 'C-new'), isNull);
+    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
+  // 허브(2026-11-30): 카메라 행 1 + 사육장 행 1, cameras.device_id로 잇는다.
+  // BLE 등록 결과는 카메라 하나뿐이라 Route가 짝을 찾아 함께 묶는다.
+  void hubRows({String? deviceGroup, String? cameraGroup}) {
+    server.devices
+        .add({'id': 'D-hub', 'name': '허브 1', 'enclosure_id': deviceGroup});
+    server.cameras.add({
+      'id': 'C-new',
+      'name': '허브 1',
+      'enclosure_id': cameraGroup,
+      'device_id': 'D-hub'
+    });
+  }
+
+  testWidgets('hub pair creates group with both keys', (tester) async {
+    hubRows();
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(saves(), hasLength(1));
+    final save = saves().single;
+    expect(save['p_group_id'], isNull);
+    expect(save['p_name'], isNull, reason: '서버 기본 이름');
+    expect(save['p_device_id'], 'D-hub');
+    expect(save['p_camera_id'], 'C-new');
+    expect(
+        save['p_expected_members'],
+        unorderedEquals([
+          {'kind': 'device', 'id': 'D-hub', 'group_id': null},
+          {'kind': 'camera', 'id': 'C-new', 'group_id': null},
+        ]));
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(server.groupOf('camera', 'C-new'), 'g-new-1');
+    expect(stateOf(tester).groupId, 'g-new-1');
+    expect(stateOf(tester).groupError, isFalse);
+    expect(stateOf(tester).groupSettled, isTrue);
+    // 허브는 합류 카드를 띄우지 않고 결과 화면에 도마뱀 등록을 권한다.
+    expect(find.byKey(const Key('device_add_join')), findsNothing);
+    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hub pair one side grouped joins that group', (tester) async {
+    server.enclosures.add({'id': 'g1', 'name': '마뱀이네 집'});
+    server.pets.add({'id': 'P1', 'name': '꼬꼬', 'enclosure_id': 'g1'});
+    hubRows(deviceGroup: 'g1');
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(saves(), hasLength(1));
+    final save = saves().single;
+    expect(save['p_group_id'], 'g1');
+    expect(save['p_device_id'], 'D-hub');
+    expect(save['p_camera_id'], 'C-new');
+    expect(save['p_pet_id'], 'P1', reason: '그 그룹의 도마뱀은 그대로');
+    expect(
+        save['p_expected_members'],
+        unorderedEquals([
+          {'kind': 'device', 'id': 'D-hub', 'group_id': 'g1'},
+          {'kind': 'pet', 'id': 'P1', 'group_id': 'g1'},
+          {'kind': 'camera', 'id': 'C-new', 'group_id': null},
+        ]));
+    expect(server.groupOf('device', 'D-hub'), 'g1');
+    expect(server.groupOf('camera', 'C-new'), 'g1');
+    expect(server.groupOf('pet', 'P1'), 'g1');
+    expect(stateOf(tester).groupId, 'g1');
+    expect(stateOf(tester).groupError, isFalse);
+    expect(find.byKey(const Key('device_add_join')), findsNothing);
+  });
+
+  testWidgets('hub pair in different groups stays as is', (tester) async {
+    server.enclosures
+      ..add({'id': 'g1', 'name': '마뱀이네 집'})
+      ..add({'id': 'g2', 'name': '둘째네 집'});
+    hubRows(deviceGroup: 'g1', cameraGroup: 'g2');
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(saves(), isEmpty);
+    expect(stateOf(tester).groupId, isNull);
+    expect(stateOf(tester).groupError, isFalse);
+  });
+
+  // 리뷰(2026-12-03): 허브와 nano 사육장을 함께 등록하면 두 기기 경로가
+  // {허브 카메라, nano 사육장}을 묶어 서버 트리거와 사육장 자리가 겹쳤다.
+  testWidgets('hub with nano device groups only the hub pair', (tester) async {
+    hubRows();
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [device, camera]);
+
+    expect(saves(), hasLength(1));
+    final save = saves().single;
+    expect(save['p_device_id'], 'D-hub');
+    expect(save['p_camera_id'], 'C-new');
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(server.groupOf('camera', 'C-new'), 'g-new-1');
+    expect(server.groupOf('device', 'D-new'), isNull,
+        reason: 'nano 사육장은 허브 그룹에 넣지 않는다');
+    expect(stateOf(tester).groupId, 'g-new-1');
+    expect(stateOf(tester).groupError, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  // 리뷰(2026-12-03): 같은 구성을 다시 보낼 때만 같은 request_id를 쓴다.
+  testWidgets('hub save retried after continue reuses request id',
+      (tester) async {
+    hubRows();
+    server.failNext = 1;
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    // 허브 묶기 실패는 조용히 끝나고 단독 카메라 결과가 남는다.
+    expect(saves(), hasLength(1));
+    expect(stateOf(tester).groupId, isNull);
+    expect(stateOf(tester).groupError, isFalse);
+    await tester.tap(find.byKey(const Key('device_add_continue_kind')));
+    await tester.pump();
+    await addDevices(tester, c, [device]);
+
+    expect(saves(), hasLength(2));
+    expect(saves()[1]['p_device_id'], 'D-hub');
+    expect(saves()[1]['p_camera_id'], 'C-new');
+    expect(saves()[1]['p_request_id'], saves()[0]['p_request_id']);
+    expect(server.groupOf('device', 'D-new'), isNull);
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(stateOf(tester).groupError, isFalse);
+  });
+
+  testWidgets('single camera without pair returns null', (tester) async {
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(server.rpcCalls, isEmpty);
+    expect(stateOf(tester).groupId, isNull);
+    expect(stateOf(tester).groupError, isFalse);
+    expect(stateOf(tester).groupSettled, isTrue);
+    expect(find.text('device_add_group_error'.tr()), findsNothing);
+    expect(find.byKey(const Key('device_add_continue_kind')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
+  });
 }

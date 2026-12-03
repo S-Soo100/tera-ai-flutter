@@ -45,7 +45,22 @@ class DeviceAddFlowRoute extends ConsumerWidget {
           deviceAddCompletedProvider.overrideWith(
               (ref) => ref.read(managementMutationCompletedProvider)),
           deviceAddAutoGroupProvider.overrideWith((ref) {
-            final requestId = const Uuid().v4();
+            // 서버 멱등 키는 저장할 구성마다 하나다 — 같은 구성을 다시 보낼
+            // 때(다시 묶기·시간 초과 뒤 재시도)만 같은 키를 쓴다. 허브 묶기와
+            // 두 기기 묶기가 한 키를 나눠 쓰면, 앞 요청이 서버에서 성공했을 때
+            // 뒤 요청이 다른 구성인데도 앞 결과를 돌려받는다(2026-12-03 리뷰).
+            final requestIds = <String, String>{};
+            Future<String> save(
+                RedesignGroupRepository repository, GroupEditDraft draft) {
+              final members = [
+                for (final key in draft.members) '${key.kind.name}:${key.id}'
+              ]..sort();
+              final requestId = requestIds.putIfAbsent(
+                  '${draft.groupId}|${members.join(',')}',
+                  () => const Uuid().v4());
+              return repository.saveGroup(draft, requestId: requestId);
+            }
+
             final repository = ref.watch(redesignGroupRepositoryProvider);
             var alive = true;
             ref.onDispose(() => alive = false);
@@ -65,6 +80,22 @@ class DeviceAddFlowRoute extends ConsumerWidget {
                           : ManagementKind.camera,
                       id: entry.value)
               };
+              // 허브(짝이 있는 카메라)가 끼어 있으면 허브 두 행만 묶는다. 함께
+              // 등록한 nano 사육장까지 넣으면 서버가 허브 사육장 행을 끌어와
+              // 사육장 자리가 겹친다(group_slot_taken, 2026-12-03 리뷰).
+              final hub = keys
+                  .where((key) =>
+                      key.kind == ManagementKind.camera &&
+                      inventory.pairOf(key) != null)
+                  .firstOrNull;
+              if (keys.length == 1 || hub != null) {
+                final groupId = await _groupHub(inventory, hub ?? keys.single,
+                    (draft) => save(repository, draft));
+                if (groupId != null && alive) {
+                  ref.read(managementMutationCompletedProvider)();
+                }
+                return groupId;
+              }
               if (keys.length != 2 ||
                   keys.any((key) => inventory.item(key) == null)) {
                 throw const ManagementFailure('management_item_missing');
@@ -78,14 +109,14 @@ class DeviceAddFlowRoute extends ConsumerWidget {
               if (groups.any((g) => g != null)) {
                 throw const ManagementFailure('management_save_failed');
               }
-              final groupId = await repository.saveGroup(
+              final groupId = await save(
+                  repository,
                   GroupEditDraft(
                       name: nextManagementName('management_default_group'.tr(),
                           inventory.groups.map((g) => g.name)),
                       members: keys,
                       expectedGroups: {for (final key in keys) key: null},
-                      useDefaultName: true),
-                  requestId: requestId);
+                      useDefaultName: true));
               if (alive) ref.read(managementMutationCompletedProvider)();
               return groupId;
             };
@@ -97,5 +128,47 @@ class DeviceAddFlowRoute extends ConsumerWidget {
             networkManage: networkManage,
             onProvisioned: onProvisioned,
             flowKey: flowKey));
+  }
+
+  /// 허브(카메라 행 1 + 사육장 행 1, `cameras.device_id`로 이음)를 BLE로 등록하면
+  /// 결과는 카메라 하나뿐이다. 짝 사육장 행을 찾아 두 행을 한 그룹에 둔다
+  /// (2026-11-30). 묶지 않으면 null — 단독 카메라 결과 화면이 그대로 남는다.
+  /// - 짝이 없다(구형 카메라, 또는 등록 직후 서버가 아직 짝을 안 이음): null.
+  /// - 둘 다 그룹 밖: 새 그룹(서버 기본 이름).
+  /// - 같은 그룹: 그 그룹.
+  /// - 한쪽만 그룹: 그 그룹에 함께 넣는다(`existing`이 짝을 보충한다).
+  /// - 서로 다른 그룹: 사용자가 정할 일이라 그대로 둔다(null).
+  static Future<String?> _groupHub(ManagementInventory inventory,
+      ManagementKey key, Future<String> Function(GroupEditDraft) save) async {
+    if (key.kind != ManagementKind.camera) return null;
+    final camera = inventory.item(key);
+    final partner = inventory.pairOf(key);
+    if (camera == null || partner == null) return null;
+    final pair = {camera.key, partner.key};
+    if (camera.groupId == partner.groupId) {
+      if (camera.groupId case final groupId?) return groupId;
+      return save(GroupEditDraft(
+          name: nextManagementName('management_default_group'.tr(),
+              inventory.groups.map((g) => g.name)),
+          members: pair,
+          expectedGroups: {
+            camera.key: camera.groupId,
+            partner.key: partner.groupId
+          },
+          useDefaultName: true));
+    }
+    if (camera.groupId != null && partner.groupId != null) return null;
+    final group = inventory.group(camera.groupId ?? partner.groupId);
+    if (group == null) return null;
+    final draft = GroupEditDraft.existing(group, inventory);
+    // 그 그룹에 다른 사육장·카메라가 이미 있으면(종류별 1대 규칙) 묶지 않는다.
+    int count(ManagementKind kind) =>
+        draft.members.where((m) => m.kind == kind).length;
+    if (!draft.members.containsAll(pair) ||
+        count(ManagementKind.device) != 1 ||
+        count(ManagementKind.camera) != 1) {
+      return null;
+    }
+    return save(draft);
   }
 }

@@ -108,10 +108,12 @@ void main() {
           ]);
           return {'group_id': 'new'};
         });
-    final draft = GroupEditDraft(name: '사육 환경 1').select(const ManagementItem(
-        key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
-        name: 'camera',
-        groupId: 'old'));
+    final draft = GroupEditDraft(name: '사육 환경 1').select(
+        const ManagementItem(
+            key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
+            name: 'camera',
+            groupId: 'old'),
+        ManagementInventory(groups: const [], items: const []));
     expect(await repo.saveGroup(draft, requestId: 'request'), 'new');
     expect(calls, 1);
   });
@@ -123,9 +125,11 @@ void main() {
           return {'group_id': 'new'};
         });
     final draft = GroupEditDraft(name: 'preview 1', useDefaultName: true)
-        .select(const ManagementItem(
-            key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
-            name: 'camera'));
+        .select(
+            const ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'cam'),
+                name: 'camera'),
+            ManagementInventory(groups: const [], items: const []));
     expect(await repo.saveGroup(draft, requestId: 'request'), 'new');
   });
   test('empty mutation response cannot be reported as rename success',
@@ -269,5 +273,135 @@ void main() {
           throwsA(isA<ManagementFailure>()
               .having((e) => e.key, 'key', 'management_members_changed')));
     }
+  });
+
+  group('group_slot_taken', () {
+    Future<void> expectKey(PostgrestException error, String key) async {
+      final repo = RedesignGroupRepository(
+          loadRows: (_) async => [], rpc: (_, __) async => throw error);
+      await expectLater(
+          repo.saveGroup(
+              GroupEditDraft(groupId: 'g', name: 'n', members: {
+                const ManagementKey(kind: ManagementKind.camera, id: 'c')
+              }, expectedGroups: {
+                const ManagementKey(kind: ManagementKind.camera, id: 'c'): null
+              }),
+              requestId: 'r'),
+          throwsA(isA<ManagementFailure>().having((e) => e.key, 'key', key)));
+    }
+
+    test('kind=camera는 카메라 자리 안내', () async {
+      await expectKey(
+          const PostgrestException(
+              message: 'group_slot_taken',
+              code: 'PT409',
+              details: 'kind=camera occupied_by=8f3c'),
+          'management_slot_taken_camera');
+    });
+    test('kind=device는 사육장 자리 안내', () async {
+      await expectKey(
+          const PostgrestException(
+              message: 'group_slot_taken',
+              code: 'PT409',
+              details: 'kind=device occupied_by=8f3c'),
+          'management_slot_taken_device');
+    });
+    test('details가 없거나 종류를 못 읽으면 공용 안내', () async {
+      await expectKey(
+          const PostgrestException(message: 'group_slot_taken', code: 'PT409'),
+          'management_slot_taken');
+      await expectKey(
+          const PostgrestException(
+              message: 'group_slot_taken', code: 'PT409', details: 'kind=pet'),
+          'management_slot_taken');
+    });
+    test('다른 PT409는 기존 구성 변경 안내 유지', () async {
+      await expectKey(
+          const PostgrestException(
+              message: 'group changed',
+              code: 'PT409',
+              details: 'kind=camera'),
+          'management_members_changed');
+    });
+  });
+
+  // 허브 = 카메라 행 1 + 사육장 행 1. cameras.device_id(uuid)가 devices.id를
+  // 가리킨다. devices 행의 device_id는 하드웨어 문자열이라 짝 판단에 쓰지 않는다.
+  group('hub pair from cameras.device_id', () {
+    RedesignGroupRepository repo(
+            List<Map<String, Object?>> devices,
+            List<Map<String, Object?>> cameras) =>
+        RedesignGroupRepository(
+            loadRows: (table) async => switch (table) {
+                  'devices' => devices,
+                  'cameras' => cameras,
+                  _ => <Map<String, Object?>>[],
+                },
+            rpc: (_, __) async => null);
+    const d1 = ManagementKey(kind: ManagementKind.device, id: 'd1');
+    const c1 = ManagementKey(kind: ManagementKind.camera, id: 'c1');
+
+    test('camera pointing at a visible device pairs both ways', () async {
+      final inventory = await repo([
+        {'id': 'd1', 'name': '허브 1', 'device_id': 'terra-hub-1'},
+        {'id': 'd2', 'name': '사육장 2', 'device_id': 'terra-2'},
+      ], [
+        {'id': 'c1', 'name': '허브 1', 'camera_id': 'p4-1', 'device_id': 'd1'},
+        {'id': 'c2', 'name': '카메라 2', 'camera_id': 'p4-2'},
+      ]).load();
+      expect(inventory.item(c1)!.pairedId, 'd1');
+      expect(inventory.item(d1)!.pairedId, 'c1');
+      expect(inventory.item(d1)!.hardwareId, 'terra-hub-1');
+      expect(
+          inventory
+              .item(const ManagementKey(kind: ManagementKind.device, id: 'd2'))!
+              .pairedId,
+          isNull);
+      expect(
+          inventory
+              .item(const ManagementKey(kind: ManagementKind.camera, id: 'c2'))!
+              .pairedId,
+          isNull);
+      expect(inventory.displayUngrouped.map((i) => i.key.id),
+          ['d2', 'c1', 'c2']);
+    });
+    test('unlinked partner device leaves the camera unpaired', () async {
+      final inventory = await repo([
+        {
+          'id': 'd1',
+          'name': '허브 1',
+          'device_id': 'terra-hub-1',
+          'unlinked_at': '2026-11-30T00:00:00Z'
+        },
+      ], [
+        {'id': 'c1', 'name': '허브 1', 'camera_id': 'p4-1', 'device_id': 'd1'},
+      ]).load();
+      expect(inventory.item(c1)!.pairedId, isNull);
+      expect(inventory.pairOf(c1), isNull);
+    });
+    test('hidden camera does not claim the device', () async {
+      final inventory = await repo([
+        {'id': 'd1', 'name': '허브 1', 'device_id': 'terra-hub-1'},
+      ], [
+        {
+          'id': 'c1',
+          'name': '허브 1',
+          'camera_id': 'p4-1',
+          'device_id': 'd1',
+          'superseded_at': '2026-11-10T03:40:00Z'
+        },
+      ]).load();
+      expect(inventory.item(d1)!.pairedId, isNull);
+    });
+    test('two cameras pointing at the same device pair neither', () async {
+      final inventory = await repo([
+        {'id': 'd1', 'name': '허브 1', 'device_id': 'terra-hub-1'},
+      ], [
+        {'id': 'c1', 'name': '카메라 1', 'camera_id': 'p4-1', 'device_id': 'd1'},
+        {'id': 'c2', 'name': '카메라 2', 'camera_id': 'p4-2', 'device_id': 'd1'},
+      ]).load();
+      expect(inventory.items.where((i) => i.isPairedHub), isEmpty);
+      expect(inventory.displayItems.length, 3);
+    });
   });
 }

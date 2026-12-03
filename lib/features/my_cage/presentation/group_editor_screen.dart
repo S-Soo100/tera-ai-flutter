@@ -48,7 +48,7 @@ class GroupEditorScreen extends ConsumerWidget {
           final member =
               initialMember == null ? null : inventory.item(initialMember!);
           if (member != null && !draft.members.contains(member.key)) {
-            draft = draft.select(member);
+            draft = draft.select(member, inventory);
           }
           if (selectMembers) draft = draft.copy(step: GroupEditorStep.members);
           final initial = draft;
@@ -67,6 +67,41 @@ class _GroupEditorBody extends ConsumerWidget {
   const _GroupEditorBody({required this.inventory, required this.initial});
   final ManagementInventory inventory;
   final GroupEditDraft initial;
+
+  /// 구성원 단계에서 행이 놓일 칸. 허브는 대표 카메라 행이 "사육장" 칸에 선다.
+  ManagementKind _column(ManagementItem item) =>
+      item.key.kind == ManagementKind.camera && item.isPairedHub
+          ? ManagementKind.device
+          : item.key.kind;
+
+  /// 검토 단계에서 숨기는 허브 사육장 키(대표 카메라 행이 한 줄로 보인다).
+  bool _isHubDevice(ManagementKey key) =>
+      key.kind == ManagementKind.device &&
+      (inventory.item(key)?.isPairedHub ?? false);
+
+  /// 서버가 "그룹에 같은 종류 자리가 찼다"고 거절한 실패 키.
+  static const _slotTakenKeys = {
+    'management_slot_taken_device',
+    'management_slot_taken_camera',
+    'management_slot_taken',
+  };
+
+  /// 자리가 찬 그룹에 넣으려던 기기 — 원래 이 그룹이 아니던 사육장·카메라
+  /// 키. 허브면 대표 카메라 키, 아니면 첫 키. 없으면 null(빈 새 그룹).
+  ManagementKey? _newGroupItem(GroupEditDraft draft) {
+    final incoming = draft.members
+        .where((key) =>
+            (key.kind == ManagementKind.device ||
+                key.kind == ManagementKind.camera) &&
+            draft.expectedGroups[key] != draft.groupId)
+        .toList();
+    for (final key in incoming) {
+      final partner = inventory.pairOf(key);
+      if (partner == null) continue;
+      return key.kind == ManagementKind.camera ? key : partner.key;
+    }
+    return incoming.firstOrNull;
+  }
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(groupEditorControllerProvider);
@@ -88,22 +123,32 @@ class _GroupEditorBody extends ConsumerWidget {
       }
     }
 
+    // 허브 대표 행은 두 키 중 하나라도 들어 있으면 선택된 것으로 본다.
+    bool isSelected(ManagementItem item) =>
+        draft.members.contains(item.key) ||
+        draft.members.contains(inventory.pairOf(item.key)?.key);
+    final hubSelected = inventory.displayItems.any((i) =>
+        i.key.kind == ManagementKind.camera && i.isPairedHub && isSelected(i));
+
     Future<void> select(ManagementItem item) async {
       final controller = ref.read(groupEditorControllerProvider.notifier);
-      if (!draft.members.contains(item.key) &&
-          draft.requiresMoveConfirmation(item)) {
+      if (!isSelected(item) &&
+          draft.requiresMoveConfirmation(item, inventory)) {
+        // 원래 그룹 이름은 대표 행 기준, 대표 행이 미지정이면 허브 짝 기준.
+        final sourceGroupId =
+            item.groupId ?? inventory.pairOf(item.key)?.groupId;
         final confirmed = await managementConfirm(
             context,
             managementMoveMessage(
               item: item.name,
-              sourceGroup: inventory.group(item.groupId)?.name ??
+              sourceGroup: inventory.group(sourceGroupId)?.name ??
                   'management_group'.tr(),
               targetGroup: draft.name,
             ),
             action: 'management_move'.tr());
         if (!confirmed || !context.mounted) return;
       }
-      controller.select(item);
+      controller.select(item, inventory);
     }
 
     Future<void> finish() async {
@@ -255,25 +300,38 @@ class _GroupEditorBody extends ConsumerWidget {
                                   ManagementLabel(
                                       'management_kind_${kind.name}'.tr()),
                                   const SizedBox(height: 12),
-                                  Material(
-                                    color: context.glass.overlay,
-                                    borderRadius: BorderRadius.circular(12),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: Column(children: [
-                                      for (final item in inventory.items
-                                          .where((i) => i.key.kind == kind))
-                                        ManagementItemRow(
-                                            item: item,
-                                            groupName: inventory
-                                                .group(item.groupId)
-                                                ?.name,
-                                            selected: draft.members
-                                                .contains(item.key),
-                                            onTap: draft.saving
-                                                ? null
-                                                : () => select(item)),
-                                    ]),
-                                  ),
+                                  if (kind == ManagementKind.camera &&
+                                      hubSelected)
+                                    Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12),
+                                        child: Text(
+                                            'management_hub_includes_camera'
+                                                .tr(),
+                                            style: managementStyle(context,
+                                                size: 14,
+                                                color: context
+                                                    .glass.bodySecondary)))
+                                  else
+                                    Material(
+                                      color: context.glass.overlay,
+                                      borderRadius: BorderRadius.circular(12),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: Column(children: [
+                                        for (final item in inventory
+                                            .displayItems
+                                            .where((i) => _column(i) == kind))
+                                          ManagementItemRow(
+                                              item: item,
+                                              groupName: inventory
+                                                  .group(item.groupId)
+                                                  ?.name,
+                                              selected: isSelected(item),
+                                              onTap: draft.saving
+                                                  ? null
+                                                  : () => select(item)),
+                                      ]),
+                                    ),
                                   const SizedBox(height: 24),
                                 ],
                               ],
@@ -287,8 +345,10 @@ class _GroupEditorBody extends ConsumerWidget {
                                   clipBehavior: Clip.antiAlias,
                                   child: Column(children: [
                                     for (final kind in ManagementKind.values)
-                                      for (final key in draft.members
-                                          .where((m) => m.kind == kind))
+                                      for (final key in draft.members.where(
+                                          (m) =>
+                                              m.kind == kind &&
+                                              !_isHubDevice(m)))
                                         if (inventory.item(key)
                                             case final item?)
                                           ManagementItemRow(
@@ -344,6 +404,24 @@ class _GroupEditorBody extends ConsumerWidget {
                                         style: managementStyle(context,
                                             size: 14,
                                             color: context.glass.navSelected))),
+                              if (_slotTakenKeys.contains(draft.errorKey))
+                                Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton(
+                                        key: const Key(
+                                            'management_new_group_with_item'),
+                                        onPressed: draft.saving
+                                            ? null
+                                            : () => context.pushReplacement(
+                                                '/groups/new',
+                                                extra: _newGroupItem(draft)),
+                                        child: Text(
+                                            'management_new_group_with_item'
+                                                .tr(),
+                                            style: managementStyle(context,
+                                                weight: FontWeight.w600,
+                                                color: context
+                                                    .glass.navSelected)))),
                             ]),
                         if (floatingSelection)
                           Positioned(

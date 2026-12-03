@@ -92,6 +92,37 @@ class RedesignGroupRepository {
     ).wait;
     final sortedGroups = [...groups]..sort((a, b) =>
         (_text(a['created_at']) ?? '').compareTo(_text(b['created_at']) ?? ''));
+    // 소프트 해제된 기기(`unlinked_at` 있음)는 뺀다 — 회신 §2.5 "목록 조회에서
+    // 해제된 기기를 제외". 컬럼이 아직 없으면 null이라 전부 남는다.
+    final visibleDevices =
+        devices.where((row) => row['unlinked_at'] == null).toList();
+    // 카메라는 다른 계정으로 넘어간 옛 행(`superseded_at`)도 뺀다(2026-11-10).
+    final visibleCameras = cameras.where(isVisibleCameraRow).toList();
+    // 허브 짝: cameras.device_id(uuid FK → devices.id). devices 행의
+    // device_id(하드웨어 문자열)와 이름만 같으니 섞지 않는다. 표시 대상
+    // 카메라·기기가 둘 다 있을 때만 맺고, 카메라 둘이 같은 기기를 가리키면
+    // 어느 쪽도 맺지 않는다.
+    final visibleDeviceIds = {
+      for (final row in visibleDevices) _text(row['id'])
+    }.whereType<String>().toSet();
+    final camerasByDevice = <String, List<String>>{};
+    for (final row in visibleCameras) {
+      final deviceId = _text(row['device_id']);
+      final cameraId = _text(row['id']);
+      if (deviceId == null ||
+          cameraId == null ||
+          !visibleDeviceIds.contains(deviceId)) {
+        continue;
+      }
+      (camerasByDevice[deviceId] ??= []).add(cameraId);
+    }
+    final cameraOfDevice = <String, String>{
+      for (final entry in camerasByDevice.entries)
+        if (entry.value.length == 1) entry.key: entry.value.single
+    };
+    final deviceOfCamera = <String, String>{
+      for (final entry in cameraOfDevice.entries) entry.value: entry.key
+    };
     ManagementItem item(Map<String, Object?> row, ManagementKind kind) =>
         ManagementItem(
             key: ManagementKey(kind: kind, id: _required(row['id'])),
@@ -104,7 +135,12 @@ class RedesignGroupRepository {
             subtitle: kind == ManagementKind.pet ? _text(row['morph']) : null,
             // 펌웨어가 보고하면 서버가 채울 컬럼(2026-09-28 요청) — 없으면 null.
             wifiName:
-                kind == ManagementKind.pet ? null : _text(row['wifi_ssid']));
+                kind == ManagementKind.pet ? null : _text(row['wifi_ssid']),
+            pairedId: switch (kind) {
+              ManagementKind.device => cameraOfDevice[_text(row['id'])],
+              ManagementKind.camera => deviceOfCamera[_text(row['id'])],
+              ManagementKind.pet => null,
+            });
     return ManagementInventory(groups: [
       for (final row in sortedGroups)
         ManagementGroup(
@@ -113,13 +149,8 @@ class RedesignGroupRepository {
             number:
                 row['group_number'] is int ? row['group_number'] as int : null)
     ], items: [
-      // 소프트 해제된 기기(`unlinked_at` 있음)는 뺀다 — 회신 §2.5 "목록 조회에서
-      // 해제된 기기를 제외". 컬럼이 아직 없으면 null이라 전부 남는다.
-      for (final row in devices)
-        if (row['unlinked_at'] == null) item(row, ManagementKind.device),
-      // 카메라는 다른 계정으로 넘어간 옛 행(`superseded_at`)도 뺀다(2026-11-10).
-      for (final row in cameras)
-        if (isVisibleCameraRow(row)) item(row, ManagementKind.camera),
+      for (final row in visibleDevices) item(row, ManagementKind.device),
+      for (final row in visibleCameras) item(row, ManagementKind.camera),
       for (final row in pets)
         if (row['deleted_at'] == null) item(row, ManagementKind.pet)
     ]);
@@ -230,6 +261,17 @@ class RedesignGroupRepository {
       }
       if (error.code == '23505') {
         throw const ManagementFailure('management_name_duplicate');
+      }
+      // 그룹에 같은 종류 기기 자리가 이미 찼다(서버 방안 2026-11-30). 종류는
+      // details `kind=device occupied_by=<uuid>`에서 읽고, 못 읽으면 공용 안내.
+      // 일반 PT409보다 먼저 본다.
+      if (error.code == 'PT409' && error.message == 'group_slot_taken') {
+        final kind = RegExp(r'kind=(device|camera)')
+            .firstMatch(_text(error.details) ?? '')
+            ?.group(1);
+        throw ManagementFailure(kind == null
+            ? 'management_slot_taken'
+            : 'management_slot_taken_$kind');
       }
       // PT409: 2026-09-22부터의 '구성 변경'. 구 40001은 PostgREST가 무한
       // 재시도해 앱까지 오지 않지만 호환을 위해 같이 읽는다.
