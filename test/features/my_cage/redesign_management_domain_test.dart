@@ -210,6 +210,15 @@ void main() {
       expect(draft.expectedGroups[c1], 'g');
     });
 
+    // 리뷰(2026-12-03): 다른 그룹에 있는 짝은 끌어오지 않는다 — 그대로
+    // 저장만 해도 짝이 확인 없이 옮겨졌다.
+    test('existing leaves partner in other group alone', () {
+      final inventory = inventoryOf(hubCamera: 'g', hubDevice: 'g2');
+      final draft = GroupEditDraft.existing(inventory.group('g')!, inventory);
+      expect(draft.members, {c1});
+      expect(draft.expectedGroups.containsKey(d1), isFalse);
+    });
+
     test('move confirmation when partner in other group', () {
       final inventory = inventoryOf(hubDevice: 'g2');
       final draft = GroupEditDraft(groupId: 'g', name: 'g');

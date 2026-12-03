@@ -161,9 +161,11 @@ class GroupEditDraft {
       : members = Set.unmodifiable(members),
         expectedGroups = Map.unmodifiable(expectedGroups);
 
-  /// 그룹의 원래 구성으로 draft를 연다. 허브 짝 한쪽만 그룹에 있으면(반쪽
-  /// 상태) 빠진 짝을 보충해 두 키를 함께 저장하게 한다. 짝의 비교 기준은
-  /// 짝의 현재 그룹이다.
+  /// 그룹의 원래 구성으로 draft를 연다. 허브 짝 한쪽만 그룹에 있고 짝이
+  /// 그룹 밖이면(반쪽 상태) 빠진 짝을 보충해 두 키를 함께 저장하게 한다(비교
+  /// 기준은 그룹 없음). 짝이 다른 그룹에 있으면 보충하지 않는다 — 그대로
+  /// 저장만 해도 짝이 확인 없이 옮겨지기 때문이다(2026-12-03 리뷰). 그때
+  /// 합치려면 사용자가 허브를 다시 골라 이동 확인을 거친다.
   factory GroupEditDraft.existing(
       ManagementGroup group, ManagementInventory inventory) {
     final current = inventory.members(group.id);
@@ -172,7 +174,9 @@ class GroupEditDraft {
     };
     for (final item in current) {
       final partner = inventory.pairOf(item.key);
-      if (partner != null && !expected.containsKey(partner.key)) {
+      if (partner != null &&
+          partner.groupId == null &&
+          !expected.containsKey(partner.key)) {
         expected[partner.key] = partner.groupId;
       }
     }

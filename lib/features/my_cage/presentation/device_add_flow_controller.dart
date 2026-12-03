@@ -1218,11 +1218,14 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
         }
       }
       if (!_active) return;
+      // 네트워크 관리는 묶을 새 기기가 없어 묶기 판정이 바로 끝난다 — 결과
+      // 화면 후처리는 groupSettled를 기다린다(2026-12-03 리뷰).
       state = state.copyWith(
           step: DeviceAddStep.results,
           busy: false,
           connectingIndex: 0,
-          connectingTotal: 0);
+          connectingTotal: 0,
+          groupSettled: true);
     } catch (_) {
       if (_active) {
         state = state.copyWith(

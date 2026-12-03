@@ -976,6 +976,17 @@ void main() {
           everyElement(DeviceAddOutcome.wifiUpdated));
     });
 
+    // 리뷰(2026-12-03): 네트워크 관리도 결과 단계에서 묶기 판정을 끝낸다
+    // (묶을 새 기기가 없으니 바로). 결과 화면 후처리는 이 값을 기다린다.
+    test('결과 단계에서 묶기 판정이 끝난다', () async {
+      await found([cageA]);
+      controller.select(cageA);
+      await controller.connect('home', 'password');
+      expect(controller.state.step, DeviceAddStep.results);
+      expect(controller.state.groupSettled, isTrue);
+      expect(groups, isEmpty);
+    });
+
     test('행 로드 뒤 이미 잡힌 후보를 다시 맞춘다', () async {
       final late = Completer<List<OwnedNetworkDevice>>();
       loadRows = () => late.future;
