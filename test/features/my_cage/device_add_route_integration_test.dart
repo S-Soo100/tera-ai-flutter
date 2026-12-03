@@ -352,6 +352,26 @@ void main() {
     expect(find.text('device_add_group_error'.tr()), findsNothing);
   });
 
+  testWidgets('허브 이름 + 짝 연결이 아직 안 보여도 nano 그룹 합류를 권하지 않는다',
+      (tester) async {
+    server.enclosures.add({'id': 'g1', 'name': '마뱀이네 집'});
+    server.devices.add({'id': 'D-old', 'name': '사육장 1', 'enclosure_id': 'g1'});
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [
+      const DeviceAddCandidate(
+          physicalId: 'physical-b',
+          kind: PairTargetKind.camera,
+          name: 'FB2_P4_CAM_HUB_ab12',
+          rssi: -42)
+    ]);
+
+    expect(find.byKey(const Key('device_add_join')), findsNothing);
+    expect(saves(), isEmpty);
+    expect(server.groupOf('camera', 'C-new'), isNull);
+    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 
   // 허브(2026-11-30): 카메라 행 1 + 사육장 행 1, cameras.device_id로 잇는다.
   // BLE 등록 결과는 카메라 하나뿐이라 Route가 짝을 찾아 함께 묶는다.

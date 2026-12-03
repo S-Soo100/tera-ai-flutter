@@ -125,6 +125,9 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     }
     _joinPrompted = true;
     final result = registered.single;
+    // 허브는 사육장·카메라 한 쌍이라 다른 그룹에 합류시킬 대상이 아니다. 등록
+    // 직후 인벤토리에 짝 연결이 아직 안 보여도 결과 화면(BLE 이름 기준)과 맞춘다.
+    if (result.candidate.isHub) return;
     final newKind = result.candidate.kind == PairTargetKind.device
         ? ManagementKind.device
         : ManagementKind.camera;

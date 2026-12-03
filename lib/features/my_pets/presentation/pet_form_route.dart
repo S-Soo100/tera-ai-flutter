@@ -4,6 +4,7 @@ import '../../../core/supabase/supabase_provider.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../my_cage/data/redesign_group_repository.dart';
 import '../../my_cage/domain/enclosure.dart';
+import '../../my_cage/domain/redesign_management.dart';
 import '../../my_cage/presentation/device_management_controller.dart';
 import '../../my_cage/presentation/my_cage_providers.dart';
 import '../../home/domain/enclosure_set.dart';
@@ -84,6 +85,8 @@ class PetFormRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pets = ref.watch(petListProvider);
     final groups = ref.watch(enclosuresProvider).valueOrNull ?? const [];
+    // 허브 판정은 실제 짝 연결(cameras.device_id)로 한다 — 인벤토리의 pairedId.
+    final inventory = ref.watch(managementInventoryProvider).valueOrNull;
     final sets = {
       for (final set in ref.watch(enclosureSetsProvider).valueOrNull ??
           const <EnclosureSet>[])
@@ -92,7 +95,8 @@ class PetFormRoute extends ConsumerWidget {
     final options = [
       for (final (index, group) in groups.indexed)
         if (!pets.any((pet) => pet.id != petId && pet.enclosureId == group.id))
-          petFormGroupOption(group, index + 1, sets[group.id])
+          petFormGroupOption(group, index + 1, sets[group.id],
+              inventory: inventory)
     ];
     final save = ref.watch(petProfileAndGroupSaveProvider);
     return petId == null
@@ -102,16 +106,23 @@ class PetFormRoute extends ConsumerWidget {
   }
 }
 
-/// 그룹 고르기 카드 하나. 이 화면은 짝 id 없이 [EnclosureSet]만 받는다 —
-/// 그룹당 사육장 1·카메라 1(서버 자리 규칙)이고 허브 사육장 행은
-/// `capabilities.hub`(`Device.isHub`)라, 허브 사육장 + 카메라가 같은 그룹이면
-/// 허브모듈 한 기기로 본다(2026-12-03). 짝이 갈라져 다른 카메라와 섞이면(운영
-/// 0) 허브 아이콘이 잘못 나올 수 있다.
+/// 그룹 고르기 카드 하나. 그룹당 사육장 1·카메라 1(서버 자리 규칙)이고, 같은
+/// 그룹의 사육장·카메라가 실제로 짝 연결(`cameras.device_id`, 인벤토리의
+/// `pairOf`)돼 있을 때만 허브모듈 한 기기로 본다(2026-12-03). `capabilities.hub`
+/// 만으로는 짝이 갈라져 다른 카메라와 섞인 경우를 못 거른다. 인벤토리를 아직
+/// 못 읽었으면 두 기기로 보인다.
 PetFormGroupOption petFormGroupOption(
-    Enclosure group, int number, EnclosureSet? set) {
+    Enclosure group, int number, EnclosureSet? set,
+    {ManagementInventory? inventory}) {
   final device = set?.device;
   final camera = set?.camera;
-  final hub = device?.isHub == true && camera != null;
+  final hub = device != null &&
+      camera != null &&
+      inventory
+              ?.pairOf(ManagementKey(kind: ManagementKind.camera, id: camera.id))
+              ?.key
+              .id ==
+          device.id;
   return PetFormGroupOption(
       id: group.id,
       name: group.name,
