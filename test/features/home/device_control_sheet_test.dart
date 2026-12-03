@@ -151,40 +151,30 @@ void main() {
     expect(find.byKey(const Key('fan_timer_720')), findsNothing);
   });
 
-  testWidgets('히터 켜기 — 확인 모달 취소면 아무것도 안 보내고, 확인하면 fan2_on+duration',
-      (tester) async {
+  testWidgets('히터 켜기 — 확인 모달 없이 바로 fan2_on+duration', (tester) async {
     final sent =
         await _pump(tester, ScheduleDevice.cool, fan2TimerMaxMs: 43200000);
     await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
-    await tester.pumpAndSettle();
-    expect(find.text('home_heater_confirm_timer'), findsOneWidget);
-    expect(find.text('home_heater_confirm_steady_detail'), findsNothing);
-    await tester.tap(find.text('home_heater_confirm_cancel'));
-    await tester.pumpAndSettle();
-    expect(sent, isEmpty);
-    await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(kHeaterConfirmKey));
     await tester.pump();
     expect(sent.single.$1, CommandAction.fan2On);
     expect(sent.single.$2, {'duration_ms': 21600000});
     await _flush(tester);
   });
 
-  testWidgets('히터 계속 켜기 — 연결 끊김 경고 모달, 확인하면 duration 없는 fan2_on',
-      (tester) async {
+  testWidgets('히터 계속 켜기 — 확인 모달 없이 duration 없는 fan2_on', (tester) async {
     final sent = await _pump(tester, ScheduleDevice.cool);
     await tester.tap(find.byKey(const Key('fan_steady_on')));
     await tester.pump();
     await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
-    await tester.pumpAndSettle();
-    expect(find.text('home_heater_confirm_steady'), findsOneWidget);
-    expect(find.text('home_heater_confirm_steady_detail'), findsOneWidget);
-    await tester.tap(find.byKey(kHeaterConfirmKey));
     await tester.pump();
     expect(sent.single.$1, CommandAction.fan2On);
     expect(sent.single.$2, isNull);
     await _flush(tester);
+  });
+
+  testWidgets('히터 — 권장 사양 안내에 과열 경고가 함께 보인다', (tester) async {
+    await _pump(tester, ScheduleDevice.cool);
+    expect(find.text('home_heater_spec_hint'), findsOneWidget);
   });
 
   testWidgets('켜진 히터 — 시간 칩은 현재 값만 선택된 채 잠기고, 끄기는 확인 없이 fan2_off',
@@ -214,7 +204,6 @@ void main() {
     expect(chipSelected(tester, const Key('fan_timer_480')), isTrue);
     await tester.tap(find.byKey(DeviceControlSheet.powerSwitchKey));
     await tester.pump();
-    expect(find.text('home_heater_confirm_timer'), findsNothing);
     expect(sent.single.$1, CommandAction.fan2Off);
     await _flush(tester);
   });
