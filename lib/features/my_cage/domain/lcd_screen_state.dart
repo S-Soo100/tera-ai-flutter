@@ -63,8 +63,9 @@ class LcdStepper {
   bool canStep(int value, int direction) => next(value, direction) != value;
 }
 
-/// 사진 노출 시간 — 1~5분(60~300초) 1분 단위(Figma 메모).
-const kLcdImageSecStepper = LcdStepper(min: 60, max: 300, step: 60);
+/// 사진 노출 시간 — 10초~5분(10~300초) 10초 단위. 2026-12-04 사용자 결정으로
+/// Figma 메모(1~5분 1분 단위)에서 바꿨다. 서버 허용 범위는 5~300초.
+const kLcdImageSecStepper = LcdStepper(min: 10, max: 300, step: 10);
 
 /// 온습도 표시 시간 — 10~30초 5초 단위(Figma 메모).
 const kLcdInfoSecStepper = LcdStepper(min: 10, max: 30, step: 5);
