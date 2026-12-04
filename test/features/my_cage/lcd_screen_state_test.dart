@@ -84,22 +84,24 @@ void main() {
   });
 
   group('LcdStepper', () {
-    test('사진 노출 60~300초 60초 단위', () {
+    test('사진 노출 10~300초 10초 단위(2026-12-04)', () {
       const s = kLcdImageSecStepper;
-      expect(s.fits(60), isTrue);
+      expect(s.fits(10), isTrue);
+      expect(s.fits(20), isTrue, reason: '서버 기본 20초도 칸 안');
+      expect(s.fits(90), isTrue);
       expect(s.fits(300), isTrue);
-      expect(s.fits(20), isFalse);
-      expect(s.fits(90), isFalse);
-      expect(s.fits(360), isFalse);
-      expect(s.next(60, 1), 120);
-      expect(s.next(120, -1), 60);
+      expect(s.fits(5), isFalse);
+      expect(s.fits(95), isFalse);
+      expect(s.fits(310), isFalse);
+      expect(s.next(60, 1), 70);
+      expect(s.next(60, -1), 50);
     });
 
     test('범위 끝에선 더 안 가고, 누를 수 없다', () {
       const s = kLcdImageSecStepper;
-      expect(s.next(60, -1), 60);
-      expect(s.canStep(60, -1), isFalse);
-      expect(s.canStep(60, 1), isTrue);
+      expect(s.next(10, -1), 10);
+      expect(s.canStep(10, -1), isFalse);
+      expect(s.canStep(10, 1), isTrue);
       expect(s.next(300, 1), 300);
       expect(s.canStep(300, 1), isFalse);
       const i = kLcdInfoSecStepper;
@@ -111,13 +113,13 @@ void main() {
 
     test('칸 밖 값은 처음 누를 때 가장 가까운 칸으로 맞추기만 한다', () {
       const s = kLcdImageSecStepper;
-      expect(s.next(20, 1), 60, reason: '20초는 최소 칸 1분으로');
-      expect(s.next(20, -1), 60);
-      expect(s.canStep(20, -1), isTrue, reason: '칸 밖이면 맞추기 위해 누를 수 있다');
-      expect(s.next(100, 1), 120);
-      expect(s.next(100, -1), 120, reason: '100은 120이 더 가깝다');
-      expect(s.next(90, 1), 120, reason: '같은 거리면 누른 방향');
-      expect(s.next(90, -1), 60);
+      expect(s.next(5, 1), 10, reason: '5초는 최소 칸 10초로');
+      expect(s.next(5, -1), 10);
+      expect(s.canStep(5, -1), isTrue, reason: '칸 밖이면 맞추기 위해 누를 수 있다');
+      expect(s.next(93, 1), 90);
+      expect(s.next(93, -1), 90, reason: '93은 90이 더 가깝다');
+      expect(s.next(95, 1), 100, reason: '같은 거리면 누른 방향');
+      expect(s.next(95, -1), 90);
       expect(s.next(400, -1), 300, reason: '범위 위는 최대 칸으로');
       const i = kLcdInfoSecStepper;
       expect(i.next(7, 1), 10);

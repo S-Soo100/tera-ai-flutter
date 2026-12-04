@@ -225,8 +225,8 @@ void main() {
           link: lcdLink(
               imageKey: 'k1',
               saver: LcdSaverSettings.defaults
-                  .copyWith(imageSec: 90, infoSec: 7)));
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 30초');
+                  .copyWith(imageSec: 95, infoSec: 7)));
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 35초');
       expect(_stepValue(tester, LcdSaverScreen.infoRowKey), '7초');
       expect(_done(tester), isFalse);
       await _tapStep(
@@ -238,13 +238,14 @@ void main() {
               tester, LcdSaverScreen.infoRowKey, VivaStepper.decreaseKey),
           isFalse,
           reason: '끝값');
-      // 90초 → +: 같은 거리(60·120) → 누른 방향 쪽 120.
+      // 95초 → +: 같은 거리(90·100) → 누른 방향 쪽 100.
       await _tapStep(
           tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '2분');
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 40초');
     });
 
-    testWidgets('20초는 "20초"로, +를 누르면 1분', (tester) async {
+    testWidgets('사진 노출은 10초 단위 — 20초에서 +는 30초, 10초에서 −는 막힌다',
+        (tester) async {
       await _open(tester,
           link: lcdLink(
               imageKey: 'k1',
@@ -252,7 +253,17 @@ void main() {
       expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '20초');
       await _tapStep(
           tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분');
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '30초');
+      await _tapStep(
+          tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey);
+      await _tapStep(
+          tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey);
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '10초');
+      expect(
+          _stepEnabled(
+              tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey),
+          isFalse,
+          reason: '최소 10초');
     });
 
     testWidgets('스위치만 바꾸면 시간·mode·오프라인 아이콘은 서버값 그대로, 보내고 돌아간다', (tester) async {
@@ -296,12 +307,12 @@ void main() {
       final env = await _open(tester, link: lcdLink(imageKey: 'k1'));
       await _tapStep(
           tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '2분');
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 10초');
       env.feed.set(lcdLink(
           imageKey: 'k1',
           saver: LcdSaverSettings.defaults.copyWith(imageSec: 300)));
       await _frames(tester);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '2분');
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 10초');
     });
 
     testWidgets('보호기 대기 중 재진입은 편집 잠금', (tester) async {
