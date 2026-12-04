@@ -360,8 +360,13 @@ void main() {
       expect(LcdSupport.fromCapabilities({'hub': true, 'lcd': false}),
           LcdSupport.noLcd);
       expect(LcdSupport.fromCapabilities({'hub': true, 'lcd_saver': true}),
-          LcdSupport.hub,
-          reason: '허브는 lcd_saver가 있어도 허브');
+          LcdSupport.supported,
+          reason: '허브모듈도 펌웨어가 lcd_saver를 보고하면 전부 사용(2026-12-04)');
+      expect(
+          LcdSupport.fromCapabilities(
+              {'hub': true, 'lcd': false, 'lcd_saver': true}),
+          LcdSupport.noLcd,
+          reason: 'LCD 없는 허브가 먼저');
       expect(LcdSupport.fromCapabilities({'hub': true}), LcdSupport.hub);
       expect(LcdSupport.fromCapabilities({'lcd_saver': true}),
           LcdSupport.supported);

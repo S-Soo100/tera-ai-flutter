@@ -434,20 +434,23 @@ enum LcdSupport {
   /// `hub == true && lcd == false` — LCD 없는 허브. 홈 줄 자체를 숨긴다.
   noLcd,
 
-  /// `hub == true` — 허브(개발 중단). 문구 줄만, 전원·사진·예약 세 줄 숨김.
+  /// `hub == true`인데 `lcd_saver`를 보고하지 않는 허브. 문구 줄만, 전원·사진·
+  /// 예약 세 줄 숨김.
   hub,
 
-  /// `lcd_saver == true` — 전부 사용.
+  /// `lcd_saver == true` — 전부 사용. 허브모듈도 펌웨어가 보고하면 여기다
+  /// (2026-12-04 — 운영 허브 전부 `lcd_saver`·`lcd_override`를 보고하는데
+  /// 기획 §12-4의 "허브는 개발 중단이라 숨김"이 먼저 걸려 사진 설정 등이 안 보였다).
   supported,
 
   /// 그 외(capabilities null 포함) — nano 구 펌웨어. 세 줄 흐리게 + 업데이트 안내.
   needsUpdate;
 
   static LcdSupport fromCapabilities(Map<String, dynamic>? caps) {
-    if (caps?['hub'] == true) {
-      return caps?['lcd'] == false ? LcdSupport.noLcd : LcdSupport.hub;
-    }
+    final hub = caps?['hub'] == true;
+    if (hub && caps?['lcd'] == false) return LcdSupport.noLcd;
     if (caps?['lcd_saver'] == true) return LcdSupport.supported;
+    if (hub) return LcdSupport.hub;
     return LcdSupport.needsUpdate;
   }
 }
