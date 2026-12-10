@@ -251,3 +251,39 @@ test('env alert claim keeps the original ordering and ranks env alerts with safe
   assertKeepsEveryLine(previous, next, 'claim_notification_outbox');
   assert.match(next, /WHEN n\.kind LIKE 'safety\.%' THEN 0\s+WHEN n\.kind = 'env\.alert\.triggered' THEN 0\s+WHEN n\.kind LIKE 'device\.action\.%' THEN 1/);
 });
+
+// ── 온습도 푸시 제목·본문 분리(push_title·push_body, 2026-12-10) ─────────────────
+const humidCycleMigration = readFileSync(
+  new URL('../../migrations/20261103000000_notification_env_alert_humid_cycle.sql', import.meta.url),
+  'utf8',
+);
+const pushTitleMigration = readFileSync(
+  new URL('../../migrations/20261210000000_notification_env_alert_push_title.sql', import.meta.url),
+  'utf8',
+);
+
+test('push title migration changes only the env title·body lines of the 2026-11-03 trigger', () => {
+  const previous = functionBlock(humidCycleMigration, 'notification_event_after_insert');
+  const next = functionBlock(pushTitleMigration, 'notification_event_after_insert');
+  assert.ok(previous && next, 'trigger function must exist in both migrations');
+  assert.doesNotMatch(pushTitleMigration, /CREATE TRIGGER|DROP /);
+  const changed = [
+    "v_title := COALESCE(NULLIF(NEW.payload ->> 'title', ''), '사육장 온습도를 확인해 주세요');",
+    "v_body := COALESCE(NULLIF(NEW.payload ->> 'device_name', ''), '사육장');",
+  ];
+  const isComment = (line) => line.trim().startsWith('--');
+  const keep = previous.split('\n')
+    .filter((line) => !isComment(line) && !changed.includes(line.trim()))
+    .join('\n');
+  assertKeepsEveryLine(keep, next.split('\n').filter((l) => !isComment(l)).join('\n'),
+    'notification_event_after_insert');
+});
+
+test('env alert push uses push_title·push_body and falls back to the old title·device name', () => {
+  const next = functionBlock(pushTitleMigration, 'notification_event_after_insert');
+  const envBranch = next.match(/WHEN 'env\.alert\.triggered' THEN([\s\S]*?)\n\s*END CASE;/)?.[1];
+  assert.ok(envBranch, 'env 분기는 CASE의 마지막 WHEN이어야 한다');
+  assert.match(envBranch, /v_title := COALESCE\(NULLIF\(NEW\.payload ->> 'push_title', ''\),\s+NULLIF\(NEW\.payload ->> 'title', ''\), '사육장 온습도를 확인해 주세요'\);/);
+  assert.match(envBranch, /v_body := COALESCE\(NULLIF\(NEW\.payload ->> 'push_body', ''\),\s+NULLIF\(NEW\.payload ->> 'device_name', ''\), '사육장'\);/);
+  assert.match(envBranch, /v_route := '\/env-detail';/);
+});
