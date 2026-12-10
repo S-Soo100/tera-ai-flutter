@@ -7,12 +7,12 @@ import 'package:vivanaut/shared/domain/control_log.dart';
 /// 모듈 화면 설정 데이터·도메인(기획 2026-11-03 §4·§11·§12, 단계 ①).
 void main() {
   group('LcdSaverSettings', () {
-    test('null(미설정)은 Figma 기본값 — 꺼짐/rotate/60초/10초/아이콘 켬', () {
+    test('null(미설정)은 기본값 — 꺼짐/rotate/30초/10초/아이콘 켬', () {
       final s = LcdSaverSettings.fromJson(null);
       expect(s, LcdSaverSettings.defaults);
       expect(s.enabled, isFalse);
       expect(s.mode, LcdSaverMode.rotate);
-      expect(s.imageSec, 60, reason: '가이드 서버 기본 20초가 아니라 Figma 1분');
+      expect(s.imageSec, 30, reason: '2026-12-10 범위 10~30초의 최대 칸(옛 Figma 1분)');
       expect(s.infoSec, 10);
       expect(s.showOfflineIcon, isTrue);
       expect(LcdSaverSettings.tryParse(null), isNull);
@@ -46,7 +46,7 @@ void main() {
         'info_sec': 15.0,
       });
       expect(s.enabled, isFalse);
-      expect(s.imageSec, 60);
+      expect(s.imageSec, 30);
       expect(s.infoSec, 15, reason: 'JSON double 정수값은 읽는다');
       expect(s.showOfflineIcon, isTrue);
     });
@@ -67,7 +67,7 @@ void main() {
       expect(body, {
         'enabled': true,
         'mode': 'image',
-        'image_sec': 60,
+        'image_sec': 30,
         'info_sec': 10,
         'show_offline_icon': true,
       });
@@ -84,17 +84,21 @@ void main() {
   });
 
   group('LcdStepper', () {
-    test('사진 노출 10~300초 10초 단위(2026-12-04)', () {
+    test('사진 노출 10~30초 5초 단위(2026-12-10) — 온습도와 같다', () {
       const s = kLcdImageSecStepper;
+      expect(s.min, kLcdInfoSecStepper.min);
+      expect(s.max, kLcdInfoSecStepper.max);
+      expect(s.step, kLcdInfoSecStepper.step);
       expect(s.fits(10), isTrue);
+      expect(s.fits(15), isTrue);
       expect(s.fits(20), isTrue, reason: '서버 기본 20초도 칸 안');
-      expect(s.fits(90), isTrue);
-      expect(s.fits(300), isTrue);
+      expect(s.fits(30), isTrue);
       expect(s.fits(5), isFalse);
-      expect(s.fits(95), isFalse);
-      expect(s.fits(310), isFalse);
-      expect(s.next(60, 1), 70);
-      expect(s.next(60, -1), 50);
+      expect(s.fits(17), isFalse);
+      expect(s.fits(35), isFalse);
+      expect(s.fits(60), isFalse, reason: '옛 기본 1분은 범위 밖');
+      expect(s.next(20, 1), 25);
+      expect(s.next(20, -1), 15);
     });
 
     test('범위 끝에선 더 안 가고, 누를 수 없다', () {
@@ -102,8 +106,8 @@ void main() {
       expect(s.next(10, -1), 10);
       expect(s.canStep(10, -1), isFalse);
       expect(s.canStep(10, 1), isTrue);
-      expect(s.next(300, 1), 300);
-      expect(s.canStep(300, 1), isFalse);
+      expect(s.next(30, 1), 30);
+      expect(s.canStep(30, 1), isFalse);
       const i = kLcdInfoSecStepper;
       expect(i.next(10, -1), 10);
       expect(i.next(30, 1), 30);
@@ -116,11 +120,10 @@ void main() {
       expect(s.next(5, 1), 10, reason: '5초는 최소 칸 10초로');
       expect(s.next(5, -1), 10);
       expect(s.canStep(5, -1), isTrue, reason: '칸 밖이면 맞추기 위해 누를 수 있다');
-      expect(s.next(93, 1), 90);
-      expect(s.next(93, -1), 90, reason: '93은 90이 더 가깝다');
-      expect(s.next(95, 1), 100, reason: '같은 거리면 누른 방향');
-      expect(s.next(95, -1), 90);
-      expect(s.next(400, -1), 300, reason: '범위 위는 최대 칸으로');
+      expect(s.next(21, 1), 20);
+      expect(s.next(21, -1), 20, reason: '21은 20이 더 가깝다');
+      expect(s.next(300, -1), 30, reason: '예전 범위 값(5분)은 최대 칸으로');
+      expect(s.next(60, 1), 30);
       const i = kLcdInfoSecStepper;
       expect(i.next(7, 1), 10);
       expect(i.next(12, 1), 10);

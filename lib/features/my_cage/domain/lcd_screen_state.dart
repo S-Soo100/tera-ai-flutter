@@ -63,9 +63,10 @@ class LcdStepper {
   bool canStep(int value, int direction) => next(value, direction) != value;
 }
 
-/// 사진 노출 시간 — 10초~5분(10~300초) 10초 단위. 2026-12-04 사용자 결정으로
-/// Figma 메모(1~5분 1분 단위)에서 바꿨다. 서버 허용 범위는 5~300초.
-const kLcdImageSecStepper = LcdStepper(min: 10, max: 300, step: 10);
+/// 사진 노출 시간 — 10~30초 5초 단위(온습도 표시와 같다). 2026-12-10 사용자
+/// 결정. 그전 경위: Figma 메모 1~5분 1분 단위 → 2026-12-04 10초~5분 10초 단위.
+/// 서버 허용 범위는 5~300초.
+const kLcdImageSecStepper = LcdStepper(min: 10, max: 30, step: 5);
 
 /// 온습도 표시 시간 — 10~30초 5초 단위(Figma 메모).
 const kLcdInfoSecStepper = LcdStepper(min: 10, max: 30, step: 5);
@@ -83,12 +84,13 @@ class LcdSaverSettings {
     required this.showOfflineIcon,
   });
 
-  /// 미설정 기본값 — **Figma 기준**(사진 1분/온습도 10초, 기획 C5·§11-4).
-  /// 가이드의 서버 기본 20초가 아니다. 보호기는 꺼짐, 오프라인 아이콘은 켬(D7).
+  /// 미설정 기본값 — 사진 30초/온습도 10초. 사진은 원래 Figma 1분(기획 C5)
+  /// 이었으나 2026-12-10 범위가 10~30초로 줄어 최대 칸 30초로 맞췄다.
+  /// 보호기는 꺼짐, 오프라인 아이콘은 켬(D7).
   static const defaults = LcdSaverSettings(
     enabled: false,
     mode: LcdSaverMode.rotate,
-    imageSec: 60,
+    imageSec: 30,
     infoSec: 10,
     showOfflineIcon: true,
   );
@@ -96,7 +98,7 @@ class LcdSaverSettings {
   final bool enabled;
   final LcdSaverMode mode;
 
-  /// 사진 유지 초. 서버 허용 5~300 — 칸(60초 단위)에 안 맞아도 그대로 둔다.
+  /// 사진 유지 초. 서버 허용 5~300 — 칸(5초 단위)에 안 맞아도 그대로 둔다.
   final int imageSec;
 
   /// 온습도 유지 초. 서버 허용 3~300 — 칸(5초 단위)에 안 맞아도 그대로 둔다.

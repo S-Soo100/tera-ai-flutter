@@ -166,7 +166,7 @@ void main() {
           findsOneWidget);
       expect(tester.getRect(find.byKey(LcdSaverScreen.doneKey)),
           const Rect.fromLTWH(12, 852 - 34 - 66 - 56, 369, 56));
-      expect(find.text('1분'), findsOneWidget, reason: '미설정 기본 1분');
+      expect(find.text('30초'), findsOneWidget, reason: '미설정 기본 30초');
       expect(find.text('10초'), findsOneWidget);
     });
 
@@ -238,13 +238,13 @@ void main() {
               tester, LcdSaverScreen.infoRowKey, VivaStepper.decreaseKey),
           isFalse,
           reason: '끝값');
-      // 95초 → +: 같은 거리(90·100) → 누른 방향 쪽 100.
+      // 95초(예전 범위 값) → +: 범위 위라 최대 칸 30초로 맞추기만 한다.
       await _tapStep(
           tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 40초');
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '30초');
     });
 
-    testWidgets('사진 노출은 10초 단위 — 20초에서 +는 30초, 10초에서 −는 막힌다',
+    testWidgets('사진 노출은 10~30초 5초 단위 — 30초에서 +, 10초에서 −는 막힌다',
         (tester) async {
       await _open(tester,
           link: lcdLink(
@@ -253,11 +253,19 @@ void main() {
       expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '20초');
       await _tapStep(
           tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '25초');
+      await _tapStep(
+          tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
       expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '30초');
-      await _tapStep(
-          tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey);
-      await _tapStep(
-          tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey);
+      expect(
+          _stepEnabled(
+              tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey),
+          isFalse,
+          reason: '최대 30초');
+      for (var i = 0; i < 4; i++) {
+        await _tapStep(
+            tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey);
+      }
       expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '10초');
       expect(
           _stepEnabled(
@@ -306,13 +314,13 @@ void main() {
     testWidgets('편집 중 들어온 실시간 값은 초안을 덮지 않는다', (tester) async {
       final env = await _open(tester, link: lcdLink(imageKey: 'k1'));
       await _tapStep(
-          tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 10초');
+          tester, LcdSaverScreen.imageRowKey, VivaStepper.decreaseKey);
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '25초');
       env.feed.set(lcdLink(
           imageKey: 'k1',
-          saver: LcdSaverSettings.defaults.copyWith(imageSec: 300)));
+          saver: LcdSaverSettings.defaults.copyWith(imageSec: 10)));
       await _frames(tester);
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 10초');
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '25초');
     });
 
     testWidgets('보호기 대기 중 재진입은 편집 잠금', (tester) async {
