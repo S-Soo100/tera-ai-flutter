@@ -123,7 +123,9 @@ void main() {
       expect(s.next(21, 1), 20);
       expect(s.next(21, -1), 20, reason: '21은 20이 더 가깝다');
       expect(s.next(300, -1), 30, reason: '예전 범위 값(5분)은 최대 칸으로');
-      expect(s.next(60, 1), 30);
+      expect(s.next(60, 1), 60, reason: '범위 위에서 +는 값을 줄이지 않는다');
+      expect(s.canStep(60, 1), isFalse, reason: '범위 위에서 +는 흐리게');
+      expect(s.canStep(60, -1), isTrue);
       const i = kLcdInfoSecStepper;
       expect(i.next(7, 1), 10);
       expect(i.next(12, 1), 10);

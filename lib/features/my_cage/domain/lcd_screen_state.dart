@@ -52,7 +52,9 @@ class LcdStepper {
   }
 
   /// +/−를 한 번 눌렀을 때의 값. 칸 밖이면 맞추기만 하고, 끝이면 그대로.
+  /// 범위 위 값에서 +는 그대로다 — 늘리는 버튼이 값을 줄이면 안 된다.
   int next(int value, int direction) {
+    if (value > max && direction > 0) return value;
     if (!fits(value)) return snap(value, direction);
     final moved = value + (direction > 0 ? step : -step);
     if (moved < min || moved > max) return value;

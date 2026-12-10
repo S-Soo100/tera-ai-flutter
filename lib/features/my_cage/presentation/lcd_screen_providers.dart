@@ -801,18 +801,25 @@ class LcdSaverDraftState {
   static const unloaded = LcdSaverDraftState(
       initial: null, enabled: false, imageSec: 0, infoSec: 0);
 
+  /// 범위(10~30초) 위의 기존 서버값(예전 범위로 고른 1분 등)은 최대 칸으로
+  /// 맞춰 둔다 — 그래서 '바뀜'이 되어, 스위치만 바꿔 저장해도 30초로 고쳐
+  /// 보낸다(2026-12-10 사용자 결정). 범위 아래·칸 밖 값은 그대로 둔다.
   factory LcdSaverDraftState.of(LcdSaverSettings initial) => LcdSaverDraftState(
       initial: initial,
       enabled: initial.enabled,
-      imageSec: initial.imageSec,
-      infoSec: initial.infoSec);
+      imageSec: _capAtMax(initial.imageSec, kLcdImageSecStepper),
+      infoSec: _capAtMax(initial.infoSec, kLcdInfoSecStepper));
+
+  static int _capAtMax(int value, LcdStepper s) =>
+      value > s.max ? s.max : value;
 
   /// 기준선. null이면 불러오는 중.
   final LcdSaverSettings? initial;
   final bool enabled;
 
-  /// 칸에 안 맞는 서버값(20초 등)은 그대로 들고 있다가, stepper를 처음 누를
-  /// 때 칸으로 맞춘다([LcdStepper.next]).
+  /// 칸에 안 맞는 서버값(17초 등)은 그대로 들고 있다가, stepper를 처음 누를
+  /// 때 칸으로 맞춘다([LcdStepper.next]). 범위 위 값은 [LcdSaverDraftState.of]가
+  /// 처음부터 최대 칸으로 맞춘다.
   final int imageSec;
   final int infoSec;
 

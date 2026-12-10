@@ -225,8 +225,8 @@ void main() {
           link: lcdLink(
               imageKey: 'k1',
               saver: LcdSaverSettings.defaults
-                  .copyWith(imageSec: 95, infoSec: 7)));
-      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '1분 35초');
+                  .copyWith(imageSec: 17, infoSec: 7)));
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '17초');
       expect(_stepValue(tester, LcdSaverScreen.infoRowKey), '7초');
       expect(_done(tester), isFalse);
       await _tapStep(
@@ -238,10 +238,42 @@ void main() {
               tester, LcdSaverScreen.infoRowKey, VivaStepper.decreaseKey),
           isFalse,
           reason: '끝값');
-      // 95초(예전 범위 값) → +: 범위 위라 최대 칸 30초로 맞추기만 한다.
+      // 17초 → +: 15·20 중 가까운 15로 맞추기만 한다.
       await _tapStep(
           tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey);
+      expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '15초');
+    });
+
+    testWidgets('30초를 넘는 기존 값은 30초로 보이고, 스위치만 바꿔도 30초로 저장한다',
+        (tester) async {
+      const server = LcdSaverSettings(
+          enabled: false,
+          mode: LcdSaverMode.rotate,
+          imageSec: 300,
+          infoSec: 60,
+          showOfflineIcon: true);
+      final env =
+          await _open(tester, link: lcdLink(imageKey: 'k1', saver: server));
       expect(_stepValue(tester, LcdSaverScreen.imageRowKey), '30초');
+      expect(_stepValue(tester, LcdSaverScreen.infoRowKey), '30초');
+      expect(_done(tester), isTrue, reason: '맞춘 값을 저장할 수 있다');
+      expect(
+          _stepEnabled(
+              tester, LcdSaverScreen.imageRowKey, VivaStepper.increaseKey),
+          isFalse,
+          reason: '최대 30초');
+      await tester.tap(find.byKey(LcdSaverScreen.switchKey));
+      await tester.pump();
+      await tester.tap(find.byKey(LcdSaverScreen.doneKey));
+      await _frames(tester);
+      expect(env.repo.lastSaver!.toJson(), {
+        'enabled': true,
+        'mode': 'rotate',
+        'image_sec': 30,
+        'info_sec': 30,
+        'show_offline_icon': true,
+      });
+      await _drain(tester);
     });
 
     testWidgets('사진 노출은 10~30초 5초 단위 — 30초에서 +, 10초에서 −는 막힌다',
