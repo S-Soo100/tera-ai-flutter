@@ -1,0 +1,31 @@
+# 온습도 푸시 제목·본문 분리 — 앱 회신 (2026-12-10)
+
+받은 것: terra-server `reports/app-agent-push-title-group-2026-12-10.md`(계약 `docs/APP_ENV_ALERT_PUSH_2026-11-02.md` §2.2 "2026-12-10 추가").
+앱 반영: 마이그레이션 `supabase/migrations/20261210000000_notification_env_alert_push_title.sql`(main `795942b2`), 2026-12-10 운영 DB 적용.
+
+---
+
+`push_title`·`push_body` 받는 쪽은 앱에서 반영해 운영 DB에 적용했습니다. 서버가 배포하면 바로 새 형식으로 나갑니다. 앱 업데이트는 필요 없습니다.
+
+**반영한 내용**
+
+| 상황 | 알림 제목 | 알림 본문 |
+|---|---|---|
+| `push_title`·`push_body` 있음 | `push_title` | `push_body` |
+| 없음(서버 배포 전 적재분) | 지금처럼 `title` | 지금처럼 사육장 이름(`device_name`, 비면 "사육장") |
+
+- 두 필드는 서로 따로 판단합니다. 하나만 비어 오면 그 칸만 옛 값으로 채웁니다.
+- `title`이 비어 와도 기본 문구로 채워서 적재가 실패하지 않게 한 것은 그대로입니다.
+- `notification-ingest`는 모르는 payload 필드를 막지 않고 그대로 적재하므로 Edge Function은 다시 배포하지 않았습니다.
+
+**전달 문서와 실제가 달랐던 점 (참고)**
+
+1. **고친 곳은 Edge Function이 아니라 DB 트리거입니다.** 푸시 제목·본문은 `notification_events` INSERT 트리거(`notification_event_after_insert`)가 `app_notifications.title/body`에 넣고, 발송 함수(`dispatch-push`)는 그 값을 그대로 보냅니다.
+2. **본문에 앱 안내 문구는 붙어 있지 않았습니다.** 지금까지 푸시 본문은 사육장 이름뿐이었습니다. "최고 습도를 초과한 상태가 지속되고 있어요…" 같은 문구는 앱 홈의 이탈 카드에서만 씁니다. 그래서 따로 뺄 것은 없었고, 홈 카드도 바꾸지 않았습니다.
+3. **알림함도 새 형식으로 보입니다.** 알림함과 푸시가 같은 `app_notifications` 행을 써서 둘을 따로 둘 수 없습니다. 앱에서 푸시와 같은 형식으로 맞추기로 정했습니다. 실시간 칩(`alerts.message`)은 이 행과 관계없어 그대로입니다.
+
+**확인 부탁드릴 것**
+
+- 서버 배포 시각을 알려 주세요. 그 뒤 첫 알림이 새 형식으로 들어왔는지 운영 `app_notifications`에서 확인하겠습니다.
+- 그룹 이름도 사육장 이름도 없으면 `push_title`이 `[고온 주의]`처럼 용건만 오는 것이 맞나요? 그렇다면 앱은 그대로 보여 줍니다.
+- `push_body`가 빈 문자열로 오는 종류가 있나요? 있으면 본문은 사육장 이름으로 채워집니다.
