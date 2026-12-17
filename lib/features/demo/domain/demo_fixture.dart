@@ -13,16 +13,19 @@ typedef _DemoCommand = ({
   String? source,
 });
 
-/// 둘러보기(데모) 사육장 기록 — 실제 사육장의 7일 기록(`assets/demo/cage_week.json`).
+/// 둘러보기(데모) 사육장 기록 — **합성** 30일 기록(`assets/demo/cage_month.json`,
+/// JSON `synthetic: true`).
 ///
-/// 값은 기준 기록 그대로다. [rebasedTo]는 **날짜만** 오늘로 옮기고 값은 바꾸지
-/// 않는다(CLAUDE.md: 온습도에 임의 수치를 채우지 않는다). 0 이하·null 값은
+/// 실제 사용자 기록이 아니다. `tools/demo/generate_demo_cage.py`(고정 시드)가
+/// 실제 사육장의 하루 모양과 크레스티드 게코 사육 정보 범위를 참고해 만들었다
+/// (2026-12-17 사용자 결정, 계획서 Task 5b — 실제 기록엔 빈 칸 없는 7일이 없었다).
+/// 데모 화면 전용이며 실제 사육장·목표값에는 쓰지 않는다.
+///
+/// [rebasedTo]는 **날짜만** 오늘로 옮기고 값은 바꾸지 않는다. 0 이하·null 값은
 /// 실제 앱 파서([TelemetryBucket.fromJson])와 화면 규칙에 맡긴다.
-///
-/// 출처 장치·기간은 `tools/demo/export_demo_cage.sql` 주석에만 있다.
 class DemoCageFixture {
   /// 번들 자산 경로.
-  static const assetPath = 'assets/demo/cage_week.json';
+  static const assetPath = 'assets/demo/cage_month.json';
 
   /// 원본 기록의 시간대(KST). 기준일 문자열은 이 시간대의 날짜다.
   static const _sourceOffset = Duration(hours: 9);

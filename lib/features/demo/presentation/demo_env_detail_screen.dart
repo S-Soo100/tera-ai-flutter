@@ -28,7 +28,8 @@ import 'demo_home_tab.dart';
 /// 위젯([EnvDayChart]·[EnvRangeBar]·[WeekRangeChart]·[ControlLogList])을 쓴다.
 ///
 /// - 하루 경계는 실제 화면과 같은 자정([EnvDay]), 주는 월요일 시작([WeekRange]).
-/// - 날짜는 기록이 있는 7일 안에서만 오간다. 오늘은 [demoClockProvider]의
+/// - 날짜·주는 기록이 있는 날짜 범위(번들 fixture 전체, 현재 30일) 안에서만
+///   오간다 — 첫날은 fixture 첫 칸에서 계산한다. 오늘은 [demoClockProvider]의
 ///   지금에서 자른다(그래프·최고최저·제어 기록).
 /// - 오늘 값은 기록의 지금 칸, 지난 날은 지표별 유효 개수 가중 일평균(실제와
 ///   같은 [weightedDailyMean]). 개수가 없으면 평균을 만들지 않는다.

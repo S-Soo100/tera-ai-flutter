@@ -160,7 +160,7 @@
   - 데모는 히터 켜기 진입점을 만들지 않는다(CLAUDE.md).
   - 온열매트는 기준 사육장 기기 정보대로 '비활성'이다.
   - 히터 타일은 기준 기록에서 꺼짐 → 숨김이다.
-- 온습도·제어 기록 수치는 기준 기록 그대로다. 날짜만 옮기고, 값을 만들거나 다듬지 않는다.
+- ~~온습도·제어 기록 수치는 기준 기록 그대로다.~~ → **2026-12-17 변경(Task 5b):** 데모 온습도·제어 기록은 합성 30일 데이터다(`tools/demo/generate_demo_cage.py`). 크레스티드 게코 사육 정보 범위 안에서 만들고, 화면에서 날짜만 오늘로 옮긴다. 실제 사용자 데이터·목표값에는 여전히 임의 수치를 채우지 않는다.
 - 하드코딩 색 금지(`context.glass`·`Theme`), 하드코딩 문자열 금지(`assets/l10n/ko.json`), `CircularProgressIndicator` 금지, 고정 `TextScaler.linear` 금지
 - 새 영상 플레이어는 `KeepScreenOnWhilePlaying`으로 감싸고, 탭이 안 보이면 멈춘다.
 - 버전은 Task 1에서 `0.193.1+577` → `0.194.0+578`로 올린다. pre-push 훅은 push 범위마다 버전 상승을 보므로, 이후 lib를 바꾸는 task는 커밋에 빌드 번호 +1을 함께 넣는다(2026-12-17 실행 중 확인). `CHANGELOG.md`는 Task 9에서 쓴다. 병합 직전 main이 앞서 있으면 main보다 한 칸 위로 다시 올린다.
@@ -354,6 +354,50 @@
 - [x] **Step 3:** 실패 확인 → 구현 → 통과 → Task 1·4 재실행
 - [x] **Step 4:** 커밋 `feat(demo): 데모 홈·환경 상세` → push
 - [ ] **Step 5 (체크포인트):** 13 mini 시뮬레이터에서 홈·환경 상세(오늘·어제·지난주)를 캡처해 사용자에게 보이고, 확인을 받은 뒤 Task 6으로 간다.
+
+### Task 5b: 데모 데이터를 합성 30일로 교체 (2026-12-17 체크포인트 뒤 추가)
+
+**왜:** Task 5 체크포인트에서 사용자가 그래프 끊김을 지적했다(10-09 07:30 빈 칸).
+- 실제 기록에는 빈 칸 없는 7일이 없다. 빈 칸 없는 날(9/26~10/1)은 기준일 낮 습도가 20%대라 첫인상에 맞지 않는다.
+- 사용자 결정(원문): "참고해서 적당히 적합하게 데이터를 1달치 만들어서 쓰자"
+
+**메인이 해 둔 것:**
+- `tools/demo/generate_demo_cage.py`(고정 시드). 실제 기록의 하루 모양과 `crested-gecko.json` 범위를 참고했다.
+- `assets/demo/cage_month.json`
+  - 30일, 1440칸, 빈 칸 0
+  - 30분 평균 온도 21.9~26.7℃, 습도 48~91%, 낮 습도 중앙값 58%
+  - 명령 131건, 전부 acked/ok
+  - `base_day = 2026-11-30`, `synthetic: true`
+- `assets/demo/cage_week.json`, `tools/demo/export_demo_cage.sql`은 지웠다(스테이징만 됨).
+
+**Files:**
+- Modify: `lib/features/demo/domain/demo_fixture.dart`(`assetPath` → `assets/demo/cage_month.json`, 합성 데이터라는 주석)
+- Modify: `test/features/demo/demo_fixture_test.dart`, `test/features/demo/demo_home_test.dart`
+- Modify: `lib/features/demo/presentation/demo_env_detail_screen.dart`(날짜 이동 범위 7일 → fixture 날짜 범위 전체(30일), 주 이동도 그 범위)
+- Modify: `pubspec.yaml`(빌드 번호 +1)
+
+**Context:**
+- Depends on: Task 5
+- Must know: 기준일 값(KST 벽시계, 오늘로 옮긴 뒤 로컬 같은 시각)
+  - 기준일 15:00 칸: `t_a_avg = 26.035`, `h_a_avg = 58.601`, `t_a_count = 591`
+  - 기준일 23:30 칸: 23.458 / 69.101
+  - 기준일 00:00 칸: 23.452 / 68.895
+  - 명령(기준일 전날): 08:17:54 분무 3초 1회, 20:22:32·37·42 분무 3초 3회(한 줄 9초로 묶임)
+  - 명령(기준일): 08:31:22 분무 3초 1회, 20:19:26·31·36 분무 3초 3회
+- Acceptance: `flutter test test/features/demo test/core/router` 통과, 격리 가드 통과, analyze 0
+
+- [x] **Step 1: 테스트 기대값을 새 데이터로 바꾼다**
+  - `parse keeps values`: 기준일 15:00 칸 값과 `t_a_count`
+  - `rebase moves date only`: `now=15:10` → 15:00 칸
+  - `rebase_at_23_59_uses_last_bucket`·`at_00_10`: 각 칸 값
+  - `at_07_40_skips_empty_0730`: 빈 칸이 없으니 **`at_07_40_uses_0730`**(07:30 칸)으로 바꾼다.
+  - `today is cut at now`: 31칸 그대로
+  - `zero sentinel day stays empty`: 센티넬 날이 없으니 **`no empty bucket in fixture`**(1440칸 모두 온도·습도 유효)로 바꾼다.
+  - `log keeps only acked ok`: 이름을 **`log merges chained mists`**로 바꾼다. 기준일 전날은 08:17 3초와 20:22 9초 두 항목이다. `now=15:10`이면 기준일 오늘은 08:31 한 항목이다.
+  - `env detail today has no log and yesterday shows mists`: 이름을 **`env detail today shows morning mist and yesterday shows two`**로 바꾼다. 오늘은 08:31, 어제는 08:17·20:22.
+  - `home shows current bucket values`: 15:00 칸 값
+- [x] **Step 2:** 실패 확인 → `assetPath`·날짜 범위 수정 → 통과
+- [x] **Step 3:** 커밋 `feat(demo): 데모 온습도를 합성 30일 데이터로 교체`(메인이 넣은 자산·생성기·삭제 포함) → push
 
 ### Task 6: 데모 카메라
 

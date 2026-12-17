@@ -2,14 +2,13 @@
 // Task 5 Step 2.
 //
 // 시각은 demoClockProvider로 2026-12-17(목) 15:10 로컬에 고정한다. 데모 기록은
-// 기준일(KST 10-09)이 오늘이 되도록 옮겨지고, 로컬 벽시계가 원본 KST 벽시계와
-// 같다(demo_fixture.dart rebasedTo).
+// 기준일(KST 11-30, 합성 30일 — 계획서 Task 5b)이 오늘이 되도록 옮겨지고,
+// 로컬 벽시계가 원본 KST 벽시계와 같다(demo_fixture.dart rebasedTo).
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vivanaut/core/router/router_top_path.dart';
-import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
@@ -23,31 +22,19 @@ import 'package:vivanaut/shared/domain/actuator_marker.dart';
 
 import 'support/tap_all.dart';
 
-/// 10-09 KST 15:00 칸의 SQL 결과값(tools/demo/export_demo_cage.sql —
+/// 기준일(KST 11-30) 15:00 칸의 번들 값(계획서 Task 5b "Must know" —
 /// demo_fixture_test.dart와 같은 상수).
-const _t1500 = 25.80744500846;
-const _h1500 = 50.7543147208122;
+const _t1500 = 26.035;
+const _h1500 = 58.601;
 
 final _now = DateTime(2026, 12, 17, 15, 10);
 
-/// 환경 상세용 넓은 화면 — 이 테스트는 번역 없이 키를 그대로 그려, 제어 기록
-/// 줄의 값 칸('env_detail_env_value' 키 글자)이 실제 문구("25.8° 50%")보다
-/// 길어 393 폭에서 넘친다. 실제 문구의 폭 검사는 Task 9 글자 크기 테스트 몫이다.
-const _wide = Size(600, 1000);
-
-/// 데모를 [_now]에 고정해 띄운다. 라우터는 실제 데모 라우트를 쓴다.
-Future<GoRouter> _pumpDemo(WidgetTester tester,
-    {Size size = const Size(393, 852)}) async {
+/// 데모를 [_now]에 고정해 띄운다. 라우터는 실제 데모 라우트, 문구는 실제
+/// ko.json 번역이다([pumpDemoApp]).
+Future<GoRouter> _pumpDemo(WidgetTester tester) async {
   final router = buildDemoTestRouter(initialLocation: '/demo');
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  addTearDown(router.dispose);
-  await tester.pumpWidget(ProviderScope(
-    overrides: [demoClockProvider.overrideWithValue(() => _now)],
-    child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
-  ));
-  await tester.pumpAndSettle();
+  await pumpDemoApp(tester, router,
+      overrides: [demoClockProvider.overrideWithValue(() => _now)]);
   return router;
 }
 
@@ -91,18 +78,22 @@ void main() {
         .widgetList<CageDeviceTile>(find.byType(CageDeviceTile))
         .map((t) => t.name)
         .toList();
-    expect(names,
-        ['device_vent_fan', 'device_mist', 'device_cool_fan', 'device_led']);
+    expect(names, [
+      'device_vent_fan'.tr(),
+      'device_mist'.tr(),
+      'device_cool_fan'.tr(),
+      'device_led'.tr()
+    ]);
     expect(_tile(tester, DemoControlGrid.heatMatKey).status,
-        'device_state_disabled');
+        'device_state_disabled'.tr());
 
     // 실제 앱과 같은 '사용할 수 없는 기능' 안내 — 상태는 그대로.
     await tester.tap(find.byKey(DemoControlGrid.heatMatKey));
     await tester.pump();
-    expect(find.text('feature_unavailable_toast'), findsOneWidget);
+    expect(find.text('feature_unavailable_toast'.tr()), findsOneWidget);
     expect(_tile(tester, DemoControlGrid.heatMatKey).status,
-        'device_state_disabled');
-    expect(find.text('demo_notice_not_sent'), findsNothing);
+        'device_state_disabled'.tr());
+    expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
     expect(network.attempts, isEmpty);
     expect(routerTopPath(router), '/demo');
     await _settleNotices(tester);
@@ -111,20 +102,23 @@ void main() {
   testWidgets('fan tap toggles locally and shows notice', (tester) async {
     final network = installNetworkAttemptLog();
     final router = await _pumpDemo(tester);
-    expect(_tile(tester, DemoControlGrid.ventFanKey).status, 'device_state_off');
+    expect(_tile(tester, DemoControlGrid.ventFanKey).status,
+        'device_state_off'.tr());
 
     await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
     await tester.pump();
-    expect(_tile(tester, DemoControlGrid.ventFanKey).status, 'device_state_on');
+    expect(_tile(tester, DemoControlGrid.ventFanKey).status,
+        'device_state_on'.tr());
     expect(_tile(tester, DemoControlGrid.ventFanKey).active, isTrue);
-    expect(find.text('demo_notice_not_sent'), findsOneWidget);
+    expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing,
         reason: '홈 제어 안내는 스낵바가 아니라 ControlFeedback');
 
     await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
     await tester.pump();
-    expect(_tile(tester, DemoControlGrid.ventFanKey).status, 'device_state_off');
-    expect(find.text('demo_notice_not_sent'), findsOneWidget,
+    expect(_tile(tester, DemoControlGrid.ventFanKey).status,
+        'device_state_off'.tr());
+    expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget,
         reason: '새 안내가 이전 것을 대신한다(쌓이지 않음)');
 
     expect(network.attempts, isEmpty, reason: '데모 제어는 서버를 부르지 않는다');
@@ -135,57 +129,66 @@ void main() {
   testWidgets('demo_mist_ignores_repeat_while_running', (tester) async {
     final network = installNetworkAttemptLog();
     await _pumpDemo(tester);
-    expect(_tile(tester, DemoControlGrid.mistKey).status, 'device_state_off');
+    expect(
+        _tile(tester, DemoControlGrid.mistKey).status, 'device_state_off'.tr());
 
     await tester.tap(find.byKey(DemoControlGrid.mistKey));
     await tester.pump();
-    expect(_tile(tester, DemoControlGrid.mistKey).status, 'device_state_running');
-    expect(find.text('demo_notice_not_sent'), findsOneWidget);
+    expect(_tile(tester, DemoControlGrid.mistKey).status,
+        'device_state_running'.tr());
+    expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget);
 
     // 안내를 걷고 분무 중에 다시 누른다 — 무시, 안내도 다시 뜨지 않는다.
     ControlFeedback.hideCurrent();
     await tester.pump();
-    expect(find.text('demo_notice_not_sent'), findsNothing);
+    expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
     await tester.tap(find.byKey(DemoControlGrid.mistKey));
     await tester.pump(const Duration(seconds: 1));
-    expect(_tile(tester, DemoControlGrid.mistKey).status, 'device_state_running');
-    expect(find.text('demo_notice_not_sent'), findsNothing);
+    expect(_tile(tester, DemoControlGrid.mistKey).status,
+        'device_state_running'.tr());
+    expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
 
     // kDemoMistDuration(3초)가 지나면 돌아온다 — 처음 누른 때부터 3초.
     await tester.pump(kDemoMistDuration - const Duration(seconds: 1));
     await tester.pump();
-    expect(_tile(tester, DemoControlGrid.mistKey).status, 'device_state_off');
+    expect(
+        _tile(tester, DemoControlGrid.mistKey).status, 'device_state_off'.tr());
 
     // 끝난 뒤에는 다시 누를 수 있다.
     await tester.tap(find.byKey(DemoControlGrid.mistKey));
     await tester.pump();
-    expect(_tile(tester, DemoControlGrid.mistKey).status, 'device_state_running');
-    expect(find.text('demo_notice_not_sent'), findsOneWidget);
+    expect(_tile(tester, DemoControlGrid.mistKey).status,
+        'device_state_running'.tr());
+    expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget);
     expect(network.attempts, isEmpty);
     await _settleNotices(tester);
   });
 
-  testWidgets('env detail today has no log and yesterday shows mists',
+  testWidgets('env detail today shows morning mist and yesterday shows two',
       (tester) async {
-    final router = await _pumpDemo(tester, size: _wide);
+    final router = await _pumpDemo(tester);
     await _openEnvDetail(tester, router);
 
     ControlLogList log() =>
         tester.widget<ControlLogList>(find.byType(ControlLogList));
     await tester.ensureVisible(find.byType(ControlLogList));
-    expect(log().entries, isEmpty);
-    expect(find.text('env_detail_empty_log'), findsOneWidget);
+    // 오늘 15:10까지는 08:31 분무 한 항목(20:19는 아직 오지 않았다).
+    final today = log().entries;
+    expect(today, hasLength(1));
+    expect(today.single.kind, MarkerKind.mist);
+    expect(_times(today.map((e) => e.at)), [(8, 31)]);
+    expect(find.text('env_detail_empty_log'.tr()), findsNothing);
 
     await tester.tap(find.byKey(DemoEnvDetailScreen.dayPrevKey));
     await tester.pumpAndSettle();
     final entries = log().entries;
     expect(entries, hasLength(2));
     expect(entries.every((e) => e.kind == MarkerKind.mist), isTrue);
-    expect(_times(entries.map((e) => e.at)), [(8, 36), (20, 15)]);
+    expect(_times(entries.map((e) => e.at)), [(8, 17), (20, 22)]);
     expect(
         entries
-            .map((e) => DateTime(e.at.toLocal().year, e.at.toLocal().month,
-                e.at.toLocal().day))
+            .map((e) => DateTime(
+                e.at.toLocal().year, e.at.toLocal().month, e.at.toLocal().day))
             .toSet(),
         {DateTime(2026, 12, 16)});
 
@@ -196,7 +199,7 @@ void main() {
   });
 
   testWidgets('env detail today chart ends at now', (tester) async {
-    final router = await _pumpDemo(tester, size: _wide);
+    final router = await _pumpDemo(tester);
     await _openEnvDetail(tester, router);
 
     final chart = tester.widget<EnvDayChart>(find.byType(EnvDayChart)).data;
@@ -214,7 +217,7 @@ void main() {
   // 탭 안만 누르고 하위 화면은 pop한다.
   testWidgets('tap everything in env detail stays offline', (tester) async {
     final network = installNetworkAttemptLog();
-    final router = await _pumpDemo(tester, size: _wide);
+    final router = await _pumpDemo(tester);
     await _openEnvDetail(tester, router);
 
     // 닫기(✕)는 화면을 떠나므로 마지막에 따로 누른다 — 버튼 안쪽 InkWell까지 뺀다.

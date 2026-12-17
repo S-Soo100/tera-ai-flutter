@@ -1,6 +1,7 @@
 // 둘러보기(데모) 셸 — 계획서 Task 4.
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/core/router/router_top_path.dart';
@@ -47,16 +48,16 @@ void main() {
     expect(header, findsOneWidget, reason: '보이는 탭의 헤더 하나');
 
     await tester.tap(find.descendant(
-        of: header, matching: find.byTooltip('redesign_manage')));
+        of: header, matching: find.byTooltip('redesign_manage'.tr())));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('viva_modal_surface')), findsOneWidget);
-    expect(find.text('redesign_device_add'), findsNothing,
+    expect(find.text('redesign_device_add'.tr()), findsNothing,
         reason: '실제 관리 메뉴(기기 추가 등)는 열리지 않는다');
     await tester.tap(find.byKey(const Key('viva_modal_cancel')));
     await tester.pumpAndSettle();
 
     await tester.tap(
-        find.descendant(of: header, matching: find.byTooltip('home_account')));
+        find.descendant(of: header, matching: find.byTooltip('home_account'.tr())));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('viva_modal_surface')), findsOneWidget);
     expect(routerTopPath(router), '/demo', reason: '/profile로 가지 않는다');

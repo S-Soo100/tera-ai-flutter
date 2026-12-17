@@ -9,8 +9,13 @@
 // 3. 모달·팝업이 열렸으면 닫고, /demo 하위 화면이 열렸으면 pop해 탭으로
 //    돌아온다. 가입 모달의 [회원가입]은 누르지 않는다(닫기만 한다).
 // 4. 끝나면 시도 횟수 0, 위치가 줄곧 /demo로 시작했는지 확인한다.
+//
+// [pumpDemoApp]은 실제 assets/l10n/ko.json 번역으로 그린다(계획서 Task 5b) —
+// 키 글자 대신 실제 한국어 문구의 폭으로 넘침을 본다. 번역은 한 번 불러오면
+// 그 테스트 파일(isolate) 안에서 계속 남으니, 문구 단언은 `'키'.tr()`로 쓴다.
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +26,8 @@ import 'package:vivanaut/core/router/tab_branches.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
 import 'package:vivanaut/shared/widgets/glass_dock.dart';
+
+import '../../notification/notification_test_host.dart';
 
 /// HTTP 시도 기록. [attempts]가 0이어야 한다.
 class NetworkAttemptLog {
@@ -82,24 +89,42 @@ GoRouter buildDemoTestRouter({
   );
 }
 
+/// 이 isolate에서 번역 초기화를 마쳤는지.
+bool _localizationReady = false;
+
 /// [router]로 앱을 띄운다. 데모 상태는 실제 앱처럼 루트 ProviderScope에 산다.
+/// 문구는 실제 ko.json 번역이다([localizedNotificationHost]와 같은 조립).
 Future<void> pumpDemoApp(WidgetTester tester, GoRouter router,
-    {Size size = const Size(393, 852)}) async {
+    {Size size = const Size(393, 852),
+    List<Override> overrides = const []}) async {
+  if (!_localizationReady) {
+    await tester.runAsync(initializeNotificationLocalization);
+    _localizationReady = true;
+  }
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   addTearDown(router.dispose);
   await tester.pumpWidget(ProviderScope(
-    child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    overrides: overrides,
+    child: localizedNotificationHost((context) => MaterialApp.router(
+          theme: AppTheme.light,
+          locale: context.locale,
+          supportedLocales: context.supportedLocales,
+          localizationsDelegates: context.localizationDelegates,
+          routerConfig: router,
+        )),
   ));
   await tester.pumpAndSettle();
+  // 번역이 안 실리면 `'키'.tr()` 단언이 키끼리 비교돼 공허하게 통과한다.
+  expect('tab_home'.tr(), isNot('tab_home'), reason: 'ko.json 번역이 실려야 한다');
 }
 
 /// 독의 [index]번째 탭을 누른다.
 Future<void> tapDemoDock(WidgetTester tester, int index) async {
   await tester.tap(find.descendant(
       of: find.byType(GlassDock),
-      matching: find.text(kHomeTabLabelKeys[index])));
+      matching: find.text(kHomeTabLabelKeys[index].tr())));
   await tester.pumpAndSettle();
 }
 

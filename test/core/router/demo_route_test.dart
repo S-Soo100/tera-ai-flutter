@@ -1,4 +1,5 @@
 // 둘러보기(데모) 라우트 — 계획서 Task 4, Review Focus 5.
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/core/router/app_router.dart';
@@ -57,7 +58,7 @@ void main() {
     router.push('/demo');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('home_account'));
+    await tester.tap(find.byTooltip('home_account'.tr()));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('demo-signup-cta')));
     await tester.pumpAndSettle();
