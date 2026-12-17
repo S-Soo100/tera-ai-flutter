@@ -48,6 +48,7 @@ import '../../features/auth/presentation/password_reset_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/email_verification_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/demo/presentation/demo_shell.dart';
 import '../../features/dev/presentation/chart_lab_screen.dart';
 import '../../features/dev/design_lab/design_lab_screen.dart';
 import '../../features/dev/design_lab/variant_a_shell.dart';
@@ -147,6 +148,14 @@ GoRoute buildLcdSettingsRoute() => GoRoute(
           ],
         ),
       ],
+    );
+
+/// 둘러보기(데모, 2026-12-17) — 로그인 화면 '둘러보기'가 push한다. **최상위
+/// 라우트**(실제 4탭 셸 밖)이고 공개 경로다(`kPublicPaths`). 데모 안 이동은
+/// 이 아래(`/demo/...`)로만 한다. 앱 라우터와 화면 테스트가 같은 정의를 쓴다.
+GoRoute buildDemoRoute() => GoRoute(
+      path: '/demo',
+      builder: (context, state) => const DemoShell(),
     );
 
 /// 인증·강제 업데이트 상태 변경 시 redirect만 재평가 (GoRouter 재생성 방지)
@@ -452,6 +461,7 @@ GoRouter buildAppRouter({
         path: '/signup',
         builder: (context, state) => const SignupScreen(),
       ),
+      buildDemoRoute(),
       GoRoute(
         path: '/verify-email',
         builder: (context, state) {

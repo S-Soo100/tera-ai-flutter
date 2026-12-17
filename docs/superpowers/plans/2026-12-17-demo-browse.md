@@ -306,15 +306,15 @@
     4. 끝나면 시도 횟수 0, 위치가 줄곧 `/demo`로 시작했는지 확인한다.
 - Acceptance: 아래 테스트, `login_layout_test`, `text_scale_overflow_test`의 로그인 2.0배 케이스, Task 1 가드 통과
 
-- [ ] **Step 1: 테스트**
+- [x] **Step 1: 테스트**
   - `login shows browse below signup and pushes /demo`
   - `unauthenticated user can open demo`: `resolveAppRedirect('/demo', authenticated: false, updateRequired: false) == null`
   - `tap everything stays in demo`: 위 절차. 중간에 `paused→resumed`를 한 번 보낸다.
   - `hidden tab tickers are off`: 홈 탭일 때 카메라 탭 서브트리의 `TickerMode.of`가 false다.
   - `signup from modal leaves demo`: [회원가입] 뒤 스택이 `/login`, `/signup`이고, pop하면 `/login`이다.
   - `back from demo returns to login`, `back from demo while authenticated goes home`
-- [ ] **Step 2:** 실패 확인 → 구현 → 통과
-- [ ] **Step 3:** 커밋 `feat(demo): 둘러보기 진입점·데모 셸·안내 모달` → push
+- [x] **Step 2:** 실패 확인 → 구현 → 통과
+- [x] **Step 3:** 커밋 `feat(demo): 둘러보기 진입점·데모 셸·안내 모달` → push
 
 ### Task 5: 데모 홈 + 환경 상세 (→ 체크포인트)
 
