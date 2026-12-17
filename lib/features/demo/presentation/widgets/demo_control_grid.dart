@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
@@ -6,26 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../shared/widgets/figma_icon.dart';
-import '../../../home/domain/mist_duration.dart';
+import '../../../home/domain/running_timer.dart';
+import '../../../home/domain/schedule_device.dart';
 import '../../../home/presentation/widgets/cage_device_tile.dart';
-import '../../../my_cage/presentation/widgets/clip_toast.dart';
-import '../demo_notice.dart';
 import '../demo_state.dart';
-
-/// 타일을 바로 눌렀을 때의 분무 시간 — 기본 분사 시간(3초). 타일이 제어
-/// 시트를 열게 되면(계획서 2026-12-17-demo-control-sheet Task 3) 함께 지운다.
-final kDemoMistDuration =
-    Duration(milliseconds: MistDuration.defaultValue.milliseconds);
+import 'demo_device_sheet.dart';
 
 /// 둘러보기 제어 그리드 — 실제 홈 `CageControlGrid`와 같은 [CageDeviceTile]
 /// 2열 배치(타일 72, 갭 8). 순서도 실제와 같다: 환기팬 → 분무 → 온열매트 → LED.
 ///
-/// **명령을 보내지 않는다.** 누르면 [demoStateProvider]의 화면 속 상태만
-/// 바뀌고 [showDemoNotice]로 "실제 기기에는 전달되지 않아요"를 알린다.
-/// 분무 종료·자동 꺼짐 같은 만료는 [DemoStateNotifier]가 쥔 Timer가 푼다 —
-/// 그리드는 상태를 그리기만 한다.
-/// - 분무: 기본 분사 시간 동안 '작동 중', 그 사이 누름은 무시(안내도 없음).
-/// - 온열매트: 아직 실제 앱처럼 '비활성화', 누르면 [showFeatureUnavailableToast].
+/// **명령을 보내지 않는다.** 네 타일 모두 누르면 실제 앱과 같은 제어 시트
+/// ([openDemoDeviceSheet])가 열리고, 상태는 시트 안 조작으로만
+/// [demoStateProvider]에서 바뀐다. 그리드는 상태를 그리기만 한다 — 분무 종료·
+/// 자동 꺼짐 같은 만료는 [DemoStateNotifier]가 쥔 Timer가 푼다.
+/// - 환기팬·온열매트: 타이머로 켰으면 부제가 "켜짐 · N 뒤 꺼짐"
+///   (꺼질 시각 − [demoClockProvider], 계획서 선택지 3A). 남은 시간이 있을
+///   때만 이 State가 1초 [Timer.periodic]으로 다시 그린다.
+/// - 온열매트: 데모 사육장은 허브라 켜고 끈다(실제 그리드처럼 켜짐이면 열 색).
 /// - 히터 타일은 없다(기준 기록에서 꺼짐 → 실제 앱도 숨김, 켜기 진입점 금지).
 class DemoControlGrid extends ConsumerStatefulWidget {
   const DemoControlGrid({super.key});
@@ -43,25 +41,28 @@ class DemoControlGrid extends ConsumerStatefulWidget {
 }
 
 class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
-  void _toggle(DemoActuator actuator) {
-    final state = ref.read(demoStateProvider);
-    final notifier = ref.read(demoStateProvider.notifier);
-    if (state.on.contains(actuator)) {
-      notifier.turnOff(actuator);
-    } else {
-      notifier.turnOn(actuator,
-          duration: actuator == DemoActuator.fan ? state.fanChoice : null);
-    }
-    showDemoNotice(context);
+  /// 남은 시간 부제를 다시 그리는 1초 tick — 꺼질 시각이 있을 때만 돈다.
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
   }
 
-  void _mist() {
-    final started = ref
-        .read(demoStateProvider.notifier)
-        .startMist(MistDuration.defaultValue);
-    if (!started) return; // 분무 중 연타는 무시한다(Review Focus 3).
-    showDemoNotice(context);
+  /// 꺼질 시각이 있으면 1초 tick을 켜고, 없으면 끈다(build에서 매번 맞춘다).
+  void _syncTick(bool counting) {
+    if (counting) {
+      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
   }
+
+  void _open(ScheduleDevice device) => openDemoDeviceSheet(context, device);
 
   @override
   Widget build(BuildContext context) {
@@ -69,20 +70,38 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
     final glass = context.glass;
     final fanOn = state.on.contains(DemoActuator.fan);
     final mistOn = state.misting;
+    final heatMatOn = state.on.contains(DemoActuator.heatMat);
     final ledOn = state.on.contains(DemoActuator.led);
+    final fanOffAt = fanOn ? state.fanOffAt : null;
+    final heatMatOffAt = heatMatOn ? state.heatMatOffAt : null;
+    final clock = ref.watch(demoClockProvider);
+    final counting = fanOffAt != null || heatMatOffAt != null;
+    _syncTick(counting);
+    final now = counting ? clock() : null;
+
     String onOff(bool on) => (on ? 'device_state_on' : 'device_state_off').tr();
+    // 실제 그리드 `fanStatus`와 같은 문구 — 타이머가 돌면 남은 시간.
+    String timedStatus(bool on, DateTime? offAt) {
+      if (offAt == null || now == null) return onOff(on);
+      final left = offAt.difference(now);
+      return 'home_tile_on_with_fmt'.tr(args: [
+        'home_tile_off_in_fmt'.tr(args: [
+          formatCountdownShort(left.isNegative ? Duration.zero : left)
+        ])
+      ]);
+    }
 
     final tiles = <Widget>[
       CageDeviceTile(
         key: DemoControlGrid.ventFanKey,
         name: 'device_vent_fan'.tr(),
-        status: onOff(fanOn),
+        status: timedStatus(fanOn, fanOffAt),
         glyph: FigmaIcon.metric(fanOn ? FigmaIcons.fanOn : FigmaIcons.fanOff,
             size: 40),
         active: fanOn,
         tileColor: fanOn ? glass.deviceFanBg : glass.surfaceTint,
         iconCircleColor: fanOn ? glass.deviceFan : glass.deviceOff,
-        onTap: () => _toggle(DemoActuator.fan),
+        onTap: () => _open(ScheduleDevice.fan),
       ),
       CageDeviceTile(
         key: DemoControlGrid.mistKey,
@@ -93,17 +112,20 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
         active: mistOn,
         tileColor: mistOn ? glass.deviceMistBg : glass.surfaceTint,
         iconCircleColor: mistOn ? glass.deviceMist : glass.deviceOff,
-        onTap: _mist,
+        onTap: () => _open(ScheduleDevice.mist),
       ),
+      // 온열매트(fan2) — 실제 그리드 ③과 같은 색(cage_control_grid.dart).
       CageDeviceTile(
         key: DemoControlGrid.heatMatKey,
         name: 'device_cool_fan'.tr(),
-        status: 'device_state_disabled'.tr(),
-        glyph: const FigmaIcon.metric(FigmaIcons.heatOff, size: 40),
-        active: false,
-        tileColor: glass.surfaceTint,
-        iconCircleColor: glass.deviceOff,
-        onTap: () => showFeatureUnavailableToast(context),
+        status: timedStatus(heatMatOn, heatMatOffAt),
+        glyph: FigmaIcon.metric(
+            heatMatOn ? FigmaIcons.heatOn : FigmaIcons.heatOff,
+            size: 40),
+        active: heatMatOn,
+        tileColor: heatMatOn ? glass.deviceHeatBg : glass.surfaceTint,
+        iconCircleColor: heatMatOn ? glass.deviceHeat : glass.deviceOff,
+        onTap: () => _open(ScheduleDevice.cool),
       ),
       CageDeviceTile(
         key: DemoControlGrid.ledKey,
@@ -115,7 +137,7 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
         active: ledOn,
         tileColor: ledOn ? glass.deviceLedBg : glass.surfaceTint,
         iconCircleColor: ledOn ? glass.deviceLed : glass.deviceOff,
-        onTap: () => _toggle(DemoActuator.led),
+        onTap: () => _open(ScheduleDevice.led),
       ),
     ];
 

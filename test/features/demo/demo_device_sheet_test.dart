@@ -2,13 +2,15 @@
 // docs/superpowers/plans/2026-12-17-demo-control-sheet.md Task 2 Step 1.
 //
 // 시트는 실제 데모 앱(/demo, 시계 고정) 위에서 테스트가 [openDemoDeviceSheet]로
-// 직접 연다(타일 연결은 Task 3). 시트는 루트 내비게이터에 뜨고, 데모 홈 그리드와
+// 직접 연다(타일로 여는 경로는 demo_home_test.dart). 시트는 루트 내비게이터에 뜨고, 데모 홈 그리드와
 // 같은 루트 ProviderScope의 [demoStateProvider]를 본다.
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
+import 'package:go_router/go_router.dart';
+import 'package:vivanaut/core/router/router_top_path.dart';
+import 'package:vivanaut/features/demo/presentation/demo_notice.dart';
 import 'package:vivanaut/features/demo/presentation/demo_state.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_device_sheet.dart';
@@ -37,10 +39,11 @@ Finder _autoRow(Key key) => find.descendant(
     of: find.byKey(key), matching: find.byKey(AutoEnvToggle.rowKey));
 
 /// 데모 홈(/demo)을 [_now]에 고정해 띄운다.
-Future<void> _pumpDemo(WidgetTester tester) async {
+Future<GoRouter> _pumpDemo(WidgetTester tester) async {
   final router = buildDemoTestRouter(initialLocation: '/demo');
   await pumpDemoApp(tester, router,
       overrides: [demoClockProvider.overrideWithValue(() => _now)]);
+  return router;
 }
 
 BuildContext _homeContext(WidgetTester tester) =>
@@ -287,6 +290,27 @@ void main() {
     expect(find.text('demo_signup_title'.tr()), findsNothing);
     expect(find.byKey(DeviceSheetKeys.surface), findsOneWidget,
         reason: '[취소]면 시트로 돌아온다');
+  });
+
+  // Review Focus 1 — 시트 위 가입 모달에서 [회원가입]을 누르면 시트가 남지 않고
+  // 가입 화면이다(시트는 루트 내비게이터의 페이지 없는 route).
+  testWidgets('signup from sheet leaves no sheet', (tester) async {
+    final network = installNetworkAttemptLog();
+    final router = await _pumpDemo(tester);
+    await _open(tester, ScheduleDevice.fan);
+    await _tap(tester, find.byKey(DeviceSheetKeys.scheduledTab));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(_saveSchedule));
+    await tester.pumpAndSettle();
+    expect(find.text('demo_signup_title'.tr()), findsOneWidget);
+
+    await tester.tap(find.byKey(demoSignupCtaKey));
+    await tester.pumpAndSettle();
+    expect(routerTopPath(router), '/signup');
+    expect(find.byKey(DeviceSheetKeys.surface), findsNothing);
+    expect(find.text('demo_signup_title'.tr()), findsNothing);
+    expect(find.text('signup-stub'), findsOneWidget);
+    expect(network.attempts, isEmpty);
   });
 
   testWidgets('led sheet has no brightness slider', (tester) async {

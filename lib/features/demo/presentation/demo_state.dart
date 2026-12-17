@@ -5,7 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../home/domain/fan_timer_duration.dart';
 import '../../home/domain/mist_duration.dart';
-import 'demo_home_tab.dart' show demoClockProvider;
+
+/// 데모의 "지금". 기본은 기기 시계이고, 테스트가 고정 시각으로 덮는다.
+/// 데모 기록은 이 시각의 날짜로 옮겨지고(`DemoCageFixture.rebasedTo`),
+/// 오늘 그래프·기록·현재값이 이 시각에서 잘린다. 환기팬·온열매트의 꺼질
+/// 시각([DemoState.fanOffAt])도 이 시각으로 계산한다.
+final demoClockProvider =
+    Provider.autoDispose<DateTime Function()>((ref) => DateTime.now);
 
 /// 데모 사육장의 온열매트(fan2) 타이머 상한 — 새 허브(0.5.40+)가 보고하는
 /// `capabilities.fan2_timer_max_ms` 12시간. 선택지는 6·8·12시간 + 계속

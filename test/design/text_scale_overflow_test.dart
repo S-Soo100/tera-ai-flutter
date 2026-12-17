@@ -26,6 +26,8 @@ import 'package:vivanaut/features/community/presentation/compose_screen.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
+import 'package:vivanaut/features/home/presentation/widgets/device_sheet_parts.dart';
+import 'package:vivanaut/features/home/presentation/widgets/schedule_editor_sheet.dart';
 import 'package:vivanaut/features/my_cage/domain/actuator_state.dart';
 import 'package:vivanaut/features/my_cage/domain/favorite_clip.dart';
 import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
@@ -89,6 +91,7 @@ import 'package:go_router/go_router.dart';
 import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
 import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
+import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_env_summary_card.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_post_card.dart';
 import 'package:vivanaut/features/home/presentation/widgets/env_day_chart.dart';
@@ -813,6 +816,30 @@ void main() {
         await _scrollDemoToEnd(tester);
         expect(find.byKey(DemoHomeTab.scheduleRowKey), findsOneWidget);
       });
+
+      // 둘러보기 제어 시트(계획서 2026-12-17-demo-control-sheet Task 3) — 타일을
+      // 눌러 연 시트 4종(즉시 작동) + 환기팬 예약 작동 탭.
+      for (final (name, tile, scheduled) in const [
+        ('환기팬', DemoControlGrid.ventFanKey, false),
+        ('분무', DemoControlGrid.mistKey, false),
+        ('온열매트', DemoControlGrid.heatMatKey, false),
+        ('LED', DemoControlGrid.ledKey, false),
+        ('환기팬 예약', DemoControlGrid.ventFanKey, true),
+      ]) {
+        testWidgets('둘러보기 제어 시트 — $name', (tester) async {
+          await _pumpDemo(tester, system, '/demo');
+          await tester.ensureVisible(find.byKey(tile));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(tile));
+          await tester.pumpAndSettle();
+          expect(find.byKey(DeviceSheetKeys.surface), findsOneWidget);
+          if (scheduled) {
+            await tester.tap(find.byKey(DeviceSheetKeys.scheduledTab));
+            await tester.pumpAndSettle();
+            expect(find.byType(ScheduleEditorBody), findsOneWidget);
+          }
+        });
+      }
 
       testWidgets('둘러보기 온습도 상세 — 일간·주간', (tester) async {
         await _pumpDemo(tester, system, DemoEnvDetailScreen.path);
