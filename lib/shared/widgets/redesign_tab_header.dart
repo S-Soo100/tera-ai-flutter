@@ -18,12 +18,22 @@ class RedesignTabHeader extends StatelessWidget {
       this.pillKey,
       this.arrowKey,
       this.managementKey,
-      this.accountKey});
+      this.accountKey,
+      this.onManageTap,
+      this.onAccountTap});
   final List<TabHeaderChoice> choices;
   final String? selectedId;
   final String emptyLabel;
   final ValueChanged<String> onSelected;
   final Key? pillKey, arrowKey, managementKey, accountKey;
+
+  /// 주면 관리 메뉴(실제 라우트 4개) 대신 같은 모양 버튼이 이 콜백만 부른다.
+  /// 둘러보기(데모)가 실제 화면으로 새지 않게 쓴다(2026-12-17). null이면
+  /// 지금 그대로 팝업 메뉴.
+  final VoidCallback? onManageTap;
+
+  /// 주면 `/profile` push 대신 이 콜백을 부른다. null이면 지금 그대로.
+  final VoidCallback? onAccountTap;
 
   /// 관리 메뉴(경로, 문구 키) — 네트워크 관리는 2026-11-19 Figma 1913:7111.
   static const _menuItems = [
@@ -159,7 +169,17 @@ class RedesignTabHeader extends StatelessWidget {
               key: managementKey,
               width: 44,
               height: 44,
-              child: PopupMenuButton<String>(
+              // PopupMenuButton의 icon 버튼과 같은 모양(44 원본 SVG, 패딩 0)
+              // 으로 콜백만 부른다.
+              child: onManageTap != null
+                  ? IconButton(
+                      padding: EdgeInsets.zero,
+                      iconSize: 44,
+                      tooltip: 'redesign_manage'.tr(),
+                      onPressed: onManageTap,
+                      icon: FigmaIcon.tinted(FigmaIcons.management,
+                          color: glass.textSecondary, size: 44))
+                  : PopupMenuButton<String>(
                   tooltip: 'redesign_manage'.tr(),
                   iconSize: 44,
                   offset: const Offset(0, 44),
@@ -217,7 +237,7 @@ class RedesignTabHeader extends StatelessWidget {
               child: IconButton(
                   padding: EdgeInsets.zero,
                   tooltip: 'home_account'.tr(),
-                  onPressed: () => context.push('/profile'),
+                  onPressed: onAccountTap ?? () => context.push('/profile'),
                   icon: FigmaIcon.tinted(FigmaIcons.person,
                       color: glass.textSecondary, size: 24))),
         ]));

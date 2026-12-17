@@ -266,12 +266,12 @@
 - Must know: `cage_device_tile.dart`는 provider·`cage_control_actions.dart`를 import하지 않는다.
 - Acceptance: 새 테스트, `control_pending_test.dart`, `test/features/home`, `test/regression` 통과, analyze 0
 
-- [ ] **Step 1: 테스트**
+- [x] **Step 1: 테스트**
   - `manage callback replaces popup`: 콜백을 주면 누를 때 메뉴가 열리지 않고 콜백이 1회 불린다.
   - `account callback replaces push`
   - `null callbacks keep popup and push`
-- [ ] **Step 2:** 실패 확인 → 구현 → 통과
-- [ ] **Step 3:** 커밋 `refactor: 제어 타일을 CageDeviceTile로 분리, 탭 헤더에 선택 콜백` → push
+- [x] **Step 2:** 실패 확인 → 구현 → 통과
+- [x] **Step 3:** 커밋 `refactor: 제어 타일을 CageDeviceTile로 분리, 탭 헤더에 선택 콜백` → push
 
 ### Task 4: 데모 셸·라우트·로그인 진입점·안내
 
