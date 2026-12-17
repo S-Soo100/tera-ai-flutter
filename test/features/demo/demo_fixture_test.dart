@@ -160,6 +160,13 @@ void main() {
     // 순번 표 무결성(계획서 2026-12-17-demo-clips 선택지 1 표).
     const clips = DemoMedia.clips;
     expect(clips, hasLength(9));
+    // 하이라이트·북마크는 영상 경로로 가리킨다 — 모든 경로가 목록에 있다.
+    for (final v in [
+      ...DemoMedia.highlightVideos,
+      ...DemoMedia.bookmarkVideos
+    ]) {
+      expect(clips.any((c) => c.video == v), isTrue, reason: v);
+    }
     for (final (name, indexes) in [
       ('highlightIndexes', DemoMedia.highlightIndexes),
       ('bookmarkIndexes', DemoMedia.bookmarkIndexes),
@@ -177,8 +184,8 @@ void main() {
     }
     for (var i = 1; i < clips.length; i++) {
       expect(
-        DemoMedia.shotTimeOf(clips[i - 1])
-            .isAfter(DemoMedia.shotTimeOf(clips[i])),
+        DemoMedia.shotTimeOf(clips[i - 1])!
+            .isAfter(DemoMedia.shotTimeOf(clips[i])!),
         isTrue,
         reason: '${clips[i - 1].shotAt} > ${clips[i].shotAt}',
       );
@@ -186,7 +193,7 @@ void main() {
 
     // 하이라이트는 실제 정책처럼 밤(20:00~08:00) 영상만.
     for (final i in DemoMedia.highlightIndexes) {
-      final hour = DemoMedia.shotTimeOf(clips[i]).hour;
+      final hour = DemoMedia.shotTimeOf(clips[i])!.hour;
       expect(hour >= 20 || hour < 8, isTrue, reason: clips[i].shotAt);
     }
   });

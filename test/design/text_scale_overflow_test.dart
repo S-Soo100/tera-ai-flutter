@@ -88,6 +88,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:vivanaut/features/demo/domain/demo_media.dart';
 import 'package:vivanaut/features/demo/presentation/demo_clip_collection_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
@@ -856,6 +857,13 @@ void main() {
         await _pumpDemo(tester, system, '/demo');
         await tapDemoDock(tester, 1);
         expect(find.byKey(DemoCameraTab.clipKey(0)), findsOneWidget);
+        // 입구 카드 부제(새 문구 중 가장 긴 '업데이트 정보 없음')도 이 화면에서
+        // 그려진다 — 넘치면 위 overflow 검사가 잡는다.
+        expect(
+            find.descendant(
+                of: find.byKey(DemoCameraTab.bookmarkCardKey),
+                matching: find.text('crecam_update_unknown'.tr())),
+            findsOneWidget);
         await _scrollDemoToEnd(tester);
       });
 
@@ -868,6 +876,12 @@ void main() {
           expect(
               find.byKey(DemoClipCollectionScreen.cellKey(0)), findsOneWidget);
           await _scrollDemoToEnd(tester);
+          // 끝까지 내려 마지막 칸·카드(북마크는 날짜 머리 포함)까지 그렸다.
+          final last = kind == DemoCollection.highlights
+              ? DemoMedia.highlightVideos.length - 1
+              : DemoMedia.bookmarkVideos.length - 1;
+          expect(find.byKey(DemoClipCollectionScreen.cellKey(last)),
+              findsOneWidget);
         });
       }
 

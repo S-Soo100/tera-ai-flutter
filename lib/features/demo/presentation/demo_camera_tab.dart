@@ -22,10 +22,10 @@ import 'widgets/demo_live_loop.dart';
 /// 머리줄(오후 N시·날짜) 없이 최신순이다. 기간 설정·영상 선택 버튼은 두지
 /// 않는다.
 class DemoCameraTab extends StatelessWidget {
-  const DemoCameraTab({super.key, this.clips = DemoMedia.clips});
-
-  /// 그릴 클립(기본은 번들 [DemoMedia.clips]). 비면 실제 앱의 빈 목록 문구.
-  final List<DemoClip> clips;
+  /// 그리는 클립은 늘 [DemoMedia.clips]다 — 칸이 여는 `/demo/clip/:index`도
+  /// 같은 목록을 읽으므로 다른 목록을 받지 않는다. 비면 실제 앱의 빈 목록
+  /// 문구([DemoEmptyClips]).
+  const DemoCameraTab({super.key});
 
   static const highlightCardKey = Key('demo_camera_entry_highlights');
   static const bookmarkCardKey = Key('demo_camera_entry_bookmarks');
@@ -65,14 +65,16 @@ class DemoCameraTab extends StatelessWidget {
                     const SizedBox(height: _sectionGap),
                     const _DemoEntryCards(),
                     const SizedBox(height: _sectionGap),
-                    if (clips.isEmpty)
-                      const _DemoEmptyClips()
+                    if (DemoMedia.clips.isEmpty)
+                      const DemoEmptyClips()
                     else
                       ClipGrid<int>(
-                        items: [for (var i = 0; i < clips.length; i++) i],
+                        items: [
+                          for (var i = 0; i < DemoMedia.clips.length; i++) i
+                        ],
                         cellBuilder: (i) => DemoClipThumbCell(
                           key: clipKey(i),
-                          thumb: clips[i].thumb,
+                          thumb: DemoMedia.clips[i].thumb,
                           onTap: () =>
                               context.push(DemoClipPlayerScreen.pathFor(i)),
                         ),
@@ -262,8 +264,8 @@ class DemoClipThumbFallback extends StatelessWidget {
 
 /// 실제 카메라 탭의 빈 목록(카메라는 있고 영상이 없을 때) — 위아래 32 여백의
 /// 가운데 단문.
-class _DemoEmptyClips extends StatelessWidget {
-  const _DemoEmptyClips();
+class DemoEmptyClips extends StatelessWidget {
+  const DemoEmptyClips({super.key});
 
   @override
   Widget build(BuildContext context) {
