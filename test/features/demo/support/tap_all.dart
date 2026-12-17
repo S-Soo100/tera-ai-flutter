@@ -25,6 +25,7 @@ import 'package:vivanaut/core/router/router_top_path.dart';
 import 'package:vivanaut/core/router/tab_branches.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control_feedback.dart';
 import 'package:vivanaut/shared/widgets/glass_dock.dart';
 
 import '../../notification/notification_test_host.dart';
@@ -121,7 +122,13 @@ Future<void> pumpDemoApp(WidgetTester tester, GoRouter router,
 }
 
 /// 독의 [index]번째 탭을 누른다.
+///
+/// 홈 제어 안내([ControlFeedback])는 독 바로 위에 몇 초 떠 있어 독 라벨을
+/// 가린다 — 먼저 걷어야 누름이 독에 닿는다(안 걷으면 누름이 안내에 먹혀
+/// 탭이 안 바뀐 채 다음 탭 검사가 앞 탭을 다시 누른다).
 Future<void> tapDemoDock(WidgetTester tester, int index) async {
+  ControlFeedback.hideCurrent();
+  await tester.pumpAndSettle();
   await tester.tap(find.descendant(
       of: find.byType(GlassDock),
       matching: find.text(kHomeTabLabelKeys[index].tr())));
@@ -199,6 +206,8 @@ Future<DemoTapReport> tapEverythingInDemo(WidgetTester tester, GoRouter router,
   for (var tab = 0; tab < kHomeTabPaths.length; tab++) {
     await tapDemoDock(tester, tab);
     expect(find.byType(DemoShell), findsOneWidget);
+    expect(tester.widget<GlassDock>(find.byType(GlassDock)).currentIndex, tab,
+        reason: '독 누름이 탭을 바꿔야 그 탭을 검사한다');
     for (var i = 0;; i++) {
       final targets = _currentTargets();
       if (i >= targets.length) break;

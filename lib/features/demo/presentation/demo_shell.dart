@@ -5,10 +5,12 @@ import '../../../core/router/tab_branches.dart';
 import '../../../shared/widgets/glass_dock.dart';
 import '../../../shared/widgets/glass_tab_shell.dart';
 import '../../../shared/widgets/redesign_tab_header.dart';
+import 'demo_camera_tab.dart';
 import 'demo_home_tab.dart';
 import 'demo_notice.dart';
 
 // 탭 위젯은 셸과 함께 쓰인다 — 셸만 import한 곳(테스트 포함)도 찾게 한다.
+export 'demo_camera_tab.dart' show DemoCameraTab;
 export 'demo_home_tab.dart' show DemoHomeTab;
 
 /// 둘러보기(데모) 셸 — 로그인 없이 4탭(홈/카메라/마이크레/커뮤니티)을 예시
@@ -90,7 +92,7 @@ class DemoTabHeader extends StatelessWidget {
   }
 }
 
-/// 탭 자리(Task 4). 홈은 Task 5에서 [DemoHomeTab]으로 바뀌었다. Task 6~8에서 각 탭 파일의 실제 데모 화면으로 바뀐다.
+/// 탭 자리(Task 4). 홈은 Task 5, 카메라는 Task 6에서 각 탭 파일로 바뀌었다. Task 7~8에서 나머지가 바뀐다.
 class _DemoTabPlaceholder extends StatelessWidget {
   const _DemoTabPlaceholder();
 
@@ -109,14 +111,6 @@ class _DemoTabPlaceholder extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 데모 카메라 탭 자리.
-class DemoCameraTab extends StatelessWidget {
-  const DemoCameraTab({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _DemoTabPlaceholder();
 }
 
 /// 데모 마이크레 탭 자리.

@@ -411,13 +411,13 @@
 - Must know: `initialize()`가 실패하면 catch에서 dispose한다(메모리 `project_video_player_controller_leak`).
 - Acceptance: 테스트 통과
 
-- [ ] **Step 1: 테스트**
+- [x] **Step 1: 테스트**
   - `lists bundled clips`(개수 = `DemoMedia.clips.length`)
   - `zero clips shows empty state`
   - `clip tap opens /demo/clip/0`(클립이 있을 때)
   - `highlight card opens signup modal`
   - `tap everything` 재실행
-- [ ] **Step 2:** 구현 → 통과 → 커밋 `feat(demo): 데모 카메라 탭·클립 반복 재생` → push
+- [x] **Step 2:** 구현 → 통과 → 커밋 `feat(demo): 데모 카메라 탭·클립 반복 재생` → push
 
 ### Task 7: 데모 마이크레
 

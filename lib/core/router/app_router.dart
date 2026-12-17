@@ -48,6 +48,7 @@ import '../../features/auth/presentation/password_reset_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/email_verification_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/demo/presentation/demo_clip_player_screen.dart';
 import '../../features/demo/presentation/demo_env_detail_screen.dart';
 import '../../features/demo/presentation/demo_shell.dart';
 import '../../features/dev/presentation/chart_lab_screen.dart';
@@ -162,6 +163,13 @@ GoRoute buildDemoRoute() => GoRoute(
         GoRoute(
           path: 'env',
           builder: (context, state) => const DemoEnvDetailScreen(),
+        ),
+        // 데모 클립 반복 재생 — 카메라 탭 클립 칸이 push한다
+        // (DemoClipPlayerScreen.pathFor). 번호가 범위 밖이면 썸네일 폴백.
+        GoRoute(
+          path: 'clip/:index',
+          builder: (context, state) =>
+              DemoClipPlayerScreen.fromParam(state.pathParameters['index']),
         ),
       ],
     );
