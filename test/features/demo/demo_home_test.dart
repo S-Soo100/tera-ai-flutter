@@ -14,8 +14,11 @@ import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_env_summary_card.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_live_loop.dart';
+import 'package:vivanaut/core/theme/glass_palette.dart';
+import 'package:vivanaut/features/home/domain/mist_duration.dart';
 import 'package:vivanaut/features/home/presentation/widgets/cage_device_tile.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control_feedback.dart';
+import 'package:vivanaut/features/home/presentation/widgets/device_sheet_parts.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control_log_list.dart';
 import 'package:vivanaut/features/home/presentation/widgets/env_day_chart.dart';
 import 'package:vivanaut/shared/domain/actuator_marker.dart';
@@ -47,6 +50,17 @@ Future<void> _settleNotices(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// 켜짐 + 남은 시간 부제(실제 그리드와 같은 문구).
+String _onWithCountdown(String countdown) => 'home_tile_on_with_fmt'.tr(args: [
+      'home_tile_off_in_fmt'.tr(args: [countdown])
+    ]);
+
+const _mistStart = Key('device_sheet_mist_start');
+
+FilledButton _startCta(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.descendant(
+        of: find.byKey(_mistStart), matching: find.byType(FilledButton)));
+
 Future<void> _openEnvDetail(WidgetTester tester, GoRouter router) async {
   await tester.tap(find.byKey(DemoEnvSummaryCard.cardKey));
   await tester.pumpAndSettle();
@@ -71,7 +85,7 @@ void main() {
     expect(find.byKey(DemoLiveLoop.fallbackKey), findsOneWidget);
   });
 
-  testWidgets('grid order and heat mat disabled', (tester) async {
+  testWidgets('grid order and heat mat off', (tester) async {
     final network = installNetworkAttemptLog();
     final router = await _pumpDemo(tester);
     final names = tester
@@ -84,78 +98,158 @@ void main() {
       'device_cool_fan'.tr(),
       'device_led'.tr()
     ]);
-    expect(_tile(tester, DemoControlGrid.heatMatKey).status,
-        'device_state_disabled'.tr());
-
-    // 실제 앱과 같은 '사용할 수 없는 기능' 안내 — 상태는 그대로.
-    await tester.tap(find.byKey(DemoControlGrid.heatMatKey));
-    await tester.pump();
-    expect(find.text('feature_unavailable_toast'.tr()), findsOneWidget);
-    expect(_tile(tester, DemoControlGrid.heatMatKey).status,
-        'device_state_disabled'.tr());
-    expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
+    // 데모 사육장은 허브라 온열매트도 켜고 끈다(계획서 선택지 2) — '비활성화'가
+    // 아니라 '꺼짐'이다.
+    final heatMat = _tile(tester, DemoControlGrid.heatMatKey);
+    expect(heatMat.status, 'device_state_off'.tr());
+    expect(heatMat.active, isFalse);
+    expect(find.text('device_state_disabled'.tr()), findsNothing);
     expect(network.attempts, isEmpty);
     expect(routerTopPath(router), '/demo');
-    await _settleNotices(tester);
   });
 
-  testWidgets('fan tap toggles locally and shows notice', (tester) async {
+  testWidgets('fan tile opens control sheet', (tester) async {
     final network = installNetworkAttemptLog();
     final router = await _pumpDemo(tester);
     expect(_tile(tester, DemoControlGrid.ventFanKey).status,
         'device_state_off'.tr());
 
+    // 타일을 누르면 상태는 그대로이고 시트만 열린다(실제 앱과 같다).
     await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byKey(DeviceSheetKeys.surface), findsOneWidget);
     expect(_tile(tester, DemoControlGrid.ventFanKey).status,
-        'device_state_on'.tr());
-    expect(_tile(tester, DemoControlGrid.ventFanKey).active, isTrue);
+        'device_state_off'.tr());
+    expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
+
+    // 시트 스위치로 켜면 타일이 켜짐 + 남은 시간(기본 30분, 계획서 3A).
+    await tester.tap(find.byKey(DeviceSheetKeys.powerSwitch));
+    await tester.pump();
+    final fan = _tile(tester, DemoControlGrid.ventFanKey);
+    expect(fan.active, isTrue);
+    expect(fan.status, _onWithCountdown('30m 0s'));
     expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing,
         reason: '홈 제어 안내는 스낵바가 아니라 ControlFeedback');
 
-    await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
-    await tester.pump();
-    expect(_tile(tester, DemoControlGrid.ventFanKey).status,
-        'device_state_off'.tr());
-    expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget,
-        reason: '새 안내가 이전 것을 대신한다(쌓이지 않음)');
+    // 시트 바깥을 누르면 닫히고 타일은 켜진 채다.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byKey(DeviceSheetKeys.surface), findsNothing);
+    expect(_tile(tester, DemoControlGrid.ventFanKey).active, isTrue);
 
     expect(network.attempts, isEmpty, reason: '데모 제어는 서버를 부르지 않는다');
     expect(routerTopPath(router), '/demo');
     await _settleNotices(tester);
   });
 
-  testWidgets('demo_mist_ignores_repeat_while_running', (tester) async {
+  testWidgets('every tile opens its sheet', (tester) async {
+    final network = installNetworkAttemptLog();
+    final router = await _pumpDemo(tester);
+    for (final key in const [
+      DemoControlGrid.ventFanKey,
+      DemoControlGrid.mistKey,
+      DemoControlGrid.heatMatKey,
+      DemoControlGrid.ledKey,
+    ]) {
+      await tester.tap(find.byKey(key));
+      await tester.pumpAndSettle();
+      expect(find.byKey(DeviceSheetKeys.surface), findsOneWidget,
+          reason: '$key');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byKey(DeviceSheetKeys.surface), findsNothing);
+    }
+    expect(find.text('feature_unavailable_toast'.tr()), findsNothing);
+    expect(network.attempts, isEmpty);
+    expect(routerTopPath(router), '/demo');
+  });
+
+  testWidgets('countdown subtitle ticks and timer turns tile off',
+      (tester) async {
+    var clock = _now;
+    await pumpDemoApp(tester, buildDemoTestRouter(initialLocation: '/demo'),
+        overrides: [demoClockProvider.overrideWithValue(() => clock)]);
+
+    await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fan_timer_10')));
+    await tester.pump();
+    await tester.tap(find.byKey(DeviceSheetKeys.powerSwitch));
+    await tester.pump();
+    expect(_tile(tester, DemoControlGrid.ventFanKey).status,
+        _onWithCountdown('10m 0s'));
+
+    // 1초 tick이 남은 시간을 다시 그린다(offAt − demoClockProvider).
+    clock = _now.add(const Duration(minutes: 1, seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_tile(tester, DemoControlGrid.ventFanKey).status,
+        _onWithCountdown('8m 59s'));
+
+    // 켠 시간이 지나면 notifier Timer가 끈다 — 부제는 '꺼짐'.
+    await tester.pump(const Duration(minutes: 10));
+    await tester.pump();
+    final fan = _tile(tester, DemoControlGrid.ventFanKey);
+    expect(fan.active, isFalse);
+    expect(fan.status, 'device_state_off'.tr());
+    await _settleNotices(tester);
+  });
+
+  testWidgets('heat mat on uses heat colors and countdown', (tester) async {
+    final network = installNetworkAttemptLog();
+    await _pumpDemo(tester);
+    await tester.tap(find.byKey(DemoControlGrid.heatMatKey));
+    await tester.pumpAndSettle();
+    // 켤 때 확인 모달 없음(2026-12-03 사용자 결정).
+    await tester.tap(find.byKey(DeviceSheetKeys.powerSwitch));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+
+    final glass = tester.element(find.byType(DemoControlGrid)).glass;
+    final heatMat = _tile(tester, DemoControlGrid.heatMatKey);
+    expect(heatMat.active, isTrue);
+    expect(heatMat.status, _onWithCountdown('6h 0m'));
+    expect(heatMat.tileColor, glass.deviceHeatBg);
+    expect(heatMat.iconCircleColor, glass.deviceHeat);
+    expect(network.attempts, isEmpty);
+    await _settleNotices(tester);
+  });
+
+  testWidgets('demo_mist_start_locks_while_running', (tester) async {
     final network = installNetworkAttemptLog();
     await _pumpDemo(tester);
     expect(
         _tile(tester, DemoControlGrid.mistKey).status, 'device_state_off'.tr());
 
     await tester.tap(find.byKey(DemoControlGrid.mistKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_mistStart));
     await tester.pump();
     expect(_tile(tester, DemoControlGrid.mistKey).status,
         'device_state_running'.tr());
     expect(find.text('demo_notice_not_sent'.tr()), findsOneWidget);
 
-    // 안내를 걷고 분무 중에 다시 누른다 — 무시, 안내도 다시 뜨지 않는다.
+    // 안내를 걷고 분무 중에 다시 누른다 — 시작이 잠겨 무시, 안내도 없다.
     ControlFeedback.hideCurrent();
     await tester.pump();
-    expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
-    await tester.tap(find.byKey(DemoControlGrid.mistKey));
+    expect(_startCta(tester).onPressed, isNull);
+    await tester.tap(find.byKey(_mistStart), warnIfMissed: false);
     await tester.pump(const Duration(seconds: 1));
     expect(_tile(tester, DemoControlGrid.mistKey).status,
         'device_state_running'.tr());
     expect(find.text('demo_notice_not_sent'.tr()), findsNothing);
 
-    // kDemoMistDuration(3초)가 지나면 돌아온다 — 처음 누른 때부터 3초.
-    await tester.pump(kDemoMistDuration - const Duration(seconds: 1));
+    // 기본 분사 시간(3초)이 지나면 돌아온다 — 처음 누른 때부터 3초.
+    await tester.pump(
+        Duration(milliseconds: MistDuration.defaultValue.milliseconds) -
+            const Duration(seconds: 1));
     await tester.pump();
     expect(
         _tile(tester, DemoControlGrid.mistKey).status, 'device_state_off'.tr());
+    expect(_startCta(tester).onPressed, isNotNull);
 
-    // 끝난 뒤에는 다시 누를 수 있다.
-    await tester.tap(find.byKey(DemoControlGrid.mistKey));
+    // 끝난 뒤에는 다시 분사할 수 있다.
+    await tester.tap(find.byKey(_mistStart));
     await tester.pump();
     expect(_tile(tester, DemoControlGrid.mistKey).status,
         'device_state_running'.tr());

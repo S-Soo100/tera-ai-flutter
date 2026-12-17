@@ -16,15 +16,14 @@ import '../domain/demo_fixture.dart';
 import 'demo_env_detail_screen.dart';
 import 'demo_notice.dart';
 import 'demo_shell.dart';
+import 'demo_state.dart' show demoClockProvider;
 import 'widgets/demo_control_grid.dart';
 import 'widgets/demo_env_summary_card.dart';
 import 'widgets/demo_live_loop.dart';
 
-/// 데모의 "지금". 기본은 기기 시계이고, 테스트가 고정 시각으로 덮는다.
-/// 데모 기록은 이 시각의 날짜로 옮겨지고([DemoCageFixture.rebasedTo]),
-/// 오늘 그래프·기록·현재값이 이 시각에서 잘린다.
-final demoClockProvider =
-    Provider.autoDispose<DateTime Function()>((ref) => DateTime.now);
+// [demoClockProvider]는 demo_state.dart에 산다(순환 import 정리) — 기존
+// import처는 이 파일에서 그대로 받는다.
+export 'demo_state.dart' show demoClockProvider;
 
 /// 번들 데모 사육장 기록(날짜를 옮기기 전 원본).
 ///
