@@ -75,6 +75,9 @@ flutter:
     - assets/data/
     - assets/data/care_info/
     - assets/data/morphs/
+    - assets/demo/
+    - assets/demo/videos/
+    - assets/demo/images/
     - assets/images/
     - assets/icons/
     - assets/icons/redesign_v2/
