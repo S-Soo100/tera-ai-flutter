@@ -3,8 +3,8 @@ import 'package:shimmer/shimmer.dart';
 
 import '../../../../core/theme/glass_palette.dart';
 import '../../../my_cage/presentation/widgets/management_widgets.dart';
-import '../routine_settings_screen.dart' show ScheduleSwitch;
 import 'control_loading_overlay.dart';
+import 'schedule_switch.dart';
 
 /// 제어 시트의 "자동 환기"·"자동 분무" 블록 — 표시 전용(상태 없음).
 ///

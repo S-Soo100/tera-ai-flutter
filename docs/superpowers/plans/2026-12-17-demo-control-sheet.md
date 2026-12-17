@@ -109,10 +109,10 @@
 - Must know: 순수 이동이다. 모양·키·문구를 바꾸지 않는다. 별도 격리 테스트는 만들지 않는다(Task 2의 `demo_isolation_test`가 검사).
 - Acceptance: 기존 테스트가 수정 없이 통과 + analyze 0.
 
-- [ ] **Step 1:** 기준선 — `flutter test test/features/home test/regression test/design` 통과 확인.
-- [ ] **Step 2:** 위 Files대로 옮긴다.
-- [ ] **Step 3:** 같은 명령 PASS(테스트 파일 무수정), `flutter analyze` 에러 0.
-- [ ] **Step 4:** pubspec 0.194.1+587, 커밋 `refactor(home): 제어 시트 부품을 provider 없는 파일로 분리`.
+- [x] **Step 1:** 기준선 — `flutter test test/features/home test/regression test/design` 통과 확인.
+- [x] **Step 2:** 위 Files대로 옮긴다.
+- [x] **Step 3:** 같은 명령 PASS(테스트 파일 무수정), `flutter analyze` 에러 0.
+- [x] **Step 4:** pubspec 0.194.1+587, 커밋 `refactor(home): 제어 시트 부품을 provider 없는 파일로 분리`.
 
 ### Task 2: 데모 제어 시트
 
