@@ -73,6 +73,19 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pump();
 }
 
+/// [finder]를 누르되 실제로 맞았는지 확인한다 — 가려지거나 화면 밖이라
+/// 빗맞으면 실패한다(오프라인 보증이 누르지 못한 버튼을 놓치지 않게).
+/// 앞 조작의 안내(화면 아래 토스트)가 버튼을 가리지 않게 먼저 내린다.
+Future<void> _tapExpectHit(WidgetTester tester, Finder finder) async {
+  ControlFeedback.hideCurrent();
+  await tester.pumpAndSettle();
+  final target = tester.renderObject(finder);
+  final hit = tester.hitTestOnBinding(tester.getCenter(finder));
+  expect(hit.path.any((e) => identical(e.target, target)), isTrue,
+      reason: '빗맞음: $finder');
+  await tester.tap(finder);
+}
+
 ScheduleChoiceChip _chip(WidgetTester tester, Key key) =>
     tester.widget<ScheduleChoiceChip>(find.byKey(key));
 
@@ -335,7 +348,7 @@ void main() {
       if (f.evaluate().isEmpty) return;
       await tester.ensureVisible(f);
       await tester.pumpAndSettle();
-      await tester.tap(f, warnIfMissed: false);
+      await _tapExpectHit(tester, f);
       taps++;
       await tester.pumpAndSettle();
     }
@@ -380,7 +393,7 @@ void main() {
         final target = find.byElementPredicate((e) => identical(e, found[i]));
         await tester.ensureVisible(target);
         await tester.pumpAndSettle();
-        await tester.tap(target, warnIfMissed: false);
+        await _tapExpectHit(tester, target);
         taps++;
         await tester.pumpAndSettle();
       }

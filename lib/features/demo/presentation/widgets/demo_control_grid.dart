@@ -22,7 +22,7 @@ import 'demo_device_sheet.dart';
 /// 자동 꺼짐 같은 만료는 [DemoStateNotifier]가 쥔 Timer가 푼다.
 /// - 환기팬·온열매트: 타이머로 켰으면 부제가 "켜짐 · N 뒤 꺼짐"
 ///   (꺼질 시각 − [demoClockProvider], 계획서 선택지 3A). 남은 시간이 있을
-///   때만 이 State가 1초 [Timer.periodic]으로 다시 그린다.
+///   때만, 그리고 이 탭이 보일 때만 1초 [Timer.periodic]으로 다시 그린다.
 /// - 온열매트: 데모 사육장은 허브라 켜고 끈다(실제 그리드처럼 켜짐이면 열 색).
 /// - 히터 타일은 없다(기준 기록에서 꺼짐 → 실제 앱도 숨김, 켜기 진입점 금지).
 class DemoControlGrid extends ConsumerStatefulWidget {
@@ -41,8 +41,33 @@ class DemoControlGrid extends ConsumerStatefulWidget {
 }
 
 class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
-  /// 남은 시간 부제를 다시 그리는 1초 tick — 꺼질 시각이 있을 때만 돈다.
+  /// 남은 시간 부제를 다시 그리는 1초 tick — 꺼질 시각이 있고 이 탭이 보일
+  /// 때만 돈다(숨긴 탭은 `TickerMode(false)`, DemoShell).
   Timer? _tick;
+
+  /// 이 탭이 보이는가 — [TickerMode]를 따른다.
+  bool _visible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // tick 시작·정지는 build 밖에서 — 상태가 바뀔 때와 보임이 바뀔 때만.
+    ref.listenManual(demoStateProvider, (_, __) => _syncTick());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.of(context);
+    if (visible && !_visible) {
+      // 숨긴 사이 지난 시각을 맞춘다 — 빌드 중 provider를 바꾸지 않게 프레임 뒤에.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _expireDue();
+      });
+    }
+    _visible = visible;
+    _syncTick();
+  }
 
   @override
   void dispose() {
@@ -50,11 +75,22 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
     super.dispose();
   }
 
-  /// 꺼질 시각이 있으면 1초 tick을 켜고, 없으면 끈다(build에서 매번 맞춘다).
-  void _syncTick(bool counting) {
+  /// 꺼질 시각이 지난 기기를 끈다 — 잠든 동안 멈춘 Timer 대신 벽시계로.
+  void _expireDue() => ref
+      .read(demoStateProvider.notifier)
+      .expireDue(ref.read(demoClockProvider)());
+
+  /// 꺼질 시각이 있고 보이면 1초 tick을 켜고, 아니면 끈다.
+  void _syncTick() {
+    final s = ref.read(demoStateProvider);
+    final counting = _visible &&
+        ((s.on.contains(DemoActuator.fan) && s.fanOffAt != null) ||
+            (s.on.contains(DemoActuator.heatMat) && s.heatMatOffAt != null));
     if (counting) {
       _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        _expireDue();
+        setState(() {});
       });
     } else {
       _tick?.cancel();
@@ -75,9 +111,7 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
     final fanOffAt = fanOn ? state.fanOffAt : null;
     final heatMatOffAt = heatMatOn ? state.heatMatOffAt : null;
     final clock = ref.watch(demoClockProvider);
-    final counting = fanOffAt != null || heatMatOffAt != null;
-    _syncTick(counting);
-    final now = counting ? clock() : null;
+    final now = fanOffAt != null || heatMatOffAt != null ? clock() : null;
 
     String onOff(bool on) => (on ? 'device_state_on' : 'device_state_off').tr();
     // 실제 그리드 `fanStatus`와 같은 문구 — 타이머가 돌면 남은 시간.

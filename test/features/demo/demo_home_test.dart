@@ -6,11 +6,12 @@
 // 로컬 벽시계가 원본 KST 벽시계와 같다(demo_fixture.dart rebasedTo).
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vivanaut/core/router/router_top_path.dart';
 import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
-import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
+import 'package:vivanaut/features/demo/presentation/demo_state.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_env_summary_card.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_live_loop.dart';
@@ -193,6 +194,56 @@ void main() {
     expect(fan.active, isFalse);
     expect(fan.status, 'device_state_off'.tr());
     await _settleNotices(tester);
+  });
+
+  // 기기가 잠들면 Timer는 멈추지만 벽시계는 간다 — 꺼질 시각이 지났으면
+  // tick이 바로 끈다(코드 리뷰 2026-12-17).
+  testWidgets('tick turns tile off once wall clock passes offAt',
+      (tester) async {
+    var clock = _now;
+    await pumpDemoApp(tester, buildDemoTestRouter(initialLocation: '/demo'),
+        overrides: [demoClockProvider.overrideWithValue(() => clock)]);
+    await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fan_timer_10')));
+    await tester.pump();
+    await tester.tap(find.byKey(DeviceSheetKeys.powerSwitch));
+    await tester.pump();
+
+    clock = _now.add(const Duration(minutes: 30));
+    await tester.pump(const Duration(seconds: 1));
+    final fan = _tile(tester, DemoControlGrid.ventFanKey);
+    expect(fan.active, isFalse);
+    expect(fan.status, 'device_state_off'.tr());
+    await _settleNotices(tester);
+  });
+
+  // 숨긴 탭에서는 1초 tick이 돌지 않는다. 돌아오면 바로 맞춘다.
+  testWidgets('tick pauses on hidden tab and catches up on return',
+      (tester) async {
+    var clock = _now;
+    await pumpDemoApp(tester, buildDemoTestRouter(initialLocation: '/demo'),
+        overrides: [demoClockProvider.overrideWithValue(() => clock)]);
+    await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fan_timer_10')));
+    await tester.pump();
+    await tester.tap(find.byKey(DeviceSheetKeys.powerSwitch));
+    await tester.pump();
+    await tester.tapAt(const Offset(200, 100)); // 시트 닫기(배리어)
+    await _settleNotices(tester);
+
+    await tapDemoDock(tester, 1);
+    clock = _now.add(const Duration(minutes: 30));
+    await tester.pump(const Duration(seconds: 1));
+    final grid = find.byType(DemoControlGrid, skipOffstage: false);
+    final container = ProviderScope.containerOf(tester.element(grid));
+    // tick이 멈춰 있어 아직 켜짐(Timer 10분은 지나지 않았다).
+    expect(container.read(demoStateProvider).on, contains(DemoActuator.fan));
+
+    await tapDemoDock(tester, 0);
+    await tester.pump();
+    expect(_tile(tester, DemoControlGrid.ventFanKey).active, isFalse);
   });
 
   testWidgets('heat mat on uses heat colors and countdown', (tester) async {
