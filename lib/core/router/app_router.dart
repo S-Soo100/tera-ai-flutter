@@ -48,6 +48,7 @@ import '../../features/auth/presentation/password_reset_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/email_verification_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/demo/presentation/demo_env_detail_screen.dart';
 import '../../features/demo/presentation/demo_shell.dart';
 import '../../features/dev/presentation/chart_lab_screen.dart';
 import '../../features/dev/design_lab/design_lab_screen.dart';
@@ -156,6 +157,13 @@ GoRoute buildLcdSettingsRoute() => GoRoute(
 GoRoute buildDemoRoute() => GoRoute(
       path: '/demo',
       builder: (context, state) => const DemoShell(),
+      routes: [
+        // 데모 온습도 상세 — 홈 요약 카드가 push한다(DemoEnvDetailScreen.path).
+        GoRoute(
+          path: 'env',
+          builder: (context, state) => const DemoEnvDetailScreen(),
+        ),
+      ],
     );
 
 /// 인증·강제 업데이트 상태 변경 시 redirect만 재평가 (GoRouter 재생성 방지)

@@ -343,16 +343,16 @@
   - `now`는 `demoClockProvider`(데모 내부, 기본 `DateTime.now`)로 받아 테스트에서 고정한다.
 - Acceptance: 테스트 통과, Task 1·4 테스트 재통과
 
-- [ ] **Step 1:** 영상 초기화 동작 확인(미확인 항목). 기다린다면 `DemoLiveLoop`에 `controllerFactory`를 주입받게 하고, 테스트는 실패하는 팩토리를 준다.
-- [ ] **Step 2: 테스트**
+- [x] **Step 1:** 영상 초기화 동작 확인(미확인 항목). 기다린다면 `DemoLiveLoop`에 `controllerFactory`를 주입받게 하고, 테스트는 실패하는 팩토리를 준다.
+- [x] **Step 2: 테스트**
   - `home shows current bucket values`(15:10 → 15:00 칸 값)
   - `grid order and heat mat disabled`: 타일 라벨 순서 = 환기팬·분무·온열매트·LED, 온열매트 상태 = 비활성
   - `fan tap toggles locally and shows notice`
   - `demo_mist_ignores_repeat_while_running`
   - `env detail today has no log and yesterday shows mists`: 오늘 기록이 '없음'이고, 하루 전으로 넘기면 분무 항목 2개(08:36, 20:15)
   - `env detail today chart ends at now`
-- [ ] **Step 3:** 실패 확인 → 구현 → 통과 → Task 1·4 재실행
-- [ ] **Step 4:** 커밋 `feat(demo): 데모 홈·환경 상세` → push
+- [x] **Step 3:** 실패 확인 → 구현 → 통과 → Task 1·4 재실행
+- [x] **Step 4:** 커밋 `feat(demo): 데모 홈·환경 상세` → push
 - [ ] **Step 5 (체크포인트):** 13 mini 시뮬레이터에서 홈·환경 상세(오늘·어제·지난주)를 캡처해 사용자에게 보이고, 확인을 받은 뒤 Task 6으로 간다.
 
 ### Task 6: 데모 카메라
