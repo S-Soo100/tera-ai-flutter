@@ -141,7 +141,7 @@
   - 분무 타일 상태는 이제 `mistUntil` 대신 notifier가 관리하는 '분무 중' 값으로 그린다(그리드 Timer 제거).
 - Acceptance: 아래 테스트 + `demo_isolation_test` + 기존 데모 테스트 PASS(분무 연타 테스트는 Task 3에서 다시 쓰므로 이 task에서 깨지면 그 이유를 보고).
 
-- [ ] **Step 1: 실패 테스트** (`demo_device_sheet_test.dart`, 시계 고정, 시트는 테스트 안에서 `openDemoDeviceSheet`로 연다):
+- [x] **Step 1: 실패 테스트** (`demo_device_sheet_test.dart`, 시계 고정, 시트는 테스트 안에서 `openDemoDeviceSheet`로 연다):
   - `fan sheet: 30 min selected by default and chip selects only while off` — 30분 선택 표시, 1시간 탭 → 선택 이동, 안내 없음, fan 꺼짐.
   - `fan sheet: switch turns on with notice and offAt` — 1시간 선택 후 스위치 → fan 켜짐, `fanOffAt == now + 1h`, 'demo_notice_not_sent'.
   - `fan sheet: same chip while on does nothing`.
@@ -153,10 +153,10 @@
   - `scheduled tab save opens signup modal`.
   - `led sheet has no brightness slider` — `device_sheet_brightness_slider` 키 없음.
   - `every sheet control stays offline` — `installNetworkAttemptLog()` 아래 시트 4종 × 즉시/예약 탭의 위 키들을 모두 누르고 시도 0.
-- [ ] **Step 2:** FAIL 확인.
-- [ ] **Step 3:** 구현.
-- [ ] **Step 4:** `flutter test test/features/demo` PASS.
-- [ ] **Step 5:** pubspec 0.195.0+588, 커밋 `feat(demo): 데모 제어 시트`.
+- [x] **Step 2:** FAIL 확인.
+- [x] **Step 3:** 구현.
+- [x] **Step 4:** `flutter test test/features/demo` PASS.
+- [x] **Step 5:** pubspec 0.195.0+588, 커밋 `feat(demo): 데모 제어 시트`.
 
 ### Task 3: 그리드 연결·테스트·패치노트
 
