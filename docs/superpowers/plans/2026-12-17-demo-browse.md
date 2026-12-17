@@ -163,7 +163,7 @@
 - 온습도·제어 기록 수치는 기준 기록 그대로다. 날짜만 옮기고, 값을 만들거나 다듬지 않는다.
 - 하드코딩 색 금지(`context.glass`·`Theme`), 하드코딩 문자열 금지(`assets/l10n/ko.json`), `CircularProgressIndicator` 금지, 고정 `TextScaler.linear` 금지
 - 새 영상 플레이어는 `KeepScreenOnWhilePlaying`으로 감싸고, 탭이 안 보이면 멈춘다.
-- 버전은 Task 1에서 `0.193.1+577` → `0.194.0+578`로 올리고, `CHANGELOG.md`는 Task 9에서 쓴다. 병합 직전 main이 앞서 있으면 main보다 한 칸 위로 다시 올린다.
+- 버전은 Task 1에서 `0.193.1+577` → `0.194.0+578`로 올린다. pre-push 훅은 push 범위마다 버전 상승을 보므로, 이후 lib를 바꾸는 task는 커밋에 빌드 번호 +1을 함께 넣는다(2026-12-17 실행 중 확인). `CHANGELOG.md`는 Task 9에서 쓴다. 병합 직전 main이 앞서 있으면 main보다 한 칸 위로 다시 올린다.
 - 건드리지 않는 것:
   - 실제 4탭 화면의 동작
   - `cage_control_actions.dart`
@@ -197,12 +197,12 @@
   - 외부 패키지는 `package:<이름>/`의 이름으로 판정하고, `dart:` 중 `dart:io`는 금지한다.
 - Acceptance: `flutter test test/features/demo/demo_isolation_test.dart` 통과. 데모 파일에 `import '../../core/supabase/supabase_provider.dart';` 또는 `import 'package:flutter_blue_plus/flutter_blue_plus.dart';`를 넣으면 실패한다(확인 후 되돌린다).
 
-- [ ] **Step 1: 테스트**
+- [x] **Step 1: 테스트**
   - `demo code reaches only allowed packages`: 허용 목록 밖 패키지나 `dart:io`에 닿으면 실패하고, 경로 사슬을 보인다.
   - `demo code never reaches forbidden paths`: Global Constraints의 금지 경로(예외 1개 제외)
   - `demo code has no server call text`: 도달한 파일 본문에 `Supabase.instance`, `.from('commands')`, `TerraRestClient`가 없다.
-- [ ] **Step 2:** 실행 → 통과. 금지 import 두 가지로 실패를 확인하고 되돌린다.
-- [ ] **Step 3:** 커밋 `test(demo): 데모 격리 가드 — 허용 패키지·금지 경로 추적 (0.194.0+578)` → push
+- [x] **Step 2:** 실행 → 통과. 금지 import 두 가지로 실패를 확인하고 되돌린다.
+- [x] **Step 3:** 커밋 `test(demo): 데모 격리 가드 — 허용 패키지·금지 경로 추적 (0.194.0+578)` → push
 
 ### Task 2: 데모 fixture와 자산
 
@@ -231,8 +231,8 @@
   - 영상 압축: `ffmpeg -i in -an -vf scale=-2:720 -c:v libx264 -crf 28 -t 10 -movflags +faststart out.mp4`. 썸네일은 `-ss 1 -frames:v 1 -q:v 4`
 - Acceptance: 테스트 통과, `du -sh assets/demo` ≤ 8M, 영상별 `ffprobe` 길이 ≤ 10.5s
 
-- [ ] **Step 1 (메인):** SQL 작성 → 읽기 전용 실행 → JSON 저장. 7일 칸 = 336, 10-09 유효 칸 = 47, 명령은 같은 기간 `lcd_bitmap` 외 전부
-- [ ] **Step 2: 테스트** (모두 `now` 고정)
+- [x] **Step 1 (메인):** SQL 작성 → 읽기 전용 실행 → JSON 저장. 7일 칸 = 336, 10-09 유효 칸 = 47, 명령은 같은 기간 `lcd_bitmap` 외 전부
+- [x] **Step 2: 테스트** (모두 `now` 고정)
   - `parse keeps values`: 10-09 15:00 칸 `t_a_avg`가 SQL 결과값(Step 1에서 읽어 상수로 넣음)과 같다. `t_a_count`도 있다.
   - `rebase moves date only`: `now=2026-12-17 15:10` → `currentBucket.bucket`이 12-17 15:00 KST이고 값이 같다.
   - `rebase_at_23_59_uses_last_bucket`: 23:30 칸. `at_00_10`: 00:00 칸. `at_07_40_skips_empty_0730`: 07:00 칸
@@ -240,9 +240,9 @@
   - `zero sentinel day stays empty`: `now=2026-12-17`(목)이면 10-04는 12-12(토)로 옮겨지고, `weekTempRanges(buckets, WeekRange.containing(12-12))`의 그날 항목이 비어 있다.
   - `log keeps only acked ok`: 10-03 12:09:12(`result=expired`)는 빠지고, 10-08 08:36 분무는 이어짐 4초와 한 항목으로 묶인다.
   - `media empty is safe`: `DemoMedia.clips`가 비어도 호출부에서 쓸 `DemoMedia.firstThumb`가 null을 돌려준다.
-- [ ] **Step 3:** 실패 확인 → 구현 → 통과
-- [ ] **Step 4 (파일을 받은 뒤):** 압축 → 프레임 캡처를 사용자에게 보여 개인정보 확인 → `assets/demo/`에 넣고 `DemoMedia`를 채운다.
-- [ ] **Step 5:** 커밋 `feat(demo): 데모 사육장 fixture — 실제 기록 7일, 날짜만 오늘로` → push
+- [x] **Step 3:** 실패 확인 → 구현 → 통과
+- [x] **Step 4 (파일을 받은 뒤):** 압축 → 프레임 캡처를 사용자에게 보여 개인정보 확인 → `assets/demo/`에 넣고 `DemoMedia`를 채운다.
+- [x] **Step 5:** 커밋 `feat(demo): 데모 사육장 fixture — 실제 기록 7일, 날짜만 오늘로` → push
 
 ### Task 3: 실제 앱 시각 위젯 공유(동작 변경 없음)
 
