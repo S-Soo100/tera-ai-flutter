@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 
 import '../../../core/router/tab_branches.dart';
 import '../../../shared/widgets/glass_dock.dart';
-import '../../../shared/widgets/glass_tab_shell.dart';
 import '../../../shared/widgets/redesign_tab_header.dart';
 import 'demo_camera_tab.dart';
+import 'demo_community_tab.dart';
 import 'demo_home_tab.dart';
 import 'demo_notice.dart';
 import 'demo_pets_tab.dart';
 
 // 탭 위젯은 셸과 함께 쓰인다 — 셸만 import한 곳(테스트 포함)도 찾게 한다.
 export 'demo_camera_tab.dart' show DemoCameraTab;
+export 'demo_community_tab.dart' show DemoCommunityTab;
 export 'demo_home_tab.dart' show DemoHomeTab;
 export 'demo_pets_tab.dart' show DemoPetsTab;
 
@@ -92,33 +93,4 @@ class DemoTabHeader extends StatelessWidget {
       onAccountTap: () => showDemoSignupModal(context),
     );
   }
-}
-
-/// 탭 자리(Task 4). 홈·카메라·마이크레는 Task 5~7에서 각 탭 파일로 바뀌었다. Task 8에서 커뮤니티가 바뀐다.
-class _DemoTabPlaceholder extends StatelessWidget {
-  const _DemoTabPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const GlassTabShell(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: DemoTabHeader(),
-          ),
-          Expanded(child: SizedBox.shrink()),
-        ],
-      ),
-    );
-  }
-}
-
-/// 데모 커뮤니티 탭 자리.
-class DemoCommunityTab extends StatelessWidget {
-  const DemoCommunityTab({super.key});
-
-  @override
-  Widget build(BuildContext context) => const _DemoTabPlaceholder();
 }

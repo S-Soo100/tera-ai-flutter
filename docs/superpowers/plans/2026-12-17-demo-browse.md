@@ -446,7 +446,7 @@
   - 좋아요는 `demoStateProvider`. 댓글·신고·차단·글쓰기·작성자 모아보기는 `showDemoSignupModal`
 - Acceptance: `shows four demo posts`, `like toggles count locally`, `compose opens signup modal`, `tap everything` 통과. Task 1 가드 통과(`community_providers.dart` 미도달)
 
-- [ ] **Step 1~2:** 테스트 → 구현 → 커밋 `feat(demo): 데모 커뮤니티` → push
+- [x] **Step 1~2:** 테스트 → 구현 → 커밋 `feat(demo): 데모 커뮤니티` → push
 
 ### Task 9: 마무리 — 글자 크기·패치노트·병합
 
