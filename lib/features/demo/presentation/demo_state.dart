@@ -157,6 +157,18 @@ class DemoStateNotifier extends AutoDisposeNotifier<DemoState> {
     _clearOn(a);
   }
 
+  /// 꺼질 시각이 [now] 이전인 환기팬·온열매트를 바로 끈다. 기기가 잠든 동안
+  /// [Timer]는 멈추지만 벽시계는 가서, 깨어난 뒤 "0s 뒤 꺼짐"으로 남지 않게
+  /// 그리드의 1초 tick이 부른다(실제 앱도 남은 시간을 벽시계로 본다).
+  void expireDue(DateTime now) {
+    bool due(DemoActuator a, DateTime? offAt) =>
+        state.on.contains(a) && offAt != null && !offAt.isAfter(now);
+    if (due(DemoActuator.fan, state.fanOffAt)) turnOff(DemoActuator.fan);
+    if (due(DemoActuator.heatMat, state.heatMatOffAt)) {
+      turnOff(DemoActuator.heatMat);
+    }
+  }
+
   void _expire(DemoActuator a) {
     _timers.remove(a);
     _clearOn(a);
