@@ -138,6 +138,7 @@ lib/
 | 영상 목록·플레이어·하이라이트 | `docs/contracts/clips-highlights.md` | `.claude/rules/clips-highlights.md` |
 | 알림 권한 | `docs/contracts/push-consent.md` | `.claude/rules/push-consent.md` |
 | 색·글자·공용 위젯 | `docs/design-system-viva-colors.md`, `docs/design-direction.md`, `docs/contracts/ui-common.md` | `.claude/rules/theme-ui.md` |
+| 둘러보기(데모)·서버 쓰기 0 가드 | `docs/contracts/demo-browse.md` | `.claude/rules/demo-browse.md` |
 | Figma 대조 검수 | — | `.claude/rules/figma-review.md` |
 
 **규칙 파일은 그 경로의 파일을 열 때만 실린다.** Standard 이상 작업의 분석서를 쓰기 전에, 그리고 새 파일을 만들거나 Grep만으로 설계할 때는 위 표에서 관련 규칙 파일을 직접 읽는다.
