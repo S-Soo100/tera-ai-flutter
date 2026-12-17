@@ -9,7 +9,6 @@ import '../../../shared/widgets/glass_tab_header.dart';
 import '../../../shared/widgets/glass_tab_shell.dart';
 import '../domain/demo_media.dart';
 import '../domain/demo_posts.dart';
-import 'demo_home_tab.dart' show demoClockProvider;
 import 'demo_notice.dart';
 import 'demo_state.dart';
 import 'widgets/demo_post_card.dart';
