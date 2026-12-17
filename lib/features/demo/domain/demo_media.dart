@@ -66,15 +66,36 @@ abstract final class DemoMedia {
     ),
   ];
 
-  /// 하이라이트 화면에 보일 [clips] 순번 — 실제 정책(밤 20:00~08:00 영상만)에
-  /// 맞는 밤 영상, 최신순.
-  static const List<int> highlightIndexes = [0, 2, 3, 8];
+  /// 하이라이트 화면에 보일 영상(경로) — 실제 정책(밤 20:00~08:00 영상만)에
+  /// 맞는 밤 영상, 최신순. 순번이 아니라 경로로 가리켜 [clips]에 영상을
+  /// 끼워 넣어도 다른 영상으로 바뀌지 않는다.
+  static const List<String> highlightVideos = [
+    'assets/demo/videos/rope_climb.mp4',
+    'assets/demo/videos/hanging.mp4',
+    'assets/demo/videos/camera_lick.mp4',
+    'assets/demo/videos/backscreen.mp4',
+  ];
 
-  /// 북마크 화면에 보일 [clips] 순번 — 북마크한 순서(가정).
-  static const List<int> bookmarkIndexes = [4, 5, 6];
+  /// 북마크 화면에 보일 영상(경로) — 북마크한 순서(가정).
+  static const List<String> bookmarkVideos = [
+    'assets/demo/videos/drinking_2.mp4',
+    'assets/demo/videos/drinking.mp4',
+    'assets/demo/videos/wall_climb.mp4',
+  ];
 
-  /// [clip]의 촬영 시각(로컬 벽시계 그대로).
-  static DateTime shotTimeOf(DemoClip clip) => DateTime.parse(clip.shotAt);
+  /// [highlightVideos]의 [clips] 순번(`/demo/clip/:index`용). 없는 경로는 -1.
+  static List<int> get highlightIndexes => indexesOf(highlightVideos);
+
+  /// [bookmarkVideos]의 [clips] 순번. 없는 경로는 -1.
+  static List<int> get bookmarkIndexes => indexesOf(bookmarkVideos);
+
+  /// 영상 경로 → [clips] 순번. 없으면 -1.
+  static List<int> indexesOf(List<String> videos) => [
+        for (final v in videos) clips.indexWhere((c) => c.video == v),
+      ];
+
+  /// [clip]의 촬영 시각(로컬 벽시계 그대로). 형식이 틀리면 null.
+  static DateTime? shotTimeOf(DemoClip clip) => DateTime.tryParse(clip.shotAt);
 
   /// 마이크레 개체 사진. 없으면 자리표시.
   static const String? petPhoto = null;

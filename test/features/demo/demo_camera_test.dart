@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vivanaut/core/router/router_top_path.dart';
 import 'package:vivanaut/features/demo/domain/demo_media.dart';
+import 'package:vivanaut/features/demo/presentation/demo_camera_tab.dart';
 import 'package:vivanaut/features/demo/presentation/demo_clip_collection_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_clip_player_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
@@ -40,18 +41,20 @@ void main() {
     expect(find.byType(DemoLiveLoop), findsOneWidget);
   });
 
-  testWidgets('zero clips shows empty state', (tester) async {
+  // 카메라 탭은 늘 번들 목록을 그리므로(다른 목록을 받지 않는다) 빈 목록
+  // 문구는 위젯을 직접 띄워 확인한다.
+  testWidgets('empty clips widget shows real empty copy', (tester) async {
     final router = GoRouter(
       initialLocation: '/t',
       routes: [
-        GoRoute(path: '/t', builder: (_, __) => const DemoCameraTab(clips: [])),
+        GoRoute(
+            path: '/t',
+            builder: (_, __) => const Scaffold(body: DemoEmptyClips())),
       ],
     );
     await pumpDemoApp(tester, router);
     expect(find.byKey(DemoCameraTab.emptyKey), findsOneWidget);
-    expect(find.byKey(DemoCameraTab.clipKey(0)), findsNothing);
-    // 빈 목록이어도 라이브·입구 카드는 그대로다(카메라는 있고 영상만 없는 상태).
-    expect(find.byKey(DemoCameraTab.highlightCardKey), findsOneWidget);
+    expect(find.text('crecam_home_empty_all'.tr()), findsOneWidget);
   });
 
   testWidgets('clip tap opens /demo/clip/0', (tester) async {
@@ -139,25 +142,48 @@ void main() {
     expect(routerTopPath(router), '/demo');
   });
 
-  // 칸 순번 ↔ 재생 순번(계획서 Review Focus 1·2). 기대 경로는 계획서 표를
-  // 글자 그대로 옮긴 것이다 — 매핑 목록을 다시 읽어 비교하면 표와 어긋나도
+  // 칸 순번 ↔ 재생 영상(계획서 Review Focus 1·2). 기대값은 계획서 표의 영상
+  // 이름이다 — DemoMedia의 매핑 목록을 다시 읽어 비교하면 표와 어긋나도
   // 통과하므로 쓰지 않는다. 모든 칸을 실제로 누르고(빗맞으면 경로 단언 실패),
   // 서버 요청이 없는지 본다.
   testWidgets('collection cells open mapped clips', (tester) async {
     final network = installNetworkAttemptLog();
     final router = await _pumpCameraTab(tester);
-    const cases = [
+    // 칸마다 어떤 영상이어야 하는지는 영상 이름으로 고정한다 — 목록에 영상을
+    // 끼워 넣어 순번이 밀려도 같은 영상을 여는지 본다.
+    String clipPath(String name) {
+      final i = DemoMedia.clips
+          .indexWhere((c) => c.video == 'assets/demo/videos/$name.mp4');
+      expect(i, isNonNegative, reason: '$name 영상이 목록에 있다');
+      return DemoClipPlayerScreen.pathFor(i);
+    }
+
+    final cases = [
       (
         DemoCameraTab.highlightCardKey,
         DemoCollection.highlights,
-        ['/demo/clip/0', '/demo/clip/2', '/demo/clip/3', '/demo/clip/8'],
+        [
+          for (final n in [
+            'rope_climb',
+            'hanging',
+            'camera_lick',
+            'backscreen'
+          ])
+            clipPath(n)
+        ],
       ),
       (
         DemoCameraTab.bookmarkCardKey,
         DemoCollection.bookmarks,
-        ['/demo/clip/4', '/demo/clip/5', '/demo/clip/6'],
+        [
+          for (final n in ['drinking_2', 'drinking', 'wall_climb']) clipPath(n)
+        ],
       ),
     ];
+    // 지금 표에서는 순번 그대로·+1 버그와 구별되는 값이다.
+    expect(cases[0].$3,
+        ['/demo/clip/0', '/demo/clip/2', '/demo/clip/3', '/demo/clip/8']);
+    expect(cases[1].$3, ['/demo/clip/4', '/demo/clip/5', '/demo/clip/6']);
     for (final (entry, kind, expected) in cases) {
       final path = DemoClipCollectionScreen.pathFor(kind);
       await tester.ensureVisible(find.byKey(entry));

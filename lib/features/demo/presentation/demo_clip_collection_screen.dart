@@ -61,7 +61,10 @@ class DemoClipCollectionScreen extends StatelessWidget {
           DemoMedia.bookmarkIndexes
         ),
     };
-    // 범위 밖 순번은 그리지 않는다(표 무결성은 demo_fixture_test가 지킨다).
+    // 없는 영상(-1)·범위 밖 순번은 데이터 실수다 — 디버그에선 바로 멈추고,
+    // 릴리스에선 그 칸만 빼고 그린다(표 무결성은 demo_fixture_test도 지킨다).
+    assert(indexes.every((i) => i >= 0 && i < DemoMedia.clips.length),
+        '$kind 목록에 DemoMedia.clips에 없는 영상이 있다: $indexes');
     final valid = [
       for (final i in indexes)
         if (i >= 0 && i < DemoMedia.clips.length) i
@@ -158,33 +161,34 @@ class _DemoBookmarkCard extends StatelessWidget {
   final DemoClip clip;
   final VoidCallback onTap;
 
-  /// "2026. 09. 30 · 오후 7:35" — 실제 북마크 카드 머리와 같은 형식.
-  static String _headerLabel(DateTime t) =>
-      '${DateFormat('yyyy. MM. dd').format(t)} · ${formatAmPmTime(t)}';
-
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
+    final shotAt = DemoMedia.shotTimeOf(clip);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _headerLabel(DemoMedia.shotTimeOf(clip)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Pretendard',
-              fontSize: 16,
-              height: 19.09375 / 16, // 실제 카드와 같다(Figma 945:4351 Date h19).
-              fontWeight: FontWeight.w600,
-              letterSpacing: 16 * -0.02,
-              color: glass.textSecondary,
+          // 촬영 시각 형식이 틀리면 머리 없이 썸네일만(데이터 실수로 화면이
+          // 깨지지 않게). 형식은 demo_fixture_test가 지킨다.
+          if (shotAt != null) ...[
+            Text(
+              formatClipStamp(shotAt),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Pretendard',
+                fontSize: 16,
+                height: 19.09375 / 16, // 실제 카드와 같다(Figma 945:4351 Date h19).
+                fontWeight: FontWeight.w600,
+                letterSpacing: 16 * -0.02,
+                color: glass.textSecondary,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
           SizedBox(
             height: 180,
             child: ClipRRect(
