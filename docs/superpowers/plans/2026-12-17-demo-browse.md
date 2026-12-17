@@ -429,7 +429,7 @@
 - Depends on: Task 2, 4. 사용자 결정 5
 - Acceptance: `shows pet name and species`, `edit opens signup modal`, `no photo shows placeholder` 통과
 
-- [ ] **Step 1~2:** 테스트 → 구현 → 커밋 `feat(demo): 데모 마이크레` → push
+- [x] **Step 1~2:** 테스트 → 구현 → 커밋 `feat(demo): 데모 마이크레` → push
 
 ### Task 8: 데모 커뮤니티
 
