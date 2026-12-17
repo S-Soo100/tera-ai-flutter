@@ -13,6 +13,8 @@ paths:
 
 경위·수치·날짜: `docs/contracts/cage-control.md`. 절대 상태 명령, `cage_control_actions.dart` 경유, 히터 켜기 진입점 금지, 명령 매핑 두 곳은 CLAUDE.md에 있다.
 
+데모(`features/demo`)는 명령을 보내지 않아 `cage_control_actions` 경유 대상이 아니다(2026-12-17).
+
 ## 제어 시트와 진입
 - 제어 시트(`DeviceControlSheet`)에서 시작·정지는 전원 스위치가 한다. **꺼져 있을 때** 칩·슬라이더는 선택만 한다. 켜져 있을 때 다른 칩을 고르거나 슬라이더에서 손을 떼면 그 값으로 명령을 보낸다.
 - 꺼진 환기팬은 시간 선택 → 시작으로 실행한다. 선택·취소만으로 명령을 보내지 않는다.

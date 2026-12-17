@@ -18,6 +18,9 @@ import '../data/login_prefs_repository.dart';
 /// 비밀번호 → 12 → 체크 행(자동 로그인 · 오른쪽 비밀번호 규칙 오류) →
 /// 플로팅 CTA 369×56 y696(하단 100), 키보드가 열리면 키보드 위 12.
 /// CTA는 두 칸이 모두 채워졌을 때만 켜진다(비어 있으면 `#E3E3E3`).
+/// **Figma 이탈(2026-12-17, 둘러보기):** 가입 링크 아래 '둘러보기'(높이 44)를
+/// 두고 CTA·가입 링크를 함께 44 올린다(CTA y652 · 가입 y708 · 둘러보기 y764).
+/// Figma엔 둘러보기 자리가 없고, 가입 링크 아래로는 안전영역까지 10pt뿐이다.
 ///
 /// 검증(계획 B5): 아이디는 이메일 형식, 비밀번호는 6자 이상만 막는다 —
 /// 기존 계정의 비밀번호가 "영문+숫자+특수문자 6~12자" 규칙을 만족한다는 보장이
@@ -46,6 +49,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _passwordError;
 
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  /// 가입 링크 아래 '둘러보기' 줄 높이(Figma 이탈, 클래스 doc).
+  static const double _browseHeight = 44;
 
   @override
   void initState() {
@@ -130,12 +136,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     // Figma: 키보드 없을 때 CTA 하단이 화면 아래 100(752/852)이고 그 아래 56에
     // 가입 링크가 붙는다(다른 화면의 y752 보조 행과 같은 자리). 키보드 위 12.
+    // 둘러보기(44)는 가입 링크 아래 그 자리(바닥 기준은 그대로)에 들어가고,
+    // 바닥에 붙은 Column이 44 커지면서 CTA·가입 링크가 함께 44 올라간다
+    // (Figma 이탈, 클래스 doc).
     final ctaBottom = keyboardOpen
         ? 12.0
         : (100.0 - safeBottom - 56).clamp(10.0, double.infinity);
     final passwordErrorInRow = _passwordError;
-    // CTA(+ 키보드 없을 때 가입 링크)가 목록 바닥에서 차지하는 높이.
-    final ctaReserved = ctaBottom + 56 + (keyboardOpen ? 0 : 56);
+    // CTA(+ 키보드 없을 때 가입 링크·둘러보기)가 목록 바닥에서 차지하는 높이.
+    final ctaReserved =
+        ctaBottom + 56 + (keyboardOpen ? 0 : 56 + _browseHeight);
 
     return Scaffold(
       backgroundColor: glass.surfaceHeader,
@@ -295,6 +305,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             height: 19.09 / 16,
                             letterSpacing: -0.32)),
                     child: Text('auth_no_account'.tr()),
+                  ),
+                ),
+              // 둘러보기(데모, 2026-12-17) — 로그인 없이 예시 데이터로 4탭을
+              // 본다. push라 뒤로가기로 이 화면에 돌아온다. 키보드가 열리면 숨긴다.
+              if (!keyboardOpen)
+                SizedBox(
+                  height: _browseHeight,
+                  child: TextButton(
+                    key: const ValueKey('login-browse'),
+                    onPressed: () => context.push('/demo'),
+                    style: TextButton.styleFrom(
+                        minimumSize: const Size(double.infinity, _browseHeight),
+                        foregroundColor: glass.textSecondary,
+                        textStyle: vivaFieldText(context).copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            height: 19.09 / 16,
+                            letterSpacing: -0.32)),
+                    child: Text('auth_browse'.tr()),
                   ),
                 ),
             ]),

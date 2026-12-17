@@ -1,7 +1,7 @@
 name: vivanaut
 description: 파충류 사육자를 위한 올인원 앱
 publish_to: 'none'
-version: 0.193.1+577
+version: 0.194.0+586
 
 environment:
   sdk: ^3.5.0
@@ -75,6 +75,9 @@ flutter:
     - assets/data/
     - assets/data/care_info/
     - assets/data/morphs/
+    - assets/demo/
+    - assets/demo/videos/
+    - assets/demo/images/
     - assets/images/
     - assets/icons/
     - assets/icons/redesign_v2/
