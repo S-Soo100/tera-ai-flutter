@@ -48,6 +48,7 @@ import '../../features/auth/presentation/password_reset_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/email_verification_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/demo/presentation/demo_clip_collection_screen.dart';
 import '../../features/demo/presentation/demo_clip_player_screen.dart';
 import '../../features/demo/presentation/demo_env_detail_screen.dart';
 import '../../features/demo/presentation/demo_shell.dart';
@@ -170,6 +171,18 @@ GoRoute buildDemoRoute() => GoRoute(
           path: 'clip/:index',
           builder: (context, state) =>
               DemoClipPlayerScreen.fromParam(state.pathParameters['index']),
+        ),
+        // 데모 하이라이트·북마크 — 카메라 탭 입구 카드가 push한다
+        // (DemoClipCollectionScreen.pathFor). 칸은 위 clip/:index를 연다.
+        GoRoute(
+          path: 'highlights',
+          builder: (context, state) =>
+              const DemoClipCollectionScreen(kind: DemoCollection.highlights),
+        ),
+        GoRoute(
+          path: 'bookmarks',
+          builder: (context, state) =>
+              const DemoClipCollectionScreen(kind: DemoCollection.bookmarks),
         ),
       ],
     );

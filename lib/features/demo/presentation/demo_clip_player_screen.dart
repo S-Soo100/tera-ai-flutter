@@ -31,7 +31,7 @@ class DemoClipPlayerScreen extends StatefulWidget {
 
   /// 재생할 클립 순번([clips] 안).
   final int index;
-  final List<({String video, String thumb})> clips;
+  final List<DemoClip> clips;
 
   /// [index]번째 클립 재생 경로.
   static String pathFor(int index) => '/demo/clip/$index';
@@ -54,10 +54,9 @@ class _DemoClipPlayerScreenState extends State<DemoClipPlayerScreen> {
   bool _ready = false;
   bool _visible = true;
 
-  ({String video, String thumb})? get _clip =>
-      widget.index >= 0 && widget.index < widget.clips.length
-          ? widget.clips[widget.index]
-          : null;
+  DemoClip? get _clip => widget.index >= 0 && widget.index < widget.clips.length
+      ? widget.clips[widget.index]
+      : null;
 
   @override
   void initState() {

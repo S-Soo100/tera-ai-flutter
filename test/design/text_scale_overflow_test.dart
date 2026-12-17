@@ -88,6 +88,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:vivanaut/features/demo/presentation/demo_clip_collection_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
 import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
@@ -857,6 +858,18 @@ void main() {
         expect(find.byKey(DemoCameraTab.clipKey(0)), findsOneWidget);
         await _scrollDemoToEnd(tester);
       });
+
+      // 둘러보기 하이라이트·북마크(계획서 2026-12-17-demo-clips Task 2) —
+      // 북마크 카드 머리(날짜 · 오후 h:mm)가 글자 크게에서 넘치지 않는다.
+      for (final kind in DemoCollection.values) {
+        testWidgets('둘러보기 ${kind.name}', (tester) async {
+          await _pumpDemo(
+              tester, system, DemoClipCollectionScreen.pathFor(kind));
+          expect(
+              find.byKey(DemoClipCollectionScreen.cellKey(0)), findsOneWidget);
+          await _scrollDemoToEnd(tester);
+        });
+      }
 
       testWidgets('둘러보기 마이크레', (tester) async {
         await _pumpDemo(tester, system, '/demo');
