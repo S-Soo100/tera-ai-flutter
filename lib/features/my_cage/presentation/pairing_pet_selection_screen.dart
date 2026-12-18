@@ -11,6 +11,7 @@ import '../../my_pets/domain/pet.dart';
 import '../../my_pets/presentation/my_pets_providers.dart';
 import '../domain/redesign_management.dart';
 import 'device_management_controller.dart';
+import 'lcd_name_sync_providers.dart';
 import 'widgets/management_widgets.dart';
 
 /// Kept separate so the selection UI has a stable, easily overridden read
@@ -26,6 +27,7 @@ class PairingPetSelectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(redesignGroupRepositoryProvider);
+    final lcdSync = ref.watch(lcdNameSyncProvider);
     final inventory = ref.watch(managementInventoryProvider);
     final pets = ref.watch(pairingPetsProvider);
     return inventory.when(
@@ -43,10 +45,10 @@ class PairingPetSelectionScreen extends ConsumerWidget {
         }
         final draft = GroupEditDraft.existing(group, value);
         return ProviderScope(
-            key: ValueKey((repo, groupId)),
+            key: ValueKey((repo, lcdSync, groupId)),
             overrides: [
-              groupEditorControllerProvider
-                  .overrideWith((ref) => GroupEditorController(repo, draft)),
+              groupEditorControllerProvider.overrideWith((ref) =>
+                  GroupEditorController(repo, draft, lcdSync: lcdSync)),
             ],
             child: _PairingPetSelectionBody(
                 group: group, inventory: value, initial: draft, pets: pets));

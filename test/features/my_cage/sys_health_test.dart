@@ -19,6 +19,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/sys_health_widgets.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 const _cam = 'cam-1';
 const SysTarget _camT = (PairTargetKind.camera, _cam);
@@ -428,6 +429,7 @@ void main() {
                               kind: ManagementKind.camera, id: _cam),
                           name: camera.name)
                     ])),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) =>
                 RedesignGroupRepository(
                     loadRows: (_) async => [], rpc: (_, __) async => null)),
@@ -700,6 +702,7 @@ void main() {
                       key: ManagementKey(kind: ManagementKind.device, id: _dev),
                       name: '사육장 1')
                 ])),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) =>
                 RedesignGroupRepository(
                     loadRows: (_) async => [], rpc: (_, __) async => null)),

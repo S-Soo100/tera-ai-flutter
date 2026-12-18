@@ -15,6 +15,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_management_control
 import 'package:vivanaut/features/my_cage/presentation/device_management_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/group_editor_screen.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 class _Translations extends AssetLoader {
   const _Translations();
@@ -105,6 +106,7 @@ void main() {
                   overrides: [
                     managementInventoryProvider
                         .overrideWith((ref) async => inventory),
+                    fakeLcdNameSyncOverride(),
                     redesignGroupRepositoryProvider.overrideWith((ref) => repo),
                   ],
                   child: MaterialApp(

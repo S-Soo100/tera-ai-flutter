@@ -8,6 +8,7 @@ import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/pairing_pet_selection_screen.dart';
 import 'package:vivanaut/features/my_pets/domain/pet.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 void main() {
   final now = DateTime(2026, 9, 15);
@@ -56,6 +57,7 @@ void main() {
       VoidCallback? refresh}) async {
     await tester.pumpWidget(ProviderScope(overrides: [
       managementInventoryProvider.overrideWith((ref) async => value),
+      fakeLcdNameSyncOverride(),
       redesignGroupRepositoryProvider.overrideWith((ref) => repo),
       pairingPetsProvider.overrideWith((ref) => pets),
       managementMutationCompletedProvider.overrideWithValue(refresh ?? () {}),

@@ -107,6 +107,7 @@ import '../features/demo/support/tap_all.dart'
     show buildDemoTestRouter, tapDemoDock;
 import '../features/home/env_v4_screen_fixtures.dart';
 import '../helpers/inert_live_controller.dart';
+import '../helpers/fake_lcd_name_sync.dart';
 
 class _Strings extends AssetLoader {
   const _Strings();
@@ -738,6 +739,7 @@ void main() {
             overrides: [
               managementInventoryProvider
                   .overrideWith((ref) async => inventory),
+              fakeLcdNameSyncOverride(),
               redesignGroupRepositoryProvider.overrideWith((ref) =>
                   RedesignGroupRepository(
                       loadRows: (_) async => [], rpc: (_, __) async => null)),

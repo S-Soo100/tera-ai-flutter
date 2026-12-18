@@ -12,6 +12,7 @@ import '../domain/redesign_management.dart';
 import '../domain/sys_health.dart';
 import 'device_add_flow_controller.dart';
 import 'device_management_controller.dart';
+import 'lcd_name_sync_providers.dart';
 import 'group_editor_screen.dart';
 import 'widgets/sys_health_widgets.dart';
 import 'widgets/management_widgets.dart';
@@ -24,6 +25,7 @@ class DeviceDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(redesignGroupRepositoryProvider);
+    final lcdSync = ref.watch(lcdNameSyncProvider);
     return ref.watch(managementInventoryProvider).when(
         loading: () => const Scaffold(
             body: SafeArea(child: SkeletonCard(lineCount: 3, height: 200))),
@@ -40,10 +42,10 @@ class DeviceDetailScreen extends ConsumerWidget {
                 body: Center(child: Text('management_item_missing'.tr())));
           }
           return ProviderScope(
-              key: ValueKey((repo, kind, itemId)),
+              key: ValueKey((repo, lcdSync, kind, itemId)),
               overrides: [
-                deviceEditorControllerProvider
-                    .overrideWith((ref) => DeviceEditorController(repo, item)),
+                deviceEditorControllerProvider.overrideWith((ref) =>
+                    DeviceEditorController(repo, item, lcdSync: lcdSync)),
               ],
               child: _DeviceDetailBody(item: item, inventory: inventory));
         });

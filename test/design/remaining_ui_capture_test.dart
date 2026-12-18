@@ -75,6 +75,7 @@ import 'package:vivanaut/features/my_pets/presentation/widgets/pet_form_screen.d
 import 'package:vivanaut/features/wiki/domain/morph_genetics.dart';
 import 'package:vivanaut/features/wiki/presentation/wiki_providers.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
+import '../helpers/fake_lcd_name_sync.dart';
 
 const _outDir = '/private/tmp/remaining-after';
 
@@ -369,6 +370,7 @@ void main() {
         .pumpWidget(shell(boundary, const DeviceManagementScreen(), overrides: [
       managementInventoryProvider.overrideWith(
           (ref) async => ManagementInventory(groups: [], items: [])),
+      fakeLcdNameSyncOverride(),
       redesignGroupRepositoryProvider.overrideWith((ref) =>
           RedesignGroupRepository(
               loadRows: (_) async => [], rpc: (_, __) async => null)),
@@ -691,6 +693,7 @@ void main() {
           overrides: [
             managementInventoryProvider
                 .overrideWith((ref) async => inventory(count)),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) =>
                 RedesignGroupRepository(
                     loadRows: (_) async => [], rpc: (_, __) async => null)),

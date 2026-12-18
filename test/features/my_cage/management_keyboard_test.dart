@@ -16,6 +16,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_management_control
 import 'package:vivanaut/features/my_cage/presentation/group_editor_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/device_setting_sheet.dart';
 import 'package:vivanaut/features/my_pets/presentation/widgets/event_timeline.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 class _Strings extends AssetLoader {
   const _Strings();
@@ -51,6 +52,7 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
                   overrides: [
                     managementInventoryProvider
                         .overrideWith((ref) async => _inventory),
+                    fakeLcdNameSyncOverride(),
                     redesignGroupRepositoryProvider.overrideWith((ref) =>
                         RedesignGroupRepository(
                             loadRows: (_) async => [],
