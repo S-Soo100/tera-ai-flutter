@@ -8,23 +8,24 @@ import '../../../shared/widgets/glass_dock.dart';
 import '../../../shared/widgets/glass_tab_shell.dart';
 import '../../my_cage/presentation/widgets/clip_grid.dart';
 import '../domain/demo_media.dart';
+import 'demo_clip_collection_screen.dart';
 import 'demo_clip_player_screen.dart';
-import 'demo_notice.dart';
 import 'demo_shell.dart';
 import 'widgets/demo_live_loop.dart';
 
 /// 둘러보기 카메라 탭 — 실제 카메라 탭(`CrecamScreen`, Figma 668:427)과 같은
 /// 세로 단일 스크롤 순서: 헤더 → 라이브(반복 영상) → 입구 카드 2개(하이라이트·
-/// 북마크, 누르면 가입 유도) → 3열 클립 그리드([ClipGrid]).
+/// 북마크, 누르면 데모 [DemoClipCollectionScreen]) → 3열 클립 그리드([ClipGrid]).
 ///
 /// 실제 화면은 provider·Repository를 읽어 쓸 수 없어 틀만 복제한다(계획서
-/// Task 6). 데모 영상에는 촬영 시각이 없어 시간 머리줄(오후 N시·날짜)과
-/// 기간 설정·영상 선택 버튼은 두지 않는다 — 시각을 지어내지 않는다.
+/// Task 6). 촬영 시각은 북마크 머리에만 쓰고, 카메라 탭 그리드는 시간
+/// 머리줄(오후 N시·날짜) 없이 최신순이다. 기간 설정·영상 선택 버튼은 두지
+/// 않는다.
 class DemoCameraTab extends StatelessWidget {
-  const DemoCameraTab({super.key, this.clips = DemoMedia.clips});
-
-  /// 그릴 클립(기본은 번들 [DemoMedia.clips]). 비면 실제 앱의 빈 목록 문구.
-  final List<({String video, String thumb})> clips;
+  /// 그리는 클립은 늘 [DemoMedia.clips]다 — 칸이 여는 `/demo/clip/:index`도
+  /// 같은 목록을 읽으므로 다른 목록을 받지 않는다. 비면 실제 앱의 빈 목록
+  /// 문구([DemoEmptyClips]).
+  const DemoCameraTab({super.key});
 
   static const highlightCardKey = Key('demo_camera_entry_highlights');
   static const bookmarkCardKey = Key('demo_camera_entry_bookmarks');
@@ -64,14 +65,16 @@ class DemoCameraTab extends StatelessWidget {
                     const SizedBox(height: _sectionGap),
                     const _DemoEntryCards(),
                     const SizedBox(height: _sectionGap),
-                    if (clips.isEmpty)
-                      const _DemoEmptyClips()
+                    if (DemoMedia.clips.isEmpty)
+                      const DemoEmptyClips()
                     else
                       ClipGrid<int>(
-                        items: [for (var i = 0; i < clips.length; i++) i],
-                        cellBuilder: (i) => _DemoClipCell(
+                        items: [
+                          for (var i = 0; i < DemoMedia.clips.length; i++) i
+                        ],
+                        cellBuilder: (i) => DemoClipThumbCell(
                           key: clipKey(i),
-                          thumb: clips[i].thumb,
+                          thumb: DemoMedia.clips[i].thumb,
                           onTap: () =>
                               context.push(DemoClipPlayerScreen.pathFor(i)),
                         ),
@@ -88,8 +91,13 @@ class DemoCameraTab extends StatelessWidget {
   }
 }
 
-/// 실제 입구 카드 두 장(하이라이트·북마크). 데모에는 두 목록이 없어 부제는
-/// 실제 앱의 '없음' 문구이고, 누르면 가입 유도 모달을 연다.
+/// 실제 입구 카드 두 장(하이라이트·북마크). 누르면 데모 하이라이트·북마크
+/// 화면([DemoClipCollectionScreen])을 연다.
+///
+/// 부제(계획서 2026-12-17-demo-clips 선택지 5A): 하이라이트는 '새 하이라이트'
+/// (실제는 안 본 묶음이 있을 때만 뜨지만 데모는 늘 뜬다), 북마크는 '업데이트
+/// 정보 없음' — 실제 부제는 북마크한 시각 기준인데 데모엔 그 시각이 없어
+/// 지어내지 않는다.
 class _DemoEntryCards extends StatelessWidget {
   const _DemoEntryCards();
 
@@ -102,8 +110,9 @@ class _DemoEntryCards extends StatelessWidget {
             key: DemoCameraTab.highlightCardKey,
             iconAsset: FigmaIcons.cardsStar,
             title: 'crecam_home_highlights'.tr(),
-            subtitle: 'crecam_update_unknown'.tr(),
-            onTap: () => showDemoSignupModal(context),
+            subtitle: 'crecam_highlights_new'.tr(),
+            onTap: () => context.push(
+                DemoClipCollectionScreen.pathFor(DemoCollection.highlights)),
           ),
         ),
         const SizedBox(width: 8),
@@ -112,8 +121,9 @@ class _DemoEntryCards extends StatelessWidget {
             key: DemoCameraTab.bookmarkCardKey,
             iconAsset: FigmaIcons.bookmarkCheck,
             title: 'crecam_home_bookmarks'.tr(),
-            subtitle: 'crecam_home_no_updates'.tr(),
-            onTap: () => showDemoSignupModal(context),
+            subtitle: 'crecam_update_unknown'.tr(),
+            onTap: () => context.push(
+                DemoClipCollectionScreen.pathFor(DemoCollection.bookmarks)),
           ),
         ),
       ],
@@ -212,9 +222,10 @@ class _DemoEntryCard extends StatelessWidget {
 }
 
 /// 클립 칸 — 번들 썸네일. 읽지 못하면 실제 `ClipThumbFallback`과 같은 면 +
-/// 가운데 아이콘.
-class _DemoClipCell extends StatelessWidget {
-  const _DemoClipCell({super.key, required this.thumb, required this.onTap});
+/// 가운데 아이콘. 카메라 탭과 데모 하이라이트 그리드가 같이 쓴다.
+class DemoClipThumbCell extends StatelessWidget {
+  const DemoClipThumbCell(
+      {super.key, required this.thumb, required this.onTap});
 
   final String thumb;
   final VoidCallback onTap;
@@ -244,8 +255,8 @@ class DemoClipThumbFallback extends StatelessWidget {
     return ColoredBox(
       color: glass.overlayFaint,
       child: Center(
-        child: Icon(Icons.videocam_rounded,
-            size: 20, color: glass.textTertiary),
+        child:
+            Icon(Icons.videocam_rounded, size: 20, color: glass.textTertiary),
       ),
     );
   }
@@ -253,8 +264,8 @@ class DemoClipThumbFallback extends StatelessWidget {
 
 /// 실제 카메라 탭의 빈 목록(카메라는 있고 영상이 없을 때) — 위아래 32 여백의
 /// 가운데 단문.
-class _DemoEmptyClips extends StatelessWidget {
-  const _DemoEmptyClips();
+class DemoEmptyClips extends StatelessWidget {
+  const DemoEmptyClips({super.key});
 
   @override
   Widget build(BuildContext context) {

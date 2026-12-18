@@ -16,3 +16,15 @@ String formatAmPmTime(DateTime at) {
     namedArgs: {'h': '$h12', 'm': at.minute.toString().padLeft(2, '0')},
   );
 }
+
+/// 클립 머리 `2026. 08. 12 · 오전 12:50` — 어순·구분 기호는 l10n 키
+/// (`clip_stamp_fmt`)에 둔다. 둘러보기 북마크가 쓴다. 실제 북마크 화면
+/// (`bookmarks_screen.dart` `_headerLabel`)은 아직 같은 모양을 직접 만든다 —
+/// 그 테스트가 l10n 없이 날짜 글자로 카드를 구분하므로, 옮길 때 테스트도 함께
+/// 고친다.
+String formatClipStamp(DateTime at) => 'clip_stamp_fmt'.tr(namedArgs: {
+      'y': '${at.year}',
+      'mo': at.month.toString().padLeft(2, '0'),
+      'd': at.day.toString().padLeft(2, '0'),
+      'time': formatAmPmTime(at),
+    });

@@ -1384,6 +1384,7 @@
   "crecam_home_load_failed": "불러오기 실패",
   "time_am_fmt": "오전 {h}:{m}",
   "time_pm_fmt": "오후 {h}:{m}",
+  "clip_stamp_fmt": "{y}. {mo}. {d} · {time}",
   "env_value_realtime": "실시간",
   "env_value_daily_mean": "일평균",
   "env_average_unavailable": "평균 데이터 준비 중",
