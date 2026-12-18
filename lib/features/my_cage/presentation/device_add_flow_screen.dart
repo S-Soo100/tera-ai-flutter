@@ -20,6 +20,7 @@ import 'device_add_flow_controller.dart';
 import 'widgets/link_confirm_screen.dart';
 import '../data/redesign_group_repository.dart';
 import 'device_management_controller.dart';
+import 'lcd_name_sync_providers.dart';
 import 'management_colors.dart';
 import 'widgets/management_widgets.dart';
 
@@ -196,10 +197,19 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
                   : 'management_save_failed'.tr(),
               onPrimary: () async {
                 final repo = ref.read(redesignGroupRepositoryProvider);
+                final lcdSync = ref.read(lcdNameSyncProvider);
                 if (repo == null) {
                   throw const ManagementFailure('management_auth_changed');
                 }
                 await repo.saveGroup(draft, requestId: requestId);
+                // 사육장이 들어갔으면 저장 뒤 LCD를 그 그룹 이름에 맞춘다
+                // (2026-12-18 결정 2). 카메라만 합류하면 LCD는 그대로다.
+                // 기다리지 않는다 — 합류 결과·화면은 그대로다.
+                if (lcdNameChanges(draft, inventory)) {
+                  if (lcdDeviceOf(draft.members) case final device?) {
+                    unawaited(lcdSync.request(device, GroupOwner(group.id)));
+                  }
+                }
                 // 홈 사육 환경·기기 목록까지 갱신한다(인벤토리만 비우면 홈이
                 // 옛 구성을 계속 보인다).
                 ref.read(managementMutationCompletedProvider)();

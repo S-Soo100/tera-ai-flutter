@@ -16,6 +16,7 @@ import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 import 'device_add_flow_test.dart' show Gateway, device, camera;
 
 class _Translations extends AssetLoader {
@@ -338,6 +339,8 @@ void main() {
                   rpcCalls.add({'name': name, ...params});
                   return {'group_id': 'g1'};
                 })),
+        // 합류 뒤 LCD 맞추기 — 실제 것은 Supabase를 부른다.
+        fakeLcdNameSyncOverride(),
       ];
 
   Future<_Controller> pumpJoin(

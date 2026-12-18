@@ -35,6 +35,16 @@ final deviceAddAutoGroupProvider = Provider<DeviceAddAutoGroup>(
     (ref) =>
         (account, ids) async => throw StateError('Atomic grouping unavailable'),
     dependencies: const []);
+
+/// 사육장(사육 모듈) 하나만 새로 등록됐을 때 부른다 — `DeviceAddFlowRoute`가
+/// 안쪽 scope에서 바꿔 끼워 LCD를 그 기기 이름에 맞추라고 요청한다
+/// (2026-12-18 결정 4). 등록 흐름은 이 결과를 기다리지 않는다. 기본값은
+/// 아무것도 하지 않는다.
+typedef DeviceAddSingleDeviceRegistered = void Function(
+    String accountId, String deviceId);
+final deviceAddSingleDeviceRegisteredProvider =
+    Provider<DeviceAddSingleDeviceRegistered>((ref) => (account, id) {},
+        dependencies: const []);
 final knownDeviceStoreProvider =
     Provider<KnownDeviceStore>((ref) => const HiveKnownDeviceStore());
 final deviceWifiNameStoreProvider =
@@ -77,6 +87,7 @@ final deviceAddFlowProvider = StateNotifierProvider.autoDispose
   final credentials = WifiCredentialsStore();
   final group = ref.watch(deviceAddAutoGroupProvider);
   final completed = ref.watch(deviceAddCompletedProvider);
+  final singleDevice = ref.watch(deviceAddSingleDeviceRegisteredProvider);
   final gatewayFactory = ref.watch(deviceAddGatewayFactoryProvider);
   final freshToken = ref.watch(freshAccessTokenProvider);
   final known = ref.watch(knownDeviceStoreProvider);
@@ -102,6 +113,7 @@ final deviceAddFlowProvider = StateNotifierProvider.autoDispose
           credentials.saveRemember(value, accountId: account!),
       autoGroup: group,
       completed: completed,
+      singleDeviceRegistered: singleDevice,
       target: target,
       networkManage: networkManage,
       networkDevices: () => registration.networkDevices(account!),
@@ -142,6 +154,7 @@ final deviceAddFlowProvider = StateNotifierProvider.autoDispose
 }, dependencies: [
   deviceAddAutoGroupProvider,
   deviceAddCompletedProvider,
+  deviceAddSingleDeviceRegisteredProvider,
   deviceAddWifiTargetProvider,
   deviceAddNetworkManageProvider
 ]);
@@ -159,6 +172,7 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
       required Future<Map<String, String>> Function() readCredentials,
       required DeviceAddAutoGroup autoGroup,
       void Function()? completed,
+      DeviceAddSingleDeviceRegistered? singleDeviceRegistered,
       WifiChangeTarget? target,
       NetworkManageRequest? networkManage,
       Future<List<OwnedNetworkDevice>> Function()? networkDevices,
@@ -202,6 +216,7 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
         _read = readCredentials,
         _group = autoGroup,
         _completed = completed,
+        _singleDevice = singleDeviceRegistered,
         super(DeviceAddState(networkManage: networkManage != null)) {
     if (readRemember != null) unawaited(_loadRemember(readRemember));
     _scan = gateway.scanResults.listen((all) {
@@ -239,6 +254,7 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
   final Future<Map<String, String>> Function() _read;
   final DeviceAddAutoGroup _group;
   final void Function()? _completed;
+  final DeviceAddSingleDeviceRegistered? _singleDevice;
 
   @visibleForTesting
   DeviceAddAutoGroup get debugAutoGroup => _group;
@@ -660,6 +676,16 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
     final singleCamera =
         ids.length == 1 && ids.containsKey(PairTargetKind.camera);
     if (ids.length != 2 && !singleCamera) {
+      // 사육장 하나뿐이면 묶지 않고, LCD를 그 기기 이름에 맞추라고 Route에
+      // 알린다(2026-12-18). 판정 한 번에 한 번만 — 새로 확인된 기기 없이
+      // 다시 판정할 때(groupSettled가 이미 참) 또 부르지 않는다.
+      if (!state.groupSettled && ids.length == 1) {
+        if (ids[PairTargetKind.device] case final id?) {
+          try {
+            _singleDevice?.call(_account, id);
+          } catch (_) {/* LCD 맞추기는 등록 결과를 바꾸지 않는다. */}
+        }
+      }
       _settleGroup();
       return;
     }
