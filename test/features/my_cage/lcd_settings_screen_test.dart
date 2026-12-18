@@ -14,7 +14,9 @@ import 'package:vivanaut/features/my_cage/domain/lcd_screen_state.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/lcd_quiet_time_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/lcd_settings_screen.dart';
+import 'package:vivanaut/features/my_cage/presentation/lcd_name_sync_providers.dart';
 
+import '../../helpers/fake_lcd_name_sync.dart';
 import 'lcd_fixtures.dart';
 
 /// 그룹 밖 사육장 d1 하나.
@@ -32,6 +34,14 @@ final _night = DateTime.utc(2026, 11, 3, 14);
 
 const _quiet20to8 = LcdQuietWindow.defaults;
 const _quiet20to6 = LcdQuietWindow(startMinute: 20 * 60, endMinute: 6 * 60);
+
+/// `runOne` 호출을 기록한다.
+class _RunOneSync extends FakeLcdNameSync {
+  final runOnes = <String>[];
+
+  @override
+  Future<void> runOne(String deviceRowId) async => runOnes.add(deviceRowId);
+}
 
 class _Env {
   _Env();
@@ -506,17 +516,19 @@ void main() {
   });
 
   group('홈 줄 (HomeLcdRow)', () {
-    Future<void> pumpHome(WidgetTester tester, DeviceLinkStatus link) async {
+    Future<void> pumpHome(WidgetTester tester, DeviceLinkStatus link,
+        {Stream<DeviceLinkStatus?>? links, FakeLcdNameSync? sync}) async {
       final env = _Env();
       addTearDown(env.rows.close);
       await pumpLcdRouter(tester,
           initial: '/',
           home: const Scaffold(body: HomeLcdRow()),
           overrides: [
+            if (sync != null) lcdNameSyncProvider.overrideWith((ref) => sync),
             ...lcdOverrides(
                 repo: env.repo,
                 rows: env.rows,
-                link: Stream.value(link),
+                link: links ?? Stream.value(link),
                 now: _noon,
                 devices: const [lcdTestDevice]),
             currentSetProvider.overrideWith((ref) async => EnclosureSet(
@@ -540,6 +552,27 @@ void main() {
     testWidgets('구 펌웨어·허브도 줄은 보인다', (tester) async {
       await pumpHome(tester, lcdLink(support: LcdSupport.hub));
       expect(find.byKey(HomeLcdRow.rowKey), findsOneWidget);
+    });
+
+    testWidgets('보고 있는 기기가 꺼짐→켜짐이면 그 기기 LCD 맞추기를 한 번 돌린다',
+        (tester) async {
+      final links = StreamController<DeviceLinkStatus?>();
+      addTearDown(links.close);
+      final sync = _RunOneSync();
+      await pumpHome(tester, lcdLink(), links: links.stream, sync: sync);
+
+      links.add(lcdLink(online: false));
+      await tester.pump();
+      expect(sync.runOnes, isEmpty, reason: '꺼짐만으로는 돌리지 않는다');
+
+      links.add(lcdLink());
+      await tester.pump();
+      expect(sync.runOnes, [kLcdDevice]);
+
+      // 켜진 채 다시 와도 더 돌지 않는다.
+      links.add(lcdLink());
+      await tester.pump();
+      expect(sync.runOnes, [kLcdDevice]);
     });
 
     testWidgets('LCD 없는 허브면 줄을 숨긴다', (tester) async {

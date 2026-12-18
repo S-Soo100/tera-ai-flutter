@@ -52,8 +52,8 @@ class App extends ConsumerWidget {
             child: AppUpdateGate(
               router: router,
               child: FanTimerResyncObserver(
-                // 이름을 바꾼 뒤 LCD가 아직 못 따라온 사육장을 앱이 켜져 있는
-                // 동안(콜드 스타트·복귀·30초마다) 맞춘다. 로그아웃·둘러보기면
+                // 이름을 바꾼 뒤 LCD가 아직 못 따라온 사육장을 앱을 켤 때와
+                // 복귀할 때 맞춘다(주기 확인 없음). 로그아웃·둘러보기면
                 // 아무것도 하지 않는다.
                 child: LcdNameSyncObserver(
                   // 입력칸 바깥 탭 = 키보드 닫기(전 화면 공통).
