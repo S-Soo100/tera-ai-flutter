@@ -67,42 +67,26 @@ void main() {
     expect(sync.runs, 2);
   });
 
-  testWidgets('ticks every 30s only while pending', (tester) async {
+  testWidgets('does not poll while open, even when pending', (tester) async {
     final sync = await _mount(tester);
     expect(sync.runs, 1);
 
-    // 대기열이 비어 있으면 tick이 와도 돌지 않는다.
-    await tester.pump(const Duration(seconds: 30));
-    expect(sync.runs, 1);
-
-    // 다른 화면에서 request로 대기열이 생기면 다음 tick에 돈다.
+    // 대기열이 있어도 떠 있는 동안 주기적으로 돌지 않는다(2026-12-18 사용자 결정).
     sync.pending = true;
-    await tester.pump(const Duration(seconds: 29));
+    await tester.pump(const Duration(minutes: 10));
     expect(sync.runs, 1);
-    await tester.pump(const Duration(seconds: 1));
-    expect(sync.runs, 2);
-    await tester.pump(const Duration(seconds: 30));
-    expect(sync.runs, 3);
 
-    // 백그라운드에서는 돌지 않는다.
+    // 복귀하면 한 번 돈다.
     _toBackground(tester);
-    await tester.pump(const Duration(seconds: 90));
-    expect(sync.runs, 3);
-
-    // 복귀하면 한 번 돌고 tick이 다시 이어진다.
+    await tester.pump();
     _toForeground(tester);
     await tester.pump();
-    expect(sync.runs, 4);
-    await tester.pump(const Duration(seconds: 30));
-    expect(sync.runs, 5);
-
-    // 대기열이 비면 tick은 다시 아무것도 하지 않는다.
-    sync.pending = false;
-    await tester.pump(const Duration(seconds: 60));
-    expect(sync.runs, 5);
+    expect(sync.runs, 2);
+    await tester.pump(const Duration(minutes: 10));
+    expect(sync.runs, 2);
   });
 
-  testWidgets('stops timer on dispose', (tester) async {
+  testWidgets('leaves no timer after dispose', (tester) async {
     final sync = await _mount(tester);
     sync.pending = true;
 
