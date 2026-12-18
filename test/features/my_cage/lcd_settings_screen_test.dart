@@ -11,10 +11,18 @@ import 'package:vivanaut/features/home/presentation/routine_settings_screen.dart
 import 'package:vivanaut/features/my_cage/domain/device.dart';
 import 'package:vivanaut/features/my_cage/domain/enclosure.dart';
 import 'package:vivanaut/features/my_cage/domain/lcd_screen_state.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/lcd_quiet_time_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/lcd_settings_screen.dart';
 
 import 'lcd_fixtures.dart';
+
+/// 그룹 밖 사육장 d1 하나.
+final _ungrouped = ManagementInventory(groups: const [], items: const [
+  ManagementItem(
+      key: ManagementKey(kind: ManagementKind.device, id: kLcdDevice),
+      name: '사육장 1')
+]);
 
 /// 정오 KST(꺼짐 예약 밖).
 final _noon = DateTime.utc(2026, 11, 3, 3);
@@ -40,6 +48,7 @@ Future<_Env> _pump(
   void Function(FakeLcdRepo repo)? setUp,
   LcdQuietWindow? remembered,
   bool settle = true,
+  ManagementInventory? inventory,
 }) async {
   final env = _Env();
   setUp?.call(env.repo);
@@ -53,7 +62,8 @@ Future<_Env> _pump(
           quietStore: env.store,
           online: online,
           now: now ?? _noon,
-          devices: const [lcdTestDevice]));
+          devices: const [lcdTestDevice],
+          inventory: inventory));
   addTearDown(env.rows.close);
   return env;
 }
@@ -456,16 +466,42 @@ void main() {
   });
 
   testWidgets('화면 표시 문구 줄 → 문구 화면, 안내 한 줄', (tester) async {
-    await _pump(tester, link: lcdLink());
+    await _pump(tester, link: lcdLink(), inventory: _ungrouped);
     await tester.tap(find.byKey(LcdSettingsScreen.textRowKey));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lcd_text_field')), findsOneWidget);
     expect(find.text('중복되지 않는 이름으로 설정해 주세요'), findsOneWidget);
+    // 2026-12-18부터 입력칸은 기기 ID가 아니라 사육장 이름으로 채운다.
     expect(
         tester
             .widget<TextField>(find.byKey(const Key('lcd_text_field')))
             .controller!
             .text,
+        '사육장 1');
+  });
+
+  testWidgets('settings row shows name', (tester) async {
+    // 그룹 안 사육장 — 이름은 그룹 이름(홈 제목 = LCD 문구).
+    await _pump(tester,
+        link: lcdLink(),
+        inventory: ManagementInventory(groups: const [
+          ManagementGroup(id: 'g1', name: '거실 사육장')
+        ], items: const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.device, id: kLcdDevice),
+              name: '사육장 1',
+              groupId: 'g1')
+        ]));
+    expect(
+        tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
+        '거실 사육장');
+    expect(find.text('viva-iot-0001'), findsNothing);
+  });
+
+  testWidgets('이름을 모르면 문구 줄은 지금 표시(기기 ID)로 대신한다', (tester) async {
+    await _pump(tester, link: lcdLink());
+    expect(
+        tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
         'viva-iot-0001');
   });
 

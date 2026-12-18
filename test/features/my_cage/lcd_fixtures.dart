@@ -18,6 +18,9 @@ import 'package:vivanaut/features/my_cage/data/lcd_text_store.dart';
 import 'package:vivanaut/features/my_cage/domain/device.dart';
 import 'package:vivanaut/features/my_cage/domain/lcd_screen_state.dart';
 import 'package:vivanaut/features/my_cage/domain/lcd_text.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
+import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart'
+    show managementInventoryProvider;
 import 'package:vivanaut/features/my_cage/presentation/lcd_screen_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/sys_health_controllers.dart'
     show commandRowProvider;
@@ -215,7 +218,8 @@ DeviceLinkStatus lcdLink({
     );
 
 /// 모듈 화면 설정 provider 대역. [link]가 실시간 기기 행, [refresh]는 진입 시
-/// 재조회(기본: 같은 값).
+/// 재조회(기본: 같은 값). [inventory]는 사육장 이름(2026-12-18 — 문구 줄
+/// 값)이고, 없으면 불러오는 중으로 둔다(이름을 모를 때의 대체 표시).
 List<Override> lcdOverrides({
   required FakeLcdRepo repo,
   required CommandRows rows,
@@ -227,8 +231,12 @@ List<Override> lcdOverrides({
   DateTime? now,
   DateTime Function()? clock,
   List<Device> devices = const [],
+  ManagementInventory? inventory,
 }) =>
     [
+      managementInventoryProvider.overrideWith((ref) => inventory == null
+          ? Completer<ManagementInventory>().future
+          : Future.value(inventory)),
       lcdRepositoryProvider.overrideWithValue(repo),
       commandRowProvider.overrideWith((ref, id) => rows.of(id).stream),
       deviceLinkStatusProvider.overrideWith((ref, id) => link),

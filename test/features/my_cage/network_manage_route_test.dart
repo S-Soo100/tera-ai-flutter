@@ -16,6 +16,7 @@ import 'package:vivanaut/features/my_cage/domain/pair_target_kind.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 import '../notification/notification_repository_test.dart' show notificationUser;
 import 'device_add_flow_screen_test.dart' show Translations;
 import 'device_add_flow_test.dart' show Gateway;
@@ -131,6 +132,8 @@ void main() {
                           .overrideWith((ref) => server.repository()),
                       managementMutationCompletedProvider
                           .overrideWithValue(() {}),
+                      // Route의 등록 뒤 LCD 맞추기 — 실제 것은 Supabase를 부른다.
+                      fakeLcdNameSyncOverride(),
                     ],
                     child: MaterialApp.router(
                         theme: AppTheme.light,

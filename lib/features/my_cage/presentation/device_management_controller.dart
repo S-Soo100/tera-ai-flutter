@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:uuid/uuid.dart';
 import '../../../core/network/terra_rest_client.dart';
 import '../../../core/supabase/supabase_provider.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../data/lcd_name_sync.dart';
 import '../data/redesign_group_repository.dart';
 import '../domain/redesign_management.dart';
 import '../../my_pets/presentation/my_pets_providers.dart';
@@ -51,8 +54,12 @@ final deviceEditorControllerProvider =
             'DeviceEditorController must be scoped by DeviceDetailScreen'));
 
 class GroupEditorController extends StateNotifier<GroupEditDraft> {
-  GroupEditorController(this._repo, GroupEditDraft draft) : super(draft);
+  GroupEditorController(this._repo, GroupEditDraft draft,
+      {required LcdNameSync lcdSync})
+      : _lcdSync = lcdSync,
+        super(draft);
   final RedesignGroupRepository _repo;
+  final LcdNameSync _lcdSync;
   String? _requestId;
   String? _deleteRequestId;
   void name(String value) {
@@ -121,9 +128,12 @@ class GroupEditorController extends StateNotifier<GroupEditDraft> {
       return false;
     }
     state = state.copy(saving: true);
+    final draft = state;
     try {
-      final id = await _repo.saveGroup(state,
+      final id = await _repo.saveGroup(draft,
           requestId: _requestId ??= const Uuid().v4());
+      // 화면을 떠났어도(mounted false) 이름은 저장됐으니 LCD는 맞춘다.
+      _queueLcd(draft, inventory, id);
       if (!mounted) return false;
       state = state.copy(saving: false, savedGroupId: id, finished: true);
       return true;
@@ -138,12 +148,24 @@ class GroupEditorController extends StateNotifier<GroupEditDraft> {
       return false;
     }
   }
+
+  /// 저장이 LCD에 보이는 이름을 바꿨고 그룹에 사육장 행이 있으면 LCD 맞추기를
+  /// 요청한다. 결과를 기다리지 않는다(저장 결과·안내는 그대로, D5·D7).
+  void _queueLcd(
+      GroupEditDraft draft, ManagementInventory inventory, String groupId) {
+    final deviceRowId = lcdDeviceOf(draft.members);
+    if (deviceRowId == null || !lcdNameChanges(draft, inventory)) return;
+    unawaited(_lcdSync.request(deviceRowId, GroupOwner(groupId)));
+  }
 }
 
 class DeviceEditorController extends StateNotifier<DeviceEditDraft> {
-  DeviceEditorController(this._repo, this.item)
-      : super(DeviceEditDraft(name: item.name));
+  DeviceEditorController(this._repo, this.item,
+      {required LcdNameSync lcdSync})
+      : _lcdSync = lcdSync,
+        super(DeviceEditDraft(name: item.name));
   final RedesignGroupRepository _repo;
+  final LcdNameSync _lcdSync;
   final ManagementItem item;
   final _requestIds = <String, String>{};
   void renameDraft(String value) {
@@ -159,7 +181,19 @@ class DeviceEditorController extends StateNotifier<DeviceEditDraft> {
       state = DeviceEditDraft(name: state.name, nameErrorKey: error);
       return false;
     }
-    return _run(() => _repo.rename(item.key, state.name));
+    return _run(() async {
+      await _repo.rename(item.key, state.name);
+      _queueLcd();
+    });
+  }
+
+  /// 그룹 밖 항목만 홈 이름 = LCD 문구다. 그룹 안이면 그룹 이름이 LCD라
+  /// 요청하지 않는다. 허브 카메라 행은 짝 사육장 행의 LCD를 맞춘다.
+  void _queueLcd() {
+    if (item.groupId != null) return;
+    final deviceRowId = lcdDeviceForItem(item);
+    if (deviceRowId == null) return;
+    unawaited(_lcdSync.request(deviceRowId, ItemOwner(item.key)));
   }
 
   Future<bool> removeFromGroup(String groupId) => _run(() => _repo.removeMember(

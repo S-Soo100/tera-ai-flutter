@@ -11,6 +11,7 @@ import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/device_add_flow.dart';
 import 'package:vivanaut/features/my_cage/domain/network_manage.dart';
 import 'package:vivanaut/features/my_cage/domain/pair_target_kind.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_route.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_screen.dart';
@@ -19,6 +20,7 @@ import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers
 import 'package:vivanaut/features/notification/data/push_messaging_service.dart';
 import 'package:vivanaut/features/notification/domain/push_consent_flow.dart';
 import 'package:vivanaut/features/notification/presentation/push_pre_popup.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 import '../notification/notification_repository_test.dart' show notificationUser;
 import 'device_add_flow_screen_test.dart' show Translations;
 import 'device_add_flow_test.dart' show Gateway, device, camera;
@@ -116,6 +118,20 @@ class FakeServer {
 
 /// 펌웨어가 PAIR_OK로 알려 준 하드웨어 id를 서버 행으로 확인한다. 확인하는
 /// 순간 행이 생긴다(기기가 스스로 /pair 한 결과를 흉내).
+/// LCD 맞추기 요청을 적을 때 그 순간까지의 그룹 저장 횟수도 함께 적는다
+/// — "저장 먼저, 요청은 그 뒤"를 확인한다.
+class RecordingLcdSync extends FakeLcdNameSync {
+  RecordingLcdSync(this.savesSoFar);
+  final int Function() savesSoFar;
+  final savesAtRequest = <int>[];
+
+  @override
+  Future<void> request(String deviceRowId, LcdNameOwner owner) {
+    savesAtRequest.add(savesSoFar());
+    return super.request(deviceRowId, owner);
+  }
+}
+
 class FakeRegistration implements DeviceAddRegistrationRepository {
   FakeRegistration(this.server);
   final FakeServer server;
@@ -167,6 +183,7 @@ void main() {
   late FakeServer server;
   late Gateway gateway;
   late int refreshes;
+  late RecordingLcdSync lcdSync;
   const flowKey = 'integration';
 
   setUp(() {
@@ -177,6 +194,9 @@ void main() {
       ..receipts['physical-b'] =
           const DeviceProvisionReceipt(wifiConnected: true, hardwareId: 'hw-c');
     refreshes = 0;
+    lcdSync = RecordingLcdSync(() => server.rpcCalls
+        .where((c) => c['name'] == 'redesign_save_group_v1')
+        .length);
   });
 
   Future<DeviceAddFlowController> pumpRoute(WidgetTester tester) async {
@@ -204,6 +224,7 @@ void main() {
                           .overrideWith((ref) => server.repository()),
                       managementMutationCompletedProvider
                           .overrideWithValue(() => refreshes++),
+                      fakeLcdNameSyncOverride(lcdSync),
                       // 알림 권한은 이미 허용 — 팝업 없이 결과 화면만 본다.
                       pushConsentFlowProvider.overrideWithValue(PushConsentFlow(
                         currentPermission: () async => PushPermission.authorized,
@@ -513,5 +534,89 @@ void main() {
     expect(find.text('device_add_group_error'.tr()), findsNothing);
     expect(find.byKey(const Key('device_add_continue_kind')), findsOneWidget);
     expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
+  });
+
+  // LCD를 이름에 맞추기(2026-12-18 결정 4): 묶기·등록은 그대로 하고, 저장이
+  // 끝난 뒤 LCD 맞추기를 요청한다. 요청은 기다리지 않는다.
+  testWidgets('auto group saves then queues group owner', (tester) async {
+    // 1) 사육장+카메라 동시 등록 — 새 그룹의 사육장 행.
+    var c = await pumpRoute(tester);
+    await addDevices(tester, c, [device, camera]);
+
+    expect(saves(), hasLength(1));
+    expect(lcdSync.requests, [('D-new', const GroupOwner('g-new-1'))]);
+    expect(lcdSync.savesAtRequest, [1], reason: '저장이 끝난 뒤 요청한다');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    // 2) 허브 + nano 사육장 — 그룹에 든 건 허브 사육장 행(D-hub)이다. 카메라
+    // 행(C-new)이나 함께 등록한 nano(D-new)로 요청하면 LCD가 안 맞는다.
+    server = FakeServer();
+    gateway = Gateway()
+      ..receipts['physical-a'] =
+          const DeviceProvisionReceipt(wifiConnected: true, hardwareId: 'hw-d')
+      ..receipts['physical-b'] =
+          const DeviceProvisionReceipt(wifiConnected: true, hardwareId: 'hw-c');
+    lcdSync.requests.clear();
+    lcdSync.savesAtRequest.clear();
+    hubRows();
+    c = await pumpRoute(tester);
+    await addDevices(tester, c, [device, camera]);
+
+    expect(saves(), hasLength(1));
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(lcdSync.requests, [('D-hub', const GroupOwner('g-new-1'))]);
+    expect(lcdSync.savesAtRequest, [1]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    // 3) 허브 하나만 — 짝 사육장 행.
+    server = FakeServer();
+    gateway = Gateway()
+      ..receipts['physical-b'] =
+          const DeviceProvisionReceipt(wifiConnected: true, hardwareId: 'hw-c');
+    lcdSync.requests.clear();
+    lcdSync.savesAtRequest.clear();
+    hubRows();
+    c = await pumpRoute(tester);
+    await addDevices(tester, c, [camera]);
+
+    expect(lcdSync.requests, [('D-hub', const GroupOwner('g-new-1'))]);
+    expect(lcdSync.savesAtRequest, [1]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('auto group save failure does not queue', (tester) async {
+    server.failNext = 1;
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [device, camera]);
+
+    expect(saves(), hasLength(1));
+    expect(stateOf(tester).groupError, isTrue);
+    expect(lcdSync.requests, isEmpty, reason: '묶기가 실패하면 요청하지 않는다');
+
+    // 다시 묶기가 성공하면 그때 요청한다.
+    await tester.tap(find.text('device_add_retry_group'.tr()));
+    await tester.pumpAndSettle();
+    expect(saves(), hasLength(2));
+    expect(lcdSync.requests, [('D-new', const GroupOwner('g-new-1'))]);
+    expect(lcdSync.savesAtRequest, [2]);
+  });
+
+  testWidgets('single nano registration queues device owner', (tester) async {
+    final c = await pumpRoute(tester);
+    await addDevices(tester, c, [device]);
+
+    expect(saves(), isEmpty, reason: '사육장 하나는 묶지 않는다(nano 흐름 그대로)');
+    expect(stateOf(tester).groupSettled, isTrue);
+    expect(lcdSync.requests, [
+      (
+        'D-new',
+        const ItemOwner(ManagementKey(kind: ManagementKind.device, id: 'D-new'))
+      )
+    ]);
+    // 결과 화면은 그대로다.
+    expect(find.byKey(const Key('device_add_continue_kind')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

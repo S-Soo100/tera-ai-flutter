@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
+
+import '../../helpers/fake_lcd_name_sync.dart';
 
 void main() {
   test('delete failure preserves members and retries the same atomic request',
@@ -25,7 +29,8 @@ void main() {
               const ManagementKey(kind: ManagementKind.camera, id: 'c'),
               const ManagementKey(kind: ManagementKind.pet, id: 'p'),
             },
-            step: GroupEditorStep.review));
+            step: GroupEditorStep.review),
+        lcdSync: FakeLcdNameSync());
     addTearDown(controller.dispose);
     expect(await controller.deleteGroup(), false);
     expect(controller.state.members.length, 2);
@@ -51,7 +56,8 @@ void main() {
                 throw const ManagementFailure('management_server_unsupported')),
         GroupEditDraft(name: '환경')
             .select(member, inventory)
-            .copy(step: GroupEditorStep.review));
+            .copy(step: GroupEditorStep.review),
+        lcdSync: FakeLcdNameSync());
     addTearDown(controller.dispose);
     expect(await controller.save(inventory), isFalse);
     expect(controller.state.name, '환경');
@@ -76,8 +82,10 @@ void main() {
           key: ManagementKey(kind: ManagementKind.camera, id: 'c'),
           name: 'camera'),
     ]);
-    final group = GroupEditorController(repo, GroupEditDraft(name: 'new'));
-    final device = DeviceEditorController(repo, inventory.items.last);
+    final group = GroupEditorController(repo, GroupEditDraft(name: 'new'),
+        lcdSync: FakeLcdNameSync());
+    final device = DeviceEditorController(repo, inventory.items.last,
+        lcdSync: FakeLcdNameSync());
     addTearDown(group.dispose);
     addTearDown(device.dispose);
     expect(await group.save(inventory), isFalse);
@@ -115,7 +123,8 @@ void main() {
                 calls.add(params);
                 return {'group_id': 'g'};
               }),
-          GroupEditDraft.existing(inventory.group('g')!, inventory));
+          GroupEditDraft.existing(inventory.group('g')!, inventory),
+          lcdSync: FakeLcdNameSync());
       addTearDown(controller.dispose);
       expect(await controller.save(inventory), isTrue);
       expect(calls, hasLength(1));
@@ -137,7 +146,8 @@ void main() {
             const ManagementKey(kind: ManagementKind.device, id: 'd1'),
             const ManagementKey(kind: ManagementKind.camera, id: 'c1'),
             const ManagementKey(kind: ManagementKind.camera, id: 'c2'),
-          }));
+          }),
+          lcdSync: FakeLcdNameSync());
       addTearDown(controller.dispose);
       expect(await controller.save(inventory), isFalse);
       expect(controller.state.errorKey, 'management_one_per_kind');
@@ -175,7 +185,8 @@ void main() {
                 calls.add((name, params));
                 return {'id': params['p_item_id']};
               }),
-          item(ManagementKind.camera, 'c1'));
+          item(ManagementKind.camera, 'c1'),
+          lcdSync: FakeLcdNameSync());
       addTearDown(controller.dispose);
       controller.renameDraft('허브 사육장');
       expect(await controller.save(inventory), isTrue);
@@ -195,7 +206,8 @@ void main() {
                 calls++;
                 return null;
               }),
-          item(ManagementKind.camera, 'c2'));
+          item(ManagementKind.camera, 'c2'),
+          lcdSync: FakeLcdNameSync());
       addTearDown(controller.dispose);
       controller.renameDraft('허브 사육장');
       expect(await controller.save(inventory), isFalse);
@@ -215,7 +227,8 @@ void main() {
                 return {'removed': true};
               },
               unlink: (kind, id, _) async => unlinks.add((kind, id))),
-          item(ManagementKind.camera, 'c1'));
+          item(ManagementKind.camera, 'c1'),
+          lcdSync: FakeLcdNameSync());
       addTearDown(controller.dispose);
       expect(await controller.removeFromGroup('g'), isTrue);
       expect(rpcCalls, hasLength(1));
@@ -224,6 +237,181 @@ void main() {
       expect(rpcCalls.single.$2['p_item_id'], 'c1');
       expect(await controller.unlink(), isTrue);
       expect(unlinks, [(ManagementKind.camera, 'c1')]);
+    });
+  });
+
+  group('lcd name sync', () {
+    const device = ManagementKey(kind: ManagementKind.device, id: 'd1');
+    const camera = ManagementKey(kind: ManagementKind.camera, id: 'c1');
+
+    RedesignGroupRepository saving(List<(String, Map<String, Object?>)> calls,
+            {Object? result}) =>
+        RedesignGroupRepository(
+            loadRows: (_) async => [],
+            rpc: (name, params) async {
+              calls.add((name, params));
+              return result;
+            });
+
+    test('group rename saves then queues', () async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: '1번 사육장')
+      ], items: const [
+        ManagementItem(key: device, name: '사육 모듈', groupId: 'g'),
+      ]);
+      final calls = <(String, Map<String, Object?>)>[];
+      final sync = FakeLcdNameSync();
+      final controller = GroupEditorController(
+          saving(calls, result: {'group_id': 'g'}),
+          GroupEditDraft.existing(inventory.group('g')!, inventory),
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      controller.name('누구네 집');
+      expect(await controller.save(inventory), isTrue);
+      expect(calls.single.$1, 'redesign_save_group_v1');
+      expect(calls.single.$2['p_name'], '누구네 집');
+      expect(sync.requests, [('d1', const GroupOwner('g'))]);
+      expect(controller.state.savedGroupId, 'g');
+      expect(controller.state.finished, isTrue);
+    });
+
+    test('hub group rename queues device row', () async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: '허브 그룹')
+      ], items: const [
+        ManagementItem(
+            key: device, name: '허브 1', groupId: 'g', pairedId: 'c1'),
+        ManagementItem(
+            key: camera, name: '허브 1', groupId: 'g', pairedId: 'd1'),
+      ]);
+      final calls = <(String, Map<String, Object?>)>[];
+      final sync = FakeLcdNameSync();
+      final controller = GroupEditorController(
+          saving(calls, result: {'group_id': 'g'}),
+          GroupEditDraft.existing(inventory.group('g')!, inventory),
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      controller.name('새 허브');
+      expect(await controller.save(inventory), isTrue);
+      // 카메라 행 id(c1)로 /lcd를 부르면 404 — 사육장 행으로 보낸다.
+      expect(sync.requests, [('d1', const GroupOwner('g'))]);
+    });
+
+    test('save failure does not queue', () async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: '1번 사육장')
+      ], items: const [
+        ManagementItem(key: device, name: '사육 모듈', groupId: 'g'),
+      ]);
+      final sync = FakeLcdNameSync();
+      final controller = GroupEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [],
+              rpc: (_, __) async => throw const ManagementFailure(
+                  'management_server_unsupported')),
+          GroupEditDraft.existing(inventory.group('g')!, inventory),
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      controller.name('누구네 집');
+      expect(await controller.save(inventory), isFalse);
+      expect(controller.state.errorKey, 'management_server_unsupported');
+      expect(sync.requests, isEmpty);
+    });
+
+    test('group save still queues after the editor is gone', () async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: '1번 사육장')
+      ], items: const [
+        ManagementItem(key: device, name: '사육 모듈', groupId: 'g'),
+      ]);
+      final reply = Completer<Object?>();
+      final sync = FakeLcdNameSync();
+      final controller = GroupEditorController(
+          RedesignGroupRepository(
+              loadRows: (_) async => [], rpc: (_, __) => reply.future),
+          GroupEditDraft.existing(inventory.group('g')!, inventory),
+          lcdSync: sync);
+      controller.name('누구네 집');
+      final saved = controller.save(inventory);
+      controller.dispose();
+      reply.complete({'group_id': 'g'});
+      expect(await saved, isFalse);
+      expect(sync.requests, [('d1', const GroupOwner('g'))]);
+    });
+
+    test('ungrouped hub rename queues paired device with camera owner',
+        () async {
+      final inventory = ManagementInventory(groups: const [], items: const [
+        ManagementItem(key: device, name: '허브 1', pairedId: 'c1'),
+        ManagementItem(key: camera, name: '허브 1', pairedId: 'd1'),
+      ]);
+      final calls = <(String, Map<String, Object?>)>[];
+      final sync = FakeLcdNameSync();
+      final controller = DeviceEditorController(
+          saving(calls, result: {'id': 'c1'}), inventory.item(camera)!,
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      // 이름이 그대로면 rename도 요청도 없다.
+      expect(await controller.save(inventory), isTrue);
+      expect(calls, isEmpty);
+      expect(sync.requests, isEmpty);
+      controller.renameDraft('거실 허브');
+      expect(await controller.save(inventory), isTrue);
+      expect(calls.single.$2['p_kind'], 'camera');
+      expect(calls.single.$2['p_item_id'], 'c1');
+      expect(sync.requests, [('d1', const ItemOwner(camera))]);
+    });
+
+    test('grouped device rename does not queue', () async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: '1번 사육장')
+      ], items: const [
+        ManagementItem(key: device, name: '사육 모듈', groupId: 'g'),
+      ]);
+      final calls = <(String, Map<String, Object?>)>[];
+      final sync = FakeLcdNameSync();
+      final controller = DeviceEditorController(
+          saving(calls, result: {'id': 'd1'}), inventory.item(device)!,
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      controller.renameDraft('새 모듈');
+      expect(await controller.save(inventory), isTrue);
+      expect(calls, hasLength(1));
+      expect(sync.requests, isEmpty);
+    });
+
+    test('new group without device does not queue', () async {
+      final inventory = ManagementInventory(groups: const [], items: const [
+        ManagementItem(key: camera, name: '카메라 1'),
+      ]);
+      final calls = <(String, Map<String, Object?>)>[];
+      final sync = FakeLcdNameSync();
+      final controller = GroupEditorController(
+          saving(calls, result: {'group_id': 'new-g'}),
+          GroupEditDraft(useDefaultName: true, name: '사육장 1')
+              .select(inventory.item(camera)!, inventory),
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      expect(await controller.save(inventory), isTrue);
+      expect(calls.single.$2['p_name'], isNull);
+      expect(sync.requests, isEmpty);
+    });
+
+    test('remove from group does not queue', () async {
+      final inventory = ManagementInventory(groups: const [
+        ManagementGroup(id: 'g', name: '1번 사육장')
+      ], items: const [
+        ManagementItem(key: device, name: '사육 모듈', groupId: 'g'),
+      ]);
+      final calls = <(String, Map<String, Object?>)>[];
+      final sync = FakeLcdNameSync();
+      final controller = DeviceEditorController(
+          saving(calls, result: {'removed': true}), inventory.item(device)!,
+          lcdSync: sync);
+      addTearDown(controller.dispose);
+      expect(await controller.removeFromGroup('g'), isTrue);
+      expect(calls.single.$1, 'redesign_remove_group_member_v1');
+      expect(sync.requests, isEmpty);
     });
   });
 }

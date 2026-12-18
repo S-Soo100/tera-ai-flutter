@@ -16,6 +16,7 @@ import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/pairing_pet_selection_screen.dart';
 import 'package:vivanaut/features/my_pets/domain/pet.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 class _PairingTranslations extends AssetLoader {
   const _PairingTranslations();
@@ -97,6 +98,7 @@ void main() {
                   overrides: [
                     managementInventoryProvider.overrideWith((ref) async =>
                         inventory(selected: selected, empty: empty)),
+                    fakeLcdNameSyncOverride(),
                     redesignGroupRepositoryProvider.overrideWith((ref) => repo),
                     pairingPetsProvider
                         .overrideWith((ref) => empty ? const [] : [pet]),

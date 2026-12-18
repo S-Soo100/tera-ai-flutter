@@ -1444,6 +1444,48 @@ void main() {
       expect(controller.state.groupSettled, isTrue);
     });
 
+    // LCD를 기기 이름에 맞추기(2026-12-18 결정 4): 사육장 하나만 새로
+    // 등록되면 Route가 넘긴 콜백을 한 번 부른다. 묶기 판정은 그대로다.
+    test('single device reports registration to route once', () async {
+      final reported = <(String, String)>[];
+      DeviceAddFlowController withReport() => DeviceAddFlowController(
+          gateway: gateway,
+          accountId: 'owner',
+          isCurrent: () => active,
+          token: () => 'jwt',
+          namePrefix: (c) => c.kind == PairTargetKind.device ? '사육장' : '카메라',
+          names: () async => [],
+          confirm: (kind, id) async => '${kind.name}-uuid',
+          saveCredentials: (ssid, password) async {},
+          readCredentials: () async => {},
+          autoGroup: (owner, ids) async {
+            calls.add(ids);
+            return 'group';
+          },
+          singleDeviceRegistered: (owner, id) => reported.add((owner, id)));
+      controller = withReport();
+      controller.select(device);
+      await controller.connect('home', 'password');
+      expect(reported, [('owner', 'device-uuid')]);
+      expect(calls, isEmpty);
+      expect(controller.state.groupSettled, isTrue);
+      // 새로 확인된 기기 없이 다시 판정해도 또 부르지 않는다.
+      await controller.recheckRegistration();
+      expect(reported, hasLength(1));
+      controller.dispose();
+
+      // 카메라만, 두 기기는 부르지 않는다.
+      controller = withReport();
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      controller.dispose();
+      controller = withReport();
+      controller.select(device);
+      controller.select(camera);
+      await controller.connect('home', 'password');
+      expect(reported, hasLength(1));
+    });
+
     test('두 기기 묶기 실패는 지금처럼 groupError, 판정은 끝난다', () async {
       controller = build((_) async => throw StateError('save failed'));
       controller.select(device);

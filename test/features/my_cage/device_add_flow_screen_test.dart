@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/features/auth/presentation/auth_providers.dart';
+import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/device_add_flow.dart';
 import 'package:vivanaut/features/my_cage/domain/pair_target_kind.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
@@ -19,6 +20,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_add_flow_screen.da
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 import 'device_add_flow_test.dart' show Gateway, device, camera;
 import 'network_manage_screen_fixtures.dart';
 
@@ -1119,7 +1121,8 @@ void main() {
   // 허브(2026-11-30): 카메라 하나만 등록됐어도 Route가 짝 사육장과 함께 새
   // 그룹으로 묶었으면(groupId) 허브 완료 화면 — 이어 추가·기존 연결 대신 도마뱀.
   Future<Controller> pumpFlow(WidgetTester tester, DeviceAddState initial,
-      {ManagementInventory? inventory}) async {
+      {ManagementInventory? inventory,
+      List<Override> extraOverrides = const []}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.reset);
@@ -1139,6 +1142,7 @@ void main() {
                       if (inventory != null)
                         managementInventoryProvider
                             .overrideWith((ref) async => inventory),
+                      ...extraOverrides,
                     ],
                     child: MaterialApp(
                         theme: AppTheme.light,
@@ -1435,5 +1439,102 @@ void main() {
     expect(find.byKey(const Key('device_add_link_existing')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  // 합류(2026-12-18 결정 2): 사육장이 그룹에 들어가면 저장 뒤 그 그룹 이름으로
+  // LCD를 맞춘다. 카메라만 들어가면 LCD는 그대로다.
+  group('합류 뒤 LCD 맞추기', () {
+    late List<Map<String, Object?>> rpcCalls;
+    late FakeLcdNameSync lcdSync;
+    late List<int> requestsAtSave;
+    List<Override> joinOverrides() => [
+          redesignGroupRepositoryProvider
+              .overrideWith((ref) => RedesignGroupRepository(
+                  loadRows: (_) async => const [],
+                  rpc: (name, params) async {
+                    rpcCalls.add({'name': name, ...params});
+                    requestsAtSave.add(lcdSync.requests.length);
+                    return {'group_id': params['p_group_id']};
+                  })),
+          managementMutationCompletedProvider.overrideWithValue(() {}),
+          fakeLcdNameSyncOverride(lcdSync),
+        ];
+    setUp(() {
+      rpcCalls = [];
+      lcdSync = FakeLcdNameSync();
+      requestsAtSave = [];
+    });
+
+    Future<void> settleAndJoin(
+        WidgetTester tester, Controller c, DeviceAddState settled) async {
+      c.emit(settled);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(join, findsOneWidget);
+      await tester.tap(join);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('module join saves then queues that group', (tester) async {
+      // 카메라만 있는 그룹 g2에 새 사육장 d-new가 합류한다.
+      final c = await pumpFlow(tester, connecting,
+          inventory: ManagementInventory(groups: const [
+            ManagementGroup(id: 'g2', name: '마뱀이네 집', number: 2),
+          ], items: const [
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'c2'),
+                name: '카메라 2',
+                groupId: 'g2'),
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.device, id: 'd-new'),
+                name: '사육장 2'),
+          ]),
+          extraOverrides: joinOverrides());
+      await settleAndJoin(
+          tester,
+          c,
+          const DeviceAddState(
+              step: DeviceAddStep.results,
+              ssid: 'home',
+              groupSettled: true,
+              results: {
+                'physical-a': DeviceAddResult(
+                    candidate: device,
+                    outcome: DeviceAddOutcome.registered,
+                    registeredId: 'd-new',
+                    registeredName: '사육장 2',
+                    wifiConnected: true)
+              }));
+
+      expect(rpcCalls, hasLength(1));
+      expect(rpcCalls.single['p_group_id'], 'g2');
+      expect(rpcCalls.single['p_device_id'], 'd-new');
+      expect(requestsAtSave, [0], reason: '저장할 때는 아직 요청 전');
+      expect(lcdSync.requests, [('d-new', const GroupOwner('g2'))]);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('camera join does not queue', (tester) async {
+      // 사육장 d1만 있는 그룹 g1에 새 카메라 c1이 합류한다 — LCD는 그대로.
+      final c = await pumpFlow(tester, connecting,
+          inventory: inventoryWith(const [
+            ManagementItem(
+                key: ManagementKey(kind: ManagementKind.camera, id: 'c1'),
+                name: '카메라 1'),
+          ]),
+          extraOverrides: joinOverrides());
+      await settleAndJoin(tester, c, results.copyWith(groupSettled: true));
+
+      expect(rpcCalls, hasLength(1));
+      expect(rpcCalls.single['p_group_id'], 'g1');
+      expect(rpcCalls.single['p_camera_id'], 'c1');
+      expect(lcdSync.requests, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
   });
 }
