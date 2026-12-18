@@ -156,12 +156,13 @@ class _LcdScreenState extends ConsumerState<_LcdScreen> {
   }
 
   void _fillOnce(ManagementInventory? inv) {
-    if (_filled || inv == null) return;
+    if (_filled) return;
+    // 불러오기 실패·주인 없음이면 다시 불러온 뒤 채운다.
+    final name = _targetOf(inv, widget.deviceId)?.name;
+    if (name == null) return;
     _filled = true;
     // 불러오는 동안 사용자가 먼저 입력했으면 덮지 않는다.
-    if (_text.text.isNotEmpty) return;
-    final name = _targetOf(inv, widget.deviceId)?.name;
-    if (name != null) _text.text = name;
+    if (_text.text.isEmpty) _text.text = name;
   }
 
   void _onTextChanged() {
@@ -180,8 +181,12 @@ class _LcdScreenState extends ConsumerState<_LcdScreen> {
     final glass = context.glass;
     final sending = ref.watch(_lcdSendingProvider(_identity));
     final last = ref.watch(lcdDisplayTextProvider(widget.deviceId));
-    final target = _targetOf(
-        ref.watch(managementInventoryProvider).valueOrNull, widget.deviceId);
+    final inventory = ref.watch(managementInventoryProvider);
+    final target = _targetOf(inventory.valueOrNull, widget.deviceId);
+    // 이름을 못 불러왔으면(실패, 또는 불러왔는데 이 기기의 이름 주인이 없음)
+    // 완료가 왜 꺼져 있는지 알리고 다시 불러오게 한다(2026-12-18 리뷰).
+    final loadFailed = !inventory.isLoading &&
+        (inventory.hasError || (inventory.hasValue && target == null));
     final typed = _text.text.trim();
     // 이름도 그대로고 LCD도 이미 그 이름이면 할 일이 없다. 기기가 꺼져
     // 있어도 이름은 저장한다(D3) — LCD는 켜진 걸 알아채면 대기열이 보낸다.
@@ -225,6 +230,27 @@ class _LcdScreenState extends ConsumerState<_LcdScreen> {
                               .copyWith(height: 19.09375 / 16)),
                       // 꺼짐 안내(lcd_offline_note)는 2026-12-18 D9로 숨겼다 —
                       // 꺼져 있어도 이름은 저장되고 LCD가 뒤따른다(D3).
+                      if (loadFailed) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                            key: const Key('lcd_name_load_failed'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                  child: Text('lcd_settings_load_failed'.tr(),
+                                      textAlign: TextAlign.center,
+                                      style: managementStyle(context,
+                                          size: 14,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error))),
+                              TextButton(
+                                  key: const Key('lcd_name_retry'),
+                                  onPressed: () => ref.invalidate(
+                                      managementInventoryProvider),
+                                  child: Text('retry'.tr())),
+                            ]),
+                      ],
                       const SizedBox(height: 16),
                       Container(
                           key: const Key('lcd_field'),
@@ -322,10 +348,10 @@ class _LcdScreenState extends ConsumerState<_LcdScreen> {
         ref.read(managementInventoryProvider).valueOrNull, widget.deviceId);
     if (target == null) return;
     final (:inventory, :owner, :name) = target;
-    // Controller의 프로그램 입력은 TextField formatter를 거치지 않는다.
-    // 저장 직전에도 화면 카운터와 같은 문자 단위로 상한을 적용한다.
-    final text =
-        _text.text.characters.take(_maxLcdTextLength).toString().trim();
+    // 자르지 않는다 — 10자 규칙 전에 만든 긴 이름을 그대로 두고 완료하면
+    // 이름은 건드리지 않고 LCD만 맞춘다. 바꾼 이름이 10자를 넘으면 아래
+    // 검증(management_name_length)이 막는다(2026-12-18 리뷰).
+    final text = _text.text.trim();
     final renamed = text != name.trim();
     if (renamed) {
       // 이름 규칙(10자·중복)은 완료할 때 스낵바로 알린다 — 입력칸 아래
@@ -354,8 +380,6 @@ class _LcdScreenState extends ConsumerState<_LcdScreen> {
     final lcdSync = ref.read(lcdNameSyncProvider);
     // 성공하면 화면이 닫힌다 — 그 뒤에 부를 콜백은 미리 잡아 둔다.
     final mutationCompleted = ref.read(managementMutationCompletedProvider);
-    final account = ref.read(lcdTextAccountProvider);
-    final store = ref.read(lcdTextStoreProvider);
     final pending = ref.read(lcdPendingProvider(widget.deviceId).notifier);
     final baseline = ref
         .read(deviceLinkStatusProvider(widget.deviceId))
@@ -390,12 +414,8 @@ class _LcdScreenState extends ConsumerState<_LcdScreen> {
         // 홈 "LCD 표시" 줄이 ACK 전 1~2초를 메우는 데 쓴다.
         pending.state =
             PendingLcdText(text, sentAt: clock.now(), baseline: baseline);
-        // 이름은 이미 저장됐다 — 이 폰 기록 실패로 실패를 띄우지 않는다.
-        if (account != null) {
-          try {
-            await store.save(account, widget.deviceId, text);
-          } catch (_) {}
-        }
+        // 이 폰 기록([LcdTextStore], "마지막으로 성공 전송한 문구")에는 쓰지
+        // 않는다 — 아직 LCD에 가지 않았을 수 있다(꺼짐, 2026-12-18 리뷰).
       },
       successKey: 'lcd_sent',
       failureKey: 'lcd_name_failed',

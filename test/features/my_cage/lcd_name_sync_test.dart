@@ -242,13 +242,57 @@ void main() {
     expect(h.entry!.attempts, 3);
     expect(h.entry!.nextAt, h.now.add(const Duration(minutes: 4)));
 
-    // 이름이 바뀌면 다음 시도 시각을 기다리지 않고 처음 간격부터.
+    // 이 폰에서 이름을 바꾸면 request가 항목을 새로 써서 다음 시도 시각을
+    // 기다리지 않고 처음 간격부터 보낸다.
     h.inv = _inventory(groupName: '도도네 집');
     h.now = h.now.add(const Duration(seconds: 10));
-    await h.sync.runAll();
+    await h.sync.request(_device, const GroupOwner(_group));
     expect(h.sent.last, (_device, '도도네 집'));
     expect(h.entry!.attempts, 1);
     expect(h.entry!.nextAt, h.now.add(const Duration(minutes: 1)));
+  });
+
+  test('name changed elsewhere waits for next try then restarts backoff',
+      () async {
+    final h = _Harness();
+    await h.sync.request(_device, const GroupOwner(_group));
+    h.now = h.now.add(const Duration(minutes: 1));
+    await h.sync.runAll();
+    expect(h.entry!.attempts, 2);
+
+    // 다른 폰에서 이름이 바뀌었다 — 다음 시도 시각 전에는 조회도 하지 않는다.
+    h.inv = _inventory(groupName: '도도네 집');
+    final probesBefore = h.probes.length;
+    final inventoryBefore = h.inventoryCalls;
+    h.now = h.now.add(const Duration(seconds: 10));
+    await h.sync.runAll();
+    expect(h.sent, hasLength(2));
+    expect(h.probes, hasLength(probesBefore));
+    expect(h.inventoryCalls, inventoryBefore);
+
+    h.now = h.now.add(const Duration(minutes: 2));
+    await h.sync.runAll();
+    expect(h.sent.last, (_device, '도도네 집'));
+    expect(h.entry!.attempts, 1);
+  });
+
+  test('offline entry does not load inventory', () async {
+    final h = _Harness()..online = false;
+    await h.sync.request(_device, const GroupOwner(_group));
+    for (var i = 0; i < 3; i++) {
+      h.now = h.now.add(const Duration(seconds: 30));
+      await h.sync.runAll();
+    }
+    expect(h.inventoryCalls, 0);
+    expect(h.sent, isEmpty);
+    expect(h.entry, isNotNull);
+  });
+
+  test('empty owner name drops entry without sending', () async {
+    final h = _Harness()..inv = _inventory(groupId: null, deviceName: '  ');
+    await h.sync.request(_device, const ItemOwner(_deviceKey));
+    expect(h.sent, isEmpty);
+    expect(h.entry, isNull);
   });
 
   test('send error keeps entry and schedules retry', () async {
