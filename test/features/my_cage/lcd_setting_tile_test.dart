@@ -314,7 +314,7 @@ void main() {
         ['rename:device:d1:재시도 문구', 'rename:device:d1:재시도 문구']);
   });
 
-  testWidgets('프로그램 입력도 공백 포함 10자까지만 저장한다', (tester) async {
+  testWidgets('10자를 넘긴 새 이름은 자르지 않고 막는다', (tester) async {
     final repo = _FakeLcdRepo();
     final management = _Management();
     await _pump(tester, repo, management: management);
@@ -328,8 +328,32 @@ void main() {
     await tester.tap(find.byKey(const Key('lcd_apply')));
     await tester.pumpAndSettle();
 
-    // 10자('1234 6789 ')까지 자른 뒤 앞뒤 공백을 뺀다(이름 규칙).
-    expect(management.calls, ['rename:device:d1:1234 6789']);
+    // 잘라서 몰래 저장하지 않는다 — 이름 규칙 문구를 보이고 저장하지 않는다.
+    expect(management.calls, isEmpty);
+    expect(management.sync.requests, isEmpty);
+    expect(find.text('management_name_length'), findsOneWidget);
+  });
+
+  testWidgets('10자 규칙 전의 긴 이름은 손대지 않고 완료하면 LCD만 맞춘다',
+      (tester) async {
+    final repo = _FakeLcdRepo();
+    final management = _Management(devices: [
+      {'id': 'd1', 'name': 'terra-cb7d7864'}
+    ]);
+    await _pump(tester, repo, management: management);
+    await tester.tap(find.byKey(_openKey));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('lcd_text_field')))
+            .controller!
+            .text,
+        'terra-cb7d7864');
+
+    await tester.tap(find.byKey(const Key('lcd_apply')));
+    await tester.pumpAndSettle();
+    expect(management.calls, isEmpty, reason: '이름을 잘라 저장하지 않는다');
+    expect(management.sync.requests, hasLength(1));
   });
 
   testWidgets('전송 중 연속 적용은 한 번만 보내고 입력을 잠근다', (tester) async {
@@ -538,7 +562,8 @@ void main() {
   });
 
   // 고객 문의(2026-10-06): LCD엔 바꾼 이름, 앱을 다시 켜면 기기 ID가 보였다.
-  testWidgets('앱을 다시 켜도 보낸 문구가 홈 줄과 입력칸에 남는다', (tester) async {
+  testWidgets('앱을 다시 켜면 입력칸은 이름, 홈 줄은 LCD가 확정한 것만 보인다',
+      (tester) async {
     final store = _MemoryLcdTextStore();
     final repo = _FakeLcdRepo();
     final management = _Management();
@@ -552,11 +577,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('도도네 집'), findsOneWidget, reason: '보낸 즉시 홈 줄 반영');
 
+    // 아직 LCD에 가지 않았을 수 있으니 "성공 전송" 기록에는 쓰지 않는다.
+    expect(store.load('u1', 'd1'), isNull);
+
     // 재시작 — provider 상태는 모두 새로 만들고 저장소(이름은 서버)만 남는다.
+    // LCD 확정이 없으니 홈 줄은 새 이름을 반영된 것처럼 보이지 않는다.
     await _pump(tester, repo,
         hardwareId: 'terra-cb7d7864', store: store, management: management);
-    expect(find.text('도도네 집'), findsOneWidget);
-    expect(find.text('terra-cb7d7864'), findsNothing);
+    expect(find.text('도도네 집'), findsNothing);
+    expect(find.text('terra-cb7d7864'), findsOneWidget);
 
     await tester.tap(find.byKey(_openKey));
     await tester.pumpAndSettle();
@@ -570,9 +599,35 @@ void main() {
         tester
             .widget<FilledButton>(find.byKey(const Key('lcd_apply')))
             .onPressed,
-        isNull,
-        reason: '수정 없음이면 완료 비활성');
+        isNotNull,
+        reason: 'LCD가 아직 이름과 다르니 다시 맞출 수 있다');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('이름을 못 불러오면 안내와 다시 불러오기를 보인다', (tester) async {
+    final repo = _FakeLcdRepo();
+    final management = _Management(devices: []);
+    await _pump(tester, repo, management: management);
+    await tester.tap(find.byKey(_openKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lcd_name_load_failed')), findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('lcd_apply')))
+            .onPressed,
+        isNull);
+
+    // 다시 불러와서 이름을 찾으면 안내가 사라지고 입력칸이 채워진다.
+    management.devices.add({'id': 'd1', 'name': _name});
+    await tester.tap(find.byKey(const Key('lcd_name_retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lcd_name_load_failed')), findsNothing);
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('lcd_text_field')))
+            .controller!
+            .text,
+        _name);
   });
 
   testWidgets('다른 계정에는 이전 계정이 보낸 문구가 보이지 않는다', (tester) async {

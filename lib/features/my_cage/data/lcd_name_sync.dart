@@ -15,15 +15,18 @@ typedef _InventoryLoader = Future<ManagementInventory> Function();
 /// 있을 때 **그 시점의 최신 이름**을 보낸다. 서버 확정 문구
 /// (`devices.lcd_text`)가 이름과 같아지면 지운다.
 ///
-/// 판정(한 항목):
+/// 판정(한 항목) — 서버 조회가 가벼운 것부터 한다(2026-12-18 리뷰: 대기
+/// 항목마다 30초마다 인벤토리 전체를 읽던 것을 고침):
 /// 1. 계정 없음(로그아웃·둘러보기) → 아무 함수도 부르지 않는다
-/// 2. 인벤토리의 지금 주인 ≠ 적힌 주인(빼기·그룹 삭제·이동) → 지움
-/// 3. 이름이 [LcdNameSyncEntry.lastSent]와 같고 [LcdNameSyncEntry.nextAt]이
-///    지금보다 뒤 → 건너뜀(이름이 바뀌었으면 간격을 처음으로)
-/// 4. 기기 행 없음·해제됨·LCD 없는 허브 → 지움
-/// 5. 확정 문구 == 이름(양쪽 trim) → 지움
-/// 6. 꺼짐 → 그대로 둠
-/// 7. 보냄 → attempts+1, 다음 시도 = 지금 + [retryInterval]. 보내기 실패도 같다
+/// 2. [LcdNameSyncEntry.nextAt]이 지금보다 뒤 → 건너뜀(조회 없음). 이 폰에서
+///    이름을 바꾸면 [request]가 항목을 새로 써서 바로 처리된다
+/// 3. 기기 행 없음·해제됨·LCD 없는 허브 → 지움(기기 한 행 조회)
+/// 4. 꺼짐 → 그대로 둠(인벤토리를 읽지 않는다)
+/// 5. 인벤토리의 지금 주인 ≠ 적힌 주인(빼기·그룹 삭제·이동)이거나 이름이
+///    비어 있음 → 지움
+/// 6. 확정 문구 == 이름(양쪽 trim) → 지움
+/// 7. 보냄 → attempts+1(이름이 [LcdNameSyncEntry.lastSent]와 다르면 1부터),
+///    다음 시도 = 지금 + [retryInterval]. 보내기 실패도 같다
 ///
 /// 인벤토리·기기 조회가 실패하면 항목을 그대로 둔다. 어떤 공개 메서드도
 /// 예외를 밖으로 내지 않는다.
@@ -136,20 +139,9 @@ class LcdNameSync {
     final entry = _store.load(account, id);
     if (entry == null) return;
 
-    final inv = await inventory();
-    if (_account() != account) return;
-
-    final owner = lcdNameOwnerOf(inv, id);
-    final name = ownerName(inv, entry.owner)?.trim();
-    if (owner != entry.owner || name == null) {
-      await _write(account, id, entry, null);
-      return;
-    }
-
-    final now = _now();
-    final sameName = entry.lastSent?.trim() == name;
+    // 다음 시도 시각 전이면 서버를 부르지 않는다.
     final nextAt = entry.nextAt;
-    if (sameName && nextAt != null && nextAt.isAfter(now)) return;
+    if (nextAt != null && nextAt.isAfter(_now())) return;
 
     final status = await _probe(id);
     if (_account() != account) return;
@@ -157,13 +149,27 @@ class LcdNameSync {
       await _write(account, id, entry, null);
       return;
     }
+    // 꺼져 있으면 인벤토리(여러 조회)를 읽지 않고 기다린다 — 켜진 걸 보면
+    // 그때 주인·이름을 확인한다.
+    if (!status.isOnline) return;
+
+    final inv = await inventory();
+    if (_account() != account) return;
+
+    final owner = lcdNameOwnerOf(inv, id);
+    final name = ownerName(inv, entry.owner)?.trim();
+    // 이름이 비어 있으면 LCD를 지우게 되므로 보내지 않는다.
+    if (owner != entry.owner || name == null || name.isEmpty) {
+      await _write(account, id, entry, null);
+      return;
+    }
     if (status.lcd.text?.trim() == name) {
       await _write(account, id, entry, null);
       return;
     }
-    if (!status.isOnline) return;
 
     // 이름이 바뀌었으면 간격을 처음부터.
+    final sameName = entry.lastSent?.trim() == name;
     final attempts = (sameName ? entry.attempts : 0) + 1;
     try {
       await _send(id, name);
