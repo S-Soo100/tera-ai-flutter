@@ -2,7 +2,7 @@
 
 > **구현 방식 (CAOF):** 이 계획을 task 단위로 구현한다. Critical 트랙(파일 4개 이상)이라 Implementer `flutter-dev` 분리(GATE 4). Steps use checkbox (`- [ ]`) syntax for tracking.
 > **개정 3(2026-12-18):** 사용자 결정 D1~D8로 "LCD 먼저, 확인되면 저장"(엄격 경로)을 버리고 **"이름 먼저 저장, LCD는 이 폰이 맞출 때까지 다시 보냄"** 한 경로로 바꿨다. 개정 2의 검수 지적(`2026-12-17-group-lcd-name-unify-review-final.md`) 가운데 엄격 경로·35초 ACK 대기에 관한 것은 대상이 없어졌고, 나머지(허브 대상 행, 카메라만 합류, 등록 흐름을 막지 않음, 필수 인자, Provider 위치, 기존 테스트 목록)는 유지한다.
-> **착수 보류:** 둘러보기(데모) TestFlight가 끝난 뒤 착수한다(2026-12-18 사용자 지시).
+> **구현 완료(2026-12-18):** 사용자 "구현해" 지시로 Task 2→1→3→4→5→6 순서로 구현했다. Task 6 Step 5(버전·CHANGELOG)는 Task 1 직후로 당겼다.
 
 **Goal:** 앱에 보이는 사육장 이름과 사육 모듈 LCD 문구를 하나의 이름으로 묶는다. 어느 쪽에서 고쳐도 이름은 바로 바뀌고, LCD는 기기가 받을 수 있을 때 이 폰이 맞춘다.
 
@@ -183,7 +183,7 @@
 - Must know: 계정 id는 `lcdTextAccountProvider`와 같은 값을 쓴다. 간격 표는 Global Constraints 그대로다.
 - Acceptance: `flutter test test/features/my_cage/lcd_name_sync_test.dart` PASS.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `request online sends owner name once`
   - `request offline keeps entry and sends nothing`
   - `comes online later sends latest owner name`(대기 중 이름이 바뀌면 최신 이름)
@@ -198,10 +198,10 @@
   - `no account does nothing`(probe·send 0회)
   - `runAll does not overlap`
   - `clearAll removes only sync keys`
-- [ ] **Step 2: 실패 확인** — 컴파일 실패.
-- [ ] **Step 3: 구현** — 위 시그니처대로. ko.json 키 1개 추가.
-- [ ] **Step 4: 통과 확인.**
-- [ ] **Step 5: 커밋** — `feat(lcd): 이름에 LCD를 맞추는 대기열`.
+- [x] **Step 2: 실패 확인** — 컴파일 실패.
+- [x] **Step 3: 구현** — 위 시그니처대로. ko.json 키 1개 추가.
+- [x] **Step 4: 통과 확인.**
+- [x] **Step 5: 커밋** — `feat(lcd): 이름에 LCD를 맞추는 대기열`.
 
 ### Task 2: 이름 주인 찾기 (도메인)
 
@@ -220,7 +220,7 @@
   - `bool lcdNameChanges(GroupEditDraft draft, ManagementInventory inventory)` — 새 그룹이면 사육장 키가 있을 때 true. 기존 그룹이면 이름이 원래와 다르거나 사육장 키가 새로 들어올 때 true. 카메라·도마뱀만 바뀌면 false.
 - Acceptance: 도메인 테스트 PASS.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `hub group member resolves device row`
   - `camera-only group has no lcd device`
   - `grouped device owner is group`
@@ -229,8 +229,8 @@
   - `adding device to existing group changes lcd`
   - `adding camera only does not change lcd`
   - `unchanged group does not change lcd`
-- [ ] **Step 2~4:** 실패 확인 → 구현 → PASS.
-- [ ] **Step 5: 커밋** — `feat(management): LCD 이름 주인 찾기`.
+- [x] **Step 2~4:** 실패 확인 → 구현 → PASS.
+- [x] **Step 5: 커밋** — `feat(management): LCD 이름 주인 찾기`.
 
 ### Task 3: 그룹·기기 편집 컨트롤러
 
@@ -254,7 +254,7 @@
   - `removeFromGroup`·`deleteGroup`은 바꾸지 않는다(결정 5).
 - Acceptance: 컨트롤러 테스트 PASS.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `group rename saves with explicit name then queues`
   - `hub group rename queues device row`
   - `save failure does not queue`
@@ -262,8 +262,8 @@
   - `grouped device rename does not queue`
   - `new group without device keeps server default name`(`explicitName == null`, 요청 0회)
   - `remove from group does not queue`
-- [ ] **Step 2~4:** 실패 확인 → 구현 → PASS.
-- [ ] **Step 5: 커밋** — `feat(management): 그룹·기기 이름을 바꾸면 LCD도 맞춘다`.
+- [x] **Step 2~4:** 실패 확인 → 구현 → PASS.
+- [x] **Step 5: 커밋** — `feat(management): 그룹·기기 이름을 바꾸면 LCD도 맞춘다`.
 
 ### Task 4: LCD 문구 화면 = 이름 편집
 
@@ -298,7 +298,7 @@
     - 기대값만 바꾸고, 테스트를 지워서 우회하지 않는다. 안내 문구 테스트(303-307행)는 바꾸지 않는다.
 - Acceptance: 두 테스트 파일 + `test/design/text_scale_overflow_test.dart` + `test/regression/redesign_baseline_guard_test.dart` PASS.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `field starts with display name`
   - `untouched name with different lcd queues only`(rename/saveGroup 0회, 요청 1회)
   - `counter shows N/10`
@@ -308,8 +308,8 @@
   - `offline still saves and shows lcd_sent`
   - `save failure shows lcd_name_failed and does not queue`
   - `settings row shows name`
-- [ ] **Step 2~4:** 실패 확인 → 구현과 기존 테스트 기대값 수정 → PASS.
-- [ ] **Step 5: 커밋** — `feat(lcd): LCD 문구 화면에서 사육장 이름을 함께 바꾼다`.
+- [x] **Step 2~4:** 실패 확인 → 구현과 기존 테스트 기대값 수정 → PASS.
+- [x] **Step 5: 커밋** — `feat(lcd): LCD 문구 화면에서 사육장 이름을 함께 바꾼다`.
 
 ### Task 5: 등록·합류
 
@@ -328,14 +328,14 @@
   - 요청은 기다리지 않고, 등록 결과·화면을 바꾸지 않는다.
 - Acceptance: 두 테스트 파일 PASS.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `auto group saves then queues group owner`(저장 먼저)
   - `auto group save failure does not queue`
   - `single nano registration queues device owner`
   - `module join saves then queues that group`
   - `camera join does not queue`
-- [ ] **Step 2~4:** 실패 확인 → 구현 → PASS.
-- [ ] **Step 5: 커밋** — `feat(device-add): 등록·합류 때 LCD를 이름에 맞춘다`.
+- [x] **Step 2~4:** 실패 확인 → 구현 → PASS.
+- [x] **Step 5: 커밋** — `feat(device-add): 등록·합류 때 LCD를 이름에 맞춘다`.
 
 ### Task 6: 앱 루트 처리기 + 문서·버전
 
@@ -352,13 +352,13 @@
 - Must know: 처리기는 `lcdNameSync.runAll()`만 부른다. 계정 판단은 `LcdNameSync` 안에 있다. 데모 격리 가드(`test/features/demo/`)를 고치지 않는다.
 - Acceptance: `flutter analyze` 에러 0, `flutter test` 전체 PASS.
 
-- [ ] **Step 1: 실패 테스트** — `runs once on start`, `runs on resume`, `ticks every 30s only while pending`, `stops timer on dispose`.
-- [ ] **Step 2~4:** 실패 확인 → 구현 → PASS.
-- [ ] **Step 5: 버전·CHANGELOG** — main보다 한 칸 위, `0.197.0+594` 이상. CHANGELOG "변경":
+- [x] **Step 1: 실패 테스트** — `runs once on start`, `runs on resume`, `ticks every 30s only while pending`, `stops timer on dispose`.
+- [x] **Step 2~4:** 실패 확인 → 구현 → PASS.
+- [x] **Step 5: 버전·CHANGELOG** — main보다 한 칸 위, `0.197.0+594` 이상. CHANGELOG "변경":
   - 사육장 이름과 LCD 문구가 하나로 묶임
   - 그룹·기기 이름이나 LCD 문구 어느 쪽에서 바꿔도 함께 바뀜. 사육 모듈이 꺼져 있으면 이름만 먼저 바뀌고, 켜진 뒤 앱을 열면 LCD가 따라옴
   - LCD 문구는 이름 규칙(10자, 다른 사육장과 같은 이름 금지)을 따름
   - 새로 등록한 사육 모듈의 LCD에는 앱 이름이 표시됨
   - 이미 다르게 써 둔 LCD는 다음에 이름을 고칠 때 맞춰짐
-- [ ] **Step 6: 검증** — `flutter analyze`, `flutter test` 실행.
-- [ ] **Step 7: 커밋** — `feat(lcd): 앱이 켜져 있는 동안 LCD 이름 맞추기 + 릴리스`.
+- [x] **Step 6: 검증** — `flutter analyze`, `flutter test` 실행.
+- [x] **Step 7: 커밋** — `feat(lcd): 앱이 켜져 있는 동안 LCD 이름 맞추기 + 릴리스`.
