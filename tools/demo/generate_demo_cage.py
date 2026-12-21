@@ -10,7 +10,7 @@
   - 새벽에 온도가 가장 낮고 오후에 가장 높다.
   - 저녁 분무 직후 습도가 80~95%로 튀고, 3시간 안에 60%대로 내려온 뒤
     다음 분무 전까지 서서히 마른다.
-  - 분무는 앱이 3초 명령을 몇 초 간격으로 이어 보낸 모양(3000ms × N)이다.
+  - 분무는 앱처럼 명령 한 번이고, 길이는 앱에서 고를 수 있는 3·5·9초다.
 - 범위: assets/data/care_info/crested-gecko.json(쿨존 21~24, 핫존 26~29,
   "27℃ 이상 지속 시 스트레스", 습도 60~80, "저녁 1회 집중 분무(80%+) →
   다음 분무 전 45~50%까지 건조")
@@ -29,6 +29,8 @@ KST = timezone(timedelta(hours=9))
 DAYS = 30
 BASE_DAY = datetime(2026, 11, 30, tzinfo=KST)  # 마지막 날(데모의 '오늘')
 SEED = 20261217
+# 분무 세기 1·2·3단계 → 앱 선택지(MistDuration) 3·5·9초.
+MIST_MS = {1: 3000, 2: 5000, 3: 9000}
 
 rng = random.Random(SEED)
 start = BASE_DAY - timedelta(days=DAYS - 1)
@@ -48,7 +50,7 @@ for d in range(DAYS):
         't_max': rng.uniform(25.5, 26.6),   # 오후 15시 무렵 최고
         'mist_at': day + timedelta(hours=20, minutes=rng.randint(5, 55),
                                    seconds=rng.randint(0, 59)),
-        'mist_n': rng.choice([2, 3, 3]),     # 3초 × N
+        'mist_n': rng.choice([2, 3, 3]),     # 분무 세기(MIST_MS)
         'peak': rng.uniform(86.0, 92.0),
         'dry_to': rng.uniform(49.0, 55.0),   # 다음 분무 직전 습도
         # 사흘에 한 번 아침 분무. 마지막 날('오늘')도 넣어 낮에 열어도 오늘
@@ -159,17 +161,14 @@ def cmd(at, action, payload=None, source='manual'):
 
 for info in days:
     if info['morning']:
-        for i in range(rng.choice([1, 2])):
-            cmd(info['morning_at'] + timedelta(seconds=5 * i), 'mist',
-                {'duration_ms': 3000})
+        cmd(info['morning_at'], 'mist',
+            {'duration_ms': MIST_MS[rng.choice([1, 2])]})
     if info['fan']:
         cmd(info['fan_at'], 'fan_on', {'duration_ms': 1800000})
         cmd(info['fan_at'] + timedelta(minutes=rng.randint(15, 25),
                                        seconds=rng.randint(0, 59)),
             'fan_off')
-    for i in range(info['mist_n']):
-        cmd(info['mist_at'] + timedelta(seconds=5 * i), 'mist',
-            {'duration_ms': 3000})
+    cmd(info['mist_at'], 'mist', {'duration_ms': MIST_MS[info['mist_n']]})
     if info['led']:
         cmd(info['led_at'], 'led_on', {'brightness': 60})
         cmd(info['led_at'] + timedelta(minutes=rng.randint(5, 15),

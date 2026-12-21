@@ -64,6 +64,39 @@ Future<void> _pump(WidgetTester tester, {LoginPrefsRepository? prefs}) async {
   await tester.pumpAndSettle();
 }
 
+/// 로그인에서 나갔다 돌아오는 흐름용 — 목적지는 빈 화면으로 둔다.
+Future<GoRouter> _pumpRouted(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(initialLocation: '/login', routes: [
+    GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+    GoRoute(
+        path: '/demo',
+        builder: (_, __) => const Scaffold(body: Text('demo-stub'))),
+    GoRoute(
+        path: '/signup',
+        builder: (_, __) => const Scaffold(body: Text('signup-stub'))),
+  ]);
+  addTearDown(router.dispose);
+  await tester.pumpWidget(ProviderScope(
+      overrides: [loginPrefsProvider.overrideWithValue(_Prefs())],
+      child: EasyLocalization(
+          supportedLocales: const [Locale('ko')],
+          startLocale: const Locale('ko'),
+          path: 'assets/l10n',
+          assetLoader: const _Strings(),
+          child: Builder(
+              builder: (c) => MaterialApp.router(
+                  theme: AppTheme.light,
+                  locale: c.locale,
+                  supportedLocales: c.supportedLocales,
+                  localizationsDelegates: c.localizationDelegates,
+                  routerConfig: router)))));
+  await tester.pumpAndSettle();
+  return router;
+}
+
 Rect _rect(WidgetTester tester, Finder f) => tester.getRect(f);
 
 void main() {
@@ -232,31 +265,7 @@ void main() {
 
   testWidgets('login shows browse below signup and pushes /demo',
       (tester) async {
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final router = GoRouter(initialLocation: '/login', routes: [
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(
-          path: '/demo',
-          builder: (_, __) => const Scaffold(body: Text('demo-stub'))),
-    ]);
-    addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(
-        overrides: [loginPrefsProvider.overrideWithValue(_Prefs())],
-        child: EasyLocalization(
-            supportedLocales: const [Locale('ko')],
-            startLocale: const Locale('ko'),
-            path: 'assets/l10n',
-            assetLoader: const _Strings(),
-            child: Builder(
-                builder: (c) => MaterialApp.router(
-                    theme: AppTheme.light,
-                    locale: c.locale,
-                    supportedLocales: c.supportedLocales,
-                    localizationsDelegates: c.localizationDelegates,
-                    routerConfig: router)))));
-    await tester.pumpAndSettle();
+    final router = await _pumpRouted(tester);
 
     final signup = _rect(tester, find.byKey(const ValueKey('login-signup')));
     final browse = _rect(tester, find.byKey(const ValueKey('login-browse')));
@@ -271,4 +280,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
   });
+
+  // 키보드만 닫으면(안드로이드 뒤로가기) 입력칸 포커스는 남는다. 그대로 다른
+  // 화면에 다녀오면 포커스가 복원되며 키보드가 저절로 열렸다(2026-12-21 실기기).
+  for (final (link, stub) in const [
+    ('login-browse', 'demo-stub'),
+    ('login-signup', 'signup-stub'),
+  ]) {
+    testWidgets('$link에 다녀와도 키보드가 저절로 열리지 않는다', (tester) async {
+      final router = await _pumpRouted(tester);
+      await tester.showKeyboard(find.byKey(const ValueKey('login-email')));
+      await tester.pumpAndSettle();
+      tester.testTextInput.hide();
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tap(find.byKey(ValueKey(link)));
+      await tester.pumpAndSettle();
+      expect(find.text(stub), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+  }
 }

@@ -115,6 +115,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  /// 하단 링크로 나간다. 키보드만 닫으면(안드로이드 뒤로가기) 입력칸 포커스가
+  /// 남아, 돌아올 때 복원되며 키보드가 저절로 열린다 — 나가기 전에 포커스를 뗀다.
+  void _leaveTo(String path) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    context.push(path);
+  }
+
   /// Supabase 오류를 한글로. 자격 증명 오류(400)만 구분하고 나머지는 일반 문구.
   static String _messageFor(AuthException e) {
     final code = e.statusCode;
@@ -295,7 +302,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   height: 56,
                   child: TextButton(
                     key: const ValueKey('login-signup'),
-                    onPressed: () => context.push('/signup'),
+                    onPressed: () => _leaveTo('/signup'),
                     style: TextButton.styleFrom(
                         minimumSize: const Size(double.infinity, 56),
                         foregroundColor: glass.textSecondary,
@@ -314,7 +321,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   height: _browseHeight,
                   child: TextButton(
                     key: const ValueKey('login-browse'),
-                    onPressed: () => context.push('/demo'),
+                    onPressed: () => _leaveTo('/demo'),
                     style: TextButton.styleFrom(
                         minimumSize: const Size(double.infinity, _browseHeight),
                         foregroundColor: glass.textSecondary,
