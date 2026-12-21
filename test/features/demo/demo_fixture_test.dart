@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/features/demo/domain/demo_fixture.dart';
 import 'package:vivanaut/features/demo/domain/demo_media.dart';
+import 'package:vivanaut/features/home/domain/mist_duration.dart';
 import 'package:vivanaut/features/my_cage/domain/telemetry_bucket.dart';
 import 'package:vivanaut/shared/domain/actuator_marker.dart';
 
@@ -36,7 +37,7 @@ void main() {
   test('parse keeps values', () {
     expect(fixture.baseDay.isAtSameMomentAs(_kst(11, 30, 0, 0)), isTrue);
     expect(fixture.buckets, hasLength(1440));
-    expect(fixture.commandRows, hasLength(131));
+    expect(fixture.commandRows, hasLength(67));
 
     final b = _bucketAt(fixture, _kst(11, 30, 15, 0));
     expect(b.tAvg, _t1500);
@@ -119,12 +120,11 @@ void main() {
     }
   });
 
-  test('log merges chained mists', () {
+  test('log shows one entry per mist', () {
     final now = DateTime(2026, 12, 17, 15, 10);
     final rebased = fixture.rebasedTo(now);
 
-    // 기준일 전날(11-29 → 12-16): 08:17:54 3초 한 번, 20:22:32·37·42 3초 세
-    // 번은 한 항목 9초로 묶인다.
+    // 기준일 전날(11-29 → 12-16): 08:17:54 3초, 20:22:32 9초(명령 한 번씩).
     final yesterday = rebased.logOn(DateTime(2026, 12, 16), now);
     expect(yesterday.every((e) => e.kind == MarkerKind.mist), isTrue);
     expect(yesterday.map((e) => (e.at.hour, e.at.minute, e.at.second)),
@@ -137,6 +137,21 @@ void main() {
         today.map((e) => (e.at.hour, e.at.minute, e.at.second)), [(8, 31, 22)]);
     expect(today.single.kind, MarkerKind.mist);
     expect(today.single.sprayMs, 3000);
+  });
+
+  test('mist lengths are ones the app offers', () {
+    // 앱에서 고를 수 없는 "분무 6초 작동"이 보였다(3초 × 2를 묶은 것, 2026-12-21).
+    final now = DateTime(2026, 12, 17, 23, 59);
+    final rebased = fixture.rebasedTo(now);
+    final offered = {for (final d in MistDuration.values) d.milliseconds};
+    final seen = <int?>{};
+    for (var d = 0; d < 30; d++) {
+      for (final e in rebased.logOn(DateTime(2026, 12, 17 - d), now)) {
+        if (e.kind == MarkerKind.mist) seen.add(e.sprayMs);
+      }
+    }
+    expect(seen, isNotEmpty);
+    expect(offered, containsAll(seen));
   });
 
   test('media empty is safe', () {
