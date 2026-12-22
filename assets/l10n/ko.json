@@ -1320,6 +1320,7 @@
   "routine_action_led_on": "조명 켜기",
   "routine_action_led_off": "조명 끄기",
   "routine_daily": "매일",
+  "routine_weekdays": "평일",
   "routine_weekly": "요일 지정",
   "routine_need_days": "요일을 하나 이상 골라주세요",
   "routine_save_add": "예약 추가",

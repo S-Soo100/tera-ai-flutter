@@ -244,7 +244,7 @@ test('toggle이 최신이면 모름', () => expect(latest([row('fan_toggle', ago
   - 이름: 띄어쓰기를 포함해 6글자까지, 넘으면 앞 6글자 뒤 끝 공백을 떼고 ` ···`(B7).
 - Acceptance: 아래 테스트.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
 
 ```dart
 expect(weekly([6], '22:00', '06:00').overlaps(weekly([7], '05:00', '05:30')), isTrue);  // 토 밤 → 일 새벽
@@ -266,10 +266,12 @@ expect(repeatLabel(ScheduleKind.weekly, [1,2,3,4,5]), '평일');
 expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 ```
   묶음: 같은 `batch_id`를 가진 A·B·C 구간 → 한 줄, `byDevice.length` 3, `isBatch` true / 같은 `batch_id`가 1대뿐 → `isBatch` false / B만 꺼짐 → `enabled` true·`isMixed` true / `batch_id` 없는 두 기기의 같은 시각 예약 → 두 줄 / 같은 `batch_id`인데 C만 종료 시각이 다름 → 두 줄(A·B 일괄, C 낱개).
-- [ ] **Step 2:** 세 테스트 파일 실행 → 실패 확인.
-- [ ] **Step 3:** 구현.
-- [ ] **Step 4:** 세 테스트 + `schedule_test.dart` PASS.
-- [ ] **Step 5:** 커밋 `feat(home): 예약 겹침·일괄 묶음·표시 이름 규칙`.
+- [x] **Step 2:** 세 테스트 파일 실행 → 실패 확인.
+- [x] **Step 3:** 구현.
+- [x] **Step 4:** 세 테스트 + `schedule_test.dart` PASS.
+- [x] **Step 5:** 커밋 `feat(home): 예약 겹침·일괄 묶음·표시 이름 규칙`.
+
+> **구현 메모(뒤 task가 알 것):** 묶는 키에 LED 밝기와 스마트 조건도 넣었다(값이 다르면 다른 줄). 일괄 저장은 모든 기기에 같은 payload를 싣는다. 시점 예약의 `contains`는 항상 false라, 짝 없는 옛 `fan_on` 낱개는 이력을 모를 때 '작동 중'으로 잡히지 않는다. `copyWith(batchId: null)`은 묶음을 지우지 않으므로 `setBatch(row, null)`은 PATCH 응답 값을 쓴다. 시작=종료 짝은 24시간이다.
 
 ### Task 3: 여러 기기에 보내고 결과 모으기
 
