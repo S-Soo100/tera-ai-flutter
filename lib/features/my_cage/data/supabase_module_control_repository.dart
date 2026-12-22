@@ -19,11 +19,16 @@ class SupabaseModuleControlRepository {
 
   /// `commands` 테이블 INSERT → select().single() → [DeviceCommand] 반환.
   /// 예외는 그대로 throw (Supabase PostgrestException).
+  ///
+  /// [source]·[sourceId]는 일괄 실행을 묶을 때만 준다. null이면 키 자체를 싣지
+  /// 않아 서버 기본값(`manual`)이 된다.
   Future<DeviceCommand> sendCommand({
     required String deviceId,
     required CommandAction action,
     Map<String, dynamic>? payload,
     int? ttlSec,
+    String? source,
+    String? sourceId,
   }) async {
     final body = <String, dynamic>{
       'device_id': deviceId,
@@ -31,6 +36,8 @@ class SupabaseModuleControlRepository {
       'action': action.toWire(),
       if (payload != null) 'payload': payload,
       if (ttlSec != null) 'ttl_sec': ttlSec,
+      if (source != null) 'source': source,
+      if (sourceId != null) 'source_id': sourceId,
     };
     final row = await _supabase.from('commands').insert(body).select().single();
     return DeviceCommand.fromJson(row);

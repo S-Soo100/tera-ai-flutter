@@ -64,7 +64,10 @@ class FakeSender extends ModuleCommandSender {
   final List<(CommandAction, Map<String, dynamic>?)> log;
   @override
   Future<DeviceCommand> send(String deviceId, CommandAction action,
-      {Map<String, dynamic>? payload, int? ttlSec}) async {
+      {Map<String, dynamic>? payload,
+      int? ttlSec,
+      String? source,
+      String? sourceId}) async {
     log.add((action, payload));
     // 실제 왕복처럼 한 틱 기다린다 — 연타 잠금 테스트가 이 사이를 본다.
     await Future<void>.delayed(const Duration(milliseconds: 50));

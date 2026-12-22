@@ -308,7 +308,7 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
     - `run:` 알림 id는 출처가 일괄(`ActivityOrigin.bulk`)인 타이머만 쓴다. 예약이 켠 타이머도 `source_id`가 있으므로 구별한다. 한 대가 빠지면 같은 `source_id`의 남은 구성원을 보고 0대일 때만 내린다. 조회에 실패하면 그대로 둔다. 시각은 남은 구성원의 가장 늦은 끝 시각. 개별 타이머에서 일괄로 바뀐 기기는 옛 기기 id 알림을 내린다.
 - Acceptance: 아래 테스트 + 기존 `control_pending_test`·`device_control_sheet_test`·`fan2_contract_test` 무수정 통과.
 
-- [ ] **Step 1: 실패하는 테스트** (전송 기록 가짜 + `commandStatusFetcherProvider` 덮기)
+- [x] **Step 1: 실패하는 테스트** (전송 기록 가짜 + `commandStatusFetcherProvider` 덮기)
   - `turnOn(fan, ['a','b','c'], runId: 'r1', duration: 2시간)` → 3건 모두 `action == 'fan_on'`, `payload == {'duration_ms': 7200000}`, `source_id == 'r1'`, `source == 'manual'`.
   - b만 `busy` → `ok == ['a','c']`, `failed == {'b': ControlOutcome.busy}`.
   - b 전송이 예외 → `failed['b'] == ControlOutcome.notSent`이고 a·c는 성공.
@@ -319,10 +319,18 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
   - 문구: 5대 중 4대 성공·1대 `unconfirmed`(레오파드 사육장) → `'4대 켜짐 · 확인 필요: 레오파드 사육장(응답 늦음)'`. 끄기에서 거실이 오프라인 → `'3대 꺼짐 · 확인 필요: 거실(연결 끊김)'`.
   - 분무 5대 → 안내 1번. 기존 `sendMistWith`의 문구는 그대로.
   - 같은 `source_id`의 2시간 타이머 3대 → 예약된 완료 알림 1건.
-- [ ] **Step 2:** `flutter test test/features/home/bulk_control_test.dart` → 실패.
-- [ ] **Step 3:** 구현.
-- [ ] **Step 4:** PASS + `flutter test test/features/home` PASS.
-- [ ] **Step 5:** 커밋 `feat(home): 여러 사육장에 명령을 보내고 결과를 모으는 경로`. **M-A 병합**(버전·CHANGELOG는 내부 준비로 기록, `tools/worktree.sh finish`; 다음 묶음은 새 작업 공간에서 시작).
+- [x] **Step 2:** `flutter test test/features/home/bulk_control_test.dart` → 실패.
+- [x] **Step 3:** 구현.
+- [x] **Step 4:** PASS + `flutter test test/features/home` PASS.
+- [x] **Step 5:** 커밋 `feat(home): 여러 사육장에 명령을 보내고 결과를 모으는 경로`. **M-A 병합**(버전·CHANGELOG는 내부 준비로 기록, `tools/worktree.sh finish`; 다음 묶음은 새 작업 공간에서 시작).
+
+> **구현 메모(뒤 task가 알 것):**
+> - `BulkControl`은 `moduleOnlineProvider`·`telemetryStreamProvider`를 읽기만 한다. 시트가 대상 기기의 두 provider를 **watch하고 있어야** 하고, 아니면 모두 `offline`이 된다. LED 밝기는 `deviceListProvider`가 로드돼 있어야 실린다.
+> - `mist`는 결과 안내까지 띄운다. `turnOn`·`turnOff`는 결과만 주므로 호출부가 `bulkResultMessage`로 띄운다.
+> - 연결 '확인 중'인 기기는 끄기도 보내지 않는다(단일 제어의 `moduleOnlineProvider` 규칙과 같다). 켜짐 여부를 모르는 매트도 끄기는 보낸다.
+> - 단일·일괄이 함께 쓰는 전송 규칙은 `dispatchCageCommand` 한 벌이다. 일괄은 이력 재조회를 끝에 한 번만 한다.
+> - Task 10: `BULK_SOURCE=bulk`로 바꿀 때 `'manual'`을 고정한 `bulk_control_test`도 함께 바꾼다.
+> - 남는 한계: 재부팅으로 꺼진 매트의 알림을 내리는 `cage_control_grid.dart` 처리는 기기 id만 내려, 일괄 알림(`run:`)에는 효과가 없다. Task 5·7에서 일괄 실행 표시를 만들 때 함께 정한다.
 
 ### Task 4: 새 개별 시트 — 일반 탭
 

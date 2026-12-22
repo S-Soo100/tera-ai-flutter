@@ -36,6 +36,7 @@ import '../domain/fan_timer_duration.dart';
 import '../domain/mist_duration.dart';
 import '../domain/mist_lock.dart';
 import '../domain/schedule_device.dart';
+import 'bulk_control.dart' show kBulkCommandSource;
 import 'control_pending.dart';
 import 'device_run_providers.dart';
 import 'widgets/control_feedback.dart';
@@ -61,14 +62,84 @@ final mistChoiceStoreProvider =
 /// 복구). 타일 카운트다운과 열려 있는 시트의 실행 상태도 깨운다.
 Future<void> _afterConfirm(
     ProviderContainer container, DeviceCommand command) async {
-  container.invalidate(runningTimersProvider);
-  container.invalidate(deviceActivitiesProvider(command.deviceId));
+  refreshRunState(container, command.deviceId);
   if (FanActuator.values
       .any((a) => a.actions.contains(command.action.toWire()))) {
-    await FanTimerNotificationResync(container.read(supabaseClientProvider),
-            container.read(fanTimerNotificationServiceProvider))
-        .run([command.deviceId]);
+    await resyncFanNotifications(container, [command.deviceId]);
   }
+}
+
+/// 타일 카운트다운과 열려 있는 시트의 실행 상태를 다시 읽게 한다.
+void refreshRunState(ProviderContainer container, String deviceId) {
+  container.invalidate(runningTimersProvider);
+  container.invalidate(deviceActivitiesProvider(deviceId));
+}
+
+/// 완료 알림을 최신 이력으로 다시 맞춘다.
+Future<void> resyncFanNotifications(
+        ProviderContainer container, Iterable<String> deviceIds) =>
+    FanTimerNotificationResync(container.read(supabaseClientProvider),
+            container.read(fanTimerNotificationServiceProvider))
+        .run(deviceIds);
+
+/// 대기 시작 → 전송 → 확인. **안내와 뒷정리는 하지 않는다** — 하나를 제어할 때
+/// ([sendCageCommandWith])와 여러 대를 제어할 때(`BulkControl`)가 그 둘을 다르게
+/// 하므로 전송 규칙만 여기 한 벌로 둔다.
+///
+/// `command`가 null이면 기기로 나간 것이 없다(대기 중·전송 실패).
+Future<({ControlOutcome outcome, DeviceCommand? command})> dispatchCageCommand(
+  ProviderContainer container,
+  String deviceId,
+  CommandAction action, {
+  required ScheduleDevice device,
+  bool? expectOn,
+  Map<String, dynamic>? payload,
+  String? sourceId,
+}) async {
+  final pending = container.read(controlPendingProvider(deviceId).notifier);
+  if (!pending.begin(device, expectOn)) {
+    return (outcome: ControlOutcome.locked, command: null);
+  }
+  final DeviceCommand command;
+  try {
+    command = await container.read(moduleCommandSenderProvider.notifier).send(
+        deviceId, action,
+        payload: payload,
+        source: sourceId == null ? null : kBulkCommandSource,
+        sourceId: sourceId);
+  } catch (e, st) {
+    pending.cancel();
+    debugPrint('[cage-control] $action failed: $e\n$st');
+    return (outcome: ControlOutcome.notSent, command: null);
+  }
+  return (outcome: await pending.confirm(command), command: command);
+}
+
+/// 안내 없이 결과만 돌려준다. 이미 대기 중이면 보내지 않고
+/// [ControlOutcome.locked].
+///
+/// 결과가 나오면 바로 돌려주고 뒷정리(이력 재조회)는 기다리지 않는다 — 부르는
+/// 쪽의 안내가 네트워크 조회 뒤로 밀리지 않게.
+Future<ControlOutcome> sendCageCommandQuiet(
+  ProviderContainer container,
+  String deviceId,
+  CommandAction action, {
+  required ScheduleDevice device,
+  bool? expectOn,
+  Map<String, dynamic>? payload,
+  String? sourceId,
+}) async {
+  final r = await dispatchCageCommand(container, deviceId, action,
+      device: device,
+      expectOn: expectOn,
+      payload: payload,
+      sourceId: sourceId);
+  if (r.command case final command?) {
+    unawaited(_afterConfirm(container, command).catchError((Object e) {
+      debugPrint('[cage-control] after-confirm skipped: $e');
+    }));
+  }
+  return r.outcome;
 }
 
 /// 명령 1건 발행 + **기기 확인까지 대기**([controlPendingProvider]).
@@ -105,23 +176,11 @@ Future<bool> sendCageCommandWith(
   bool? expectOn,
   Map<String, dynamic>? payload,
 }) async {
-  final pending = container.read(controlPendingProvider(deviceId).notifier);
-  if (!pending.begin(device, expectOn)) return false;
-  final DeviceCommand command;
-  try {
-    command = await container
-        .read(moduleCommandSenderProvider.notifier)
-        .send(deviceId, action, payload: payload);
-  } catch (e, st) {
-    pending.cancel();
-    debugPrint('[cage-control] $action failed: $e\n$st');
-    if (feedback.mounted) feedback.show('module_command_failed'.tr());
-    return false;
-  }
-  final outcome = await pending.confirm(command);
-  showControlOutcome(feedback, outcome);
-  await _afterConfirm(container, command);
-  return outcome == ControlOutcome.ok;
+  final r = await dispatchCageCommand(container, deviceId, action,
+      device: device, expectOn: expectOn, payload: payload);
+  showControlOutcome(feedback, r.outcome);
+  if (r.command case final command?) await _afterConfirm(container, command);
+  return r.outcome == ControlOutcome.ok;
 }
 
 /// PRD §3.4 히터 제어 — **안전 확인을 거친다.**
@@ -311,26 +370,31 @@ void stopMistRun(String deviceId) => _mistStopRequested.add(deviceId);
 /// 깨어나 몇 분 뒤 뜬금없이 분사하면 안 된다.
 const kMistPartLateLimit = Duration(seconds: 10);
 
-/// [mistOnce]의 컨테이너 버전.
+/// 분무 한 번의 진행 결과 — 안내 문구를 고르는 데 필요한 것 전부.
+typedef _MistReport = ({
+  int done,
+  int parts,
+
+  /// 거절·무응답·전송 실패·다른 제어 대기 중. 중지·지연이면 null.
+  ControlOutcome? failure,
+});
+
+/// 분무의 잠금·전송·확인. **안내는 하지 않는다**([sendMistWith]·[sendMistQuiet]).
 ///
 /// [kMistServerSupportsLong]가 false일 때만 3초씩 **이어 보낸다**(되돌림용 — 지금은 명령 한 번)
 /// (2026-09-25 사용자 결정, [MistDuration.parts]). 회차마다 기기 ACK를 받고,
 /// 분사가 끝나고 2초 쉰 뒤([MistLock.partInterval]) 다음을 보낸다. 중간에
-/// 거절·무응답·중지·지연이 나면 남은 회차는 보내지 않고 **실제로 뿌린 시간**을
-/// 알린다 — "9초 뿌렸다"고 믿는데 3초면 습도 관리를 잘못 판단한다.
-Future<void> sendMistWith(
+/// 거절·무응답·중지·지연이 나면 남은 회차는 보내지 않는다.
+Future<_MistReport> _runMist(
   ProviderContainer container,
-  ControlFeedback feedback,
   String deviceId,
   MistDuration duration,
 ) async {
+  final parts = duration.parts;
   final pending = container.read(controlPendingProvider(deviceId).notifier);
-  // 다른 제어의 확인을 기다리는 중이면 보내지 않는다. 실행 취소 창 동안 타일은
-  // 잠기지만, 만에 하나 겹치면 조용히 삼키지 않고 실패로 알린다 — "분무가
-  // 실행됩니다"를 봤는데 안 나가면 습도에 대한 거짓 확신이 된다.
+  // 다른 제어의 확인을 기다리는 중이면 보내지 않는다.
   if (container.read(controlPendingProvider(deviceId)) != null) {
-    feedback.toast('home_mist_failed_toast'.tr(), icon: FigmaIcons.cancel);
-    return;
+    return (done: 0, parts: parts, failure: ControlOutcome.locked);
   }
   final lockNotifier = container.read(mistLockProvider(deviceId).notifier);
   MistLock? lock;
@@ -360,12 +424,8 @@ Future<void> sendMistWith(
   final run = container.read(mistRunProvider(deviceId).notifier);
   _mistStopRequested.remove(deviceId);
 
-  final parts = duration.parts;
-  final partSeconds = duration.seconds ~/ parts;
   var done = 0;
   ControlOutcome? failure;
-  var sendFailed = false;
-  var interrupted = false; // 중지·지연
   DateTime? lastIssuedAt;
   var planned = clock.now();
   for (var i = 0; i < parts; i++) {
@@ -374,8 +434,7 @@ Future<void> sendMistWith(
       if (!wait.isNegative) await Future<void>.delayed(wait);
       if (_mistStopRequested.contains(deviceId) ||
           clock.now().difference(planned) > kMistPartLateLimit) {
-        interrupted = true;
-        break;
+        break; // 중지·지연
       }
     }
     if (run.mounted) run.state = MistRun(duration: duration, part: i + 1);
@@ -393,7 +452,7 @@ Future<void> sendMistWith(
     } catch (e, st) {
       pending.cancel();
       debugPrint('[cage-control] mist failed: $e\n$st');
-      sendFailed = true;
+      failure = ControlOutcome.notSent;
       break;
     }
     // mist 자체도 유실될 수 있다 — 분사가 안 됐는데 "분사했어요"로 끝나면
@@ -408,33 +467,69 @@ Future<void> sendMistWith(
   if (run.mounted) run.state = null;
   _mistStopRequested.remove(deviceId);
 
+  if (done < parts) {
+    if (failure == ControlOutcome.unconfirmed &&
+        lastIssuedAt != null &&
+        lockNotifier.mounted) {
+      // 응답이 늦다 — 늦게 실행될 수 있어 서버가 확정하는 30초까지 잡아 둔다.
+      lockUntil(lastIssuedAt.add(MistLock.unconfirmedHold));
+    } else {
+      // 거절·미전달·중지면 남은 분사는 없다 — 잠금·"작동 중"을 푼다. 이미
+      // 뿌리는 회차가 있으면 그 3초는 텔레메트리가 보여 준다.
+      unlock();
+    }
+  }
+  return (done: done, parts: parts, failure: failure);
+}
+
+/// [mistOnce]의 컨테이너 버전 — [_runMist]를 하고 안내를 띄운다.
+///
+/// 이어 보내다 멈췄으면 **실제로 뿌린 시간**을 알린다 — "9초 뿌렸다"고 믿는데
+/// 3초면 습도 관리를 잘못 판단한다.
+Future<void> sendMistWith(
+  ProviderContainer container,
+  ControlFeedback feedback,
+  String deviceId,
+  MistDuration duration,
+) async {
+  final (:done, :parts, :failure) =
+      await _runMist(container, deviceId, duration);
   if (done == parts) {
     // Figma 1106:6646 토스트 "분무가 실행되었습니다".
     feedback.toast('home_mist_done_toast'.tr());
     return;
   }
-  if (failure == ControlOutcome.unconfirmed && lastIssuedAt != null) {
-    // 응답이 늦다 — 늦게 실행될 수 있어 서버가 확정하는 30초까지 잡아 둔다.
-    lockUntil(lastIssuedAt.add(MistLock.unconfirmedHold));
-  } else {
-    // 거절·미전달·중지면 남은 분사는 없다 — 잠금·"작동 중"을 푼다. 이미
-    // 뿌리는 회차가 있으면 그 3초는 텔레메트리가 보여 준다.
-    unlock();
-  }
   if (done > 0) {
+    final partSeconds = duration.seconds ~/ parts;
     feedback.show('home_mist_partial'
         .tr(args: ['${duration.seconds}', '${done * partSeconds}']));
     return;
   }
-  if (sendFailed) {
-    feedback.toast('home_mist_failed_toast'.tr(), icon: FigmaIcons.cancel);
-  } else if (failure == ControlOutcome.unconfirmed) {
-    feedback.show('home_mist_unconfirmed'.tr());
-  } else if (failure != null) {
-    showControlOutcome(feedback, failure);
-  } else if (interrupted) {
-    feedback.toast('home_mist_cancelled_toast'.tr(), icon: FigmaIcons.cancel);
+  switch (failure) {
+    // 실행 취소 창 동안 타일은 잠기지만, 만에 하나 다른 제어와 겹치면(locked)
+    // 조용히 삼키지 않고 실패로 알린다 — "분무가 실행됩니다"를 봤는데 안
+    // 나가면 습도에 대한 거짓 확신이 된다.
+    case ControlOutcome.locked || ControlOutcome.notSent:
+      feedback.toast('home_mist_failed_toast'.tr(), icon: FigmaIcons.cancel);
+    case ControlOutcome.unconfirmed:
+      feedback.show('home_mist_unconfirmed'.tr());
+    case null: // 중지·지연
+      feedback.toast('home_mist_cancelled_toast'.tr(), icon: FigmaIcons.cancel);
+    case final other:
+      showControlOutcome(feedback, other);
   }
+}
+
+/// 안내 없이 분무하고 결과만 돌려준다. 잠금·전송·확인 규칙은 [sendMistWith]와
+/// 같다. 이어 보내다 멈췄으면(되돌림 경로) 다 뿌리지 못한 것이라 성공이 아니다.
+Future<ControlOutcome> sendMistQuiet(
+  ProviderContainer container,
+  String deviceId,
+  MistDuration duration,
+) async {
+  final r = await _runMist(container, deviceId, duration);
+  if (r.done == r.parts) return ControlOutcome.ok;
+  return r.failure ?? ControlOutcome.notSent;
 }
 
 /// 분무 대기 창(실행 취소 가능) — 기기별. 시트 CTA가 비활성 근거로 읽는다.
@@ -461,18 +556,35 @@ Future<void> mistWithUndo(
   String deviceId,
   MistDuration duration,
 ) async {
-  final pending = ref.read(mistPendingProvider(deviceId).notifier);
-  if (pending.state ||
+  if (ref.read(mistPendingProvider(deviceId)) ||
       ref.read(controlPendingProvider(deviceId)) != null ||
       ref.read(mistRunProvider(deviceId)) != null ||
       ref.read(mistLockProvider(deviceId)).isLocked(DateTime.now())) {
     return;
   }
-  pending.state = true;
   final container = ProviderScope.containerOf(context, listen: false);
   final feedback = ControlFeedback.of(context);
+  if (await awaitMistUndo(container, feedback, [deviceId])) return;
+  await sendMistWith(container, feedback, deviceId, duration);
+}
+
+/// 분무 실행 취소 창을 한 번 띄우고 기다린다. 취소했으면 그 토스트까지 띄우고
+/// true. 기다리는 동안 [deviceIds] 전부의 [mistPendingProvider]가 true다.
+Future<bool> awaitMistUndo(
+  ProviderContainer container,
+  ControlFeedback feedback,
+  List<String> deviceIds,
+) async {
+  final waiting = [
+    for (final id in deviceIds) container.read(mistPendingProvider(id).notifier)
+  ];
   final done = Completer<bool>(); // true = 취소
-  _pendingMist[deviceId] = done;
+  for (final w in waiting) {
+    w.state = true;
+  }
+  for (final id in deviceIds) {
+    _pendingMist[id] = done;
+  }
   final timer = Timer(kMistUndoWindow, () {
     if (!done.isCompleted) done.complete(false);
   });
@@ -483,14 +595,15 @@ Future<void> mistWithUndo(
   });
   final cancelled = await done.future;
   timer.cancel();
-  _pendingMist.remove(deviceId);
-  if (pending.mounted) pending.state = false;
+  deviceIds.forEach(_pendingMist.remove);
+  for (final w in waiting) {
+    if (w.mounted) w.state = false;
+  }
   close();
   if (cancelled) {
     feedback.toast('home_mist_cancelled_toast'.tr(), icon: FigmaIcons.cancel);
-    return;
   }
-  await sendMistWith(container, feedback, deviceId, duration);
+  return cancelled;
 }
 
 /// 테스트용 — 대기 중인 분무를 코드에서 취소한다. 없으면 false.

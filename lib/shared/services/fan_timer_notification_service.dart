@@ -109,6 +109,50 @@ class FanTimerNotificationService {
     );
   }
 
+  /// 일괄 실행([runId]) 하나의 완료 알림 — 기기 수만큼 울리지 않게 알림 id를
+  /// 실행 기준으로 만든다. 같은 실행을 다시 부르면 덮어쓴다.
+  ///
+  /// [deviceId]는 알림을 눌렀을 때 열 사육장(구성원 중 하나)이다. 사용자가 방금
+  /// 켠 경우에만 [askPermission]으로 권한을 묻는다([resyncTimer]와 같은 이유).
+  Future<void> scheduleRun(
+    String runId, {
+    required String deviceId,
+    required DateTime endsAt,
+    required int minutes,
+    required FanActuator actuator,
+    bool askPermission = false,
+  }) async {
+    try {
+      await _core.ensureInitialized();
+      if (askPermission) await _core.requestPermissionUnlessPrompted();
+      await _core.plugin.zonedSchedule(
+        id: _runNotificationId(runId),
+        title: _titleKey(actuator).tr(),
+        body: _body(actuator, minutes),
+        scheduledDate: tz.TZDateTime.from(endsAt, tz.local),
+        notificationDetails: _details(),
+        androidScheduleMode: await _core.scheduleMode(),
+        payload: fanNotificationPayload(deviceId),
+      );
+    } catch (e, st) {
+      debugPrint('[fan-timer-notif] run schedule failed for $runId: $e\n$st');
+    }
+  }
+
+  /// 일괄 실행의 완료 알림을 내린다 — 타이머가 도는 구성원이 하나도 없을 때만.
+  Future<void> cancelRun(String runId) async {
+    try {
+      await _core.ensureInitialized();
+      await _core.plugin.cancel(id: _runNotificationId(runId));
+    } catch (e, st) {
+      debugPrint('[fan-timer-notif] run cancel failed for $runId: $e\n$st');
+    }
+  }
+
+  /// 기기 id와 같은 해시를 쓴다 — 실행 간 안정([notificationIdFor]).
+  static int _runNotificationId(String runId) =>
+      notificationIdFor('run:$runId');
+
   /// 완료 알림을 내린다 — 히터 텔레메트리가 꺼짐인데 이력상 타이머가 남은
   /// 경우(재부팅으로 펌웨어 타이머 소멸, 최종 사양 2026-11-30 §5). 권한은
   /// 요청하지 않는다.
