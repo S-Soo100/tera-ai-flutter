@@ -129,7 +129,7 @@
 | `home/domain/bulk_targets.dart` | 실행 기기 묶음·라벨·현재 일괄 실행 판정 |
 | `home/domain/cage_labels.dart` | 6글자 이름, 요일 라벨 |
 | `home/domain/home_card.dart`, `home/data/home_card_order_store.dart` | 카드 종류·순서 |
-| `home/data/schedule_writer.dart` | 기기별 예약 쓰기와 되돌리기(notifier에서 분리), 묶음 쓰기 |
+| `home/presentation/schedule_writer.dart` | 기기별 예약 쓰기와 되돌리기(notifier에서 분리), 묶음 쓰기. `ScheduleDraft`가 presentation에 있어 data가 아니라 여기 둔다 |
 | `home/presentation/device_run_providers.dart` | 기기별 실행 상태 provider |
 | `home/presentation/bulk_control.dart` | 여러 기기에 보내고 결과 모으기 |
 | `home/presentation/all_schedules_provider.dart` | 모든 사육장의 예약 |
@@ -334,7 +334,7 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 ### Task 5: 일괄 시트 — 일반 탭과 실행 기기 선택
 
 **Files:**
-- Create: `lib/features/home/domain/bulk_targets.dart`, `lib/features/home/presentation/widgets/control/bulk_general_tab.dart`, `device_picker_page.dart`
+- Create: `lib/features/home/domain/bulk_targets.dart`, `lib/features/home/presentation/widgets/control/bulk_general_tab.dart`, `device_picker_page.dart`, `lib/features/home/presentation/all_schedules_provider.dart`
 - Modify: `control_sheet.dart`, `assets/l10n/ko.json`
 - Test: `test/features/home/bulk_targets_test.dart`, `test/features/home/control/bulk_general_tab_test.dart`
 
@@ -344,6 +344,7 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
   - `enum TargetGroup { off, on, scheduled, offline }`; `class BulkTarget { final String deviceId; final String name; final TargetGroup group; final DateTime? endsAt; final String? runId; final DateTime? startedAt; bool get selectable; }`(`selectable` = off 또는 on)
   - `class BulkRun { final String runId; final List<String> memberIds; final DateTime? endsAt; final bool uniform; }`; `BulkRun? currentBulkRun(List<BulkTarget> targets)`
   - `({String key, List<String> args}) targetSummary(List<BulkTarget> targets, Set<String> selected, String deviceName)`
+  - `allSchedulesProvider` = `FutureProvider.autoDispose<Map<String, List<Schedule>>>`(모든 사육 모듈, 하나라도 실패하면 error)
   - `bulkTargetsProvider` = `Provider.autoDispose.family<List<BulkTarget>, ScheduleDevice>` — 홈 순서
 - Must know:
   - 노드: 시트 `2481:5982`·`6022`·`6060`·`5952`, 타이머 `2481:7650`, 선택 `2481:6181`·`2481:7308`. 시트 안에서 화면이 바뀌고 뒤로가기 버튼이 생긴다. 바깥을 누르면 닫히지 않고 이전 화면으로 간다. 위쪽 바가 있는 화면만 끌어서 닫는다.
@@ -353,7 +354,7 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
   - **일괄 실행이 없으면**: 선택 기본값 = 고를 수 있는 기기 전부. 스위치는 선택한 기기가 **모두** 켜져 있을 때만 켜짐이고 그때 끄기는 선택한 기기 전부에 간다. 아니면 켜기이고 새 `runId`(uuid v4)를 만든다. 선택 화면은 선택만 바꾸고 명령을 보내지 않는다.
   - 선택 라벨: 전부 → "전체 기기" / 켜진 기기가 있고 선택이 꺼진 기기 전부와 같음 → "{기능} 꺼진 기기만"(1대여도) / 1대 → 이름 / 나머지 → "선택된 기기(n)".
   - 최소 1대: 마지막 체크는 눌러도 그대로. "전체 취소"는 그 묶음을 풀되 전체 선택이 0이 되면 첫 기기를 남긴다.
-  - 켜기 전 모달: 온열 매트는 항상(R2, 문구 A6). 시간이 있고 `schedulesFiringWithin`이 비지 않으면 M1. 온열 매트에서 둘 다면 모달 하나에 M1 문장을 덧붙인다. 예약 목록은 Task 6의 `allSchedulesProvider`를 쓰며, 이 task에서는 그 파일의 provider만 먼저 만든다.
+  - 켜기 전 모달: 온열 매트는 항상(R2, 문구 A6). 시간이 있고 `schedulesFiringWithin`이 비지 않으면 M1. 온열 매트에서 둘 다면 모달 하나에 M1 문장을 덧붙인다. 예약 목록은 `allSchedulesProvider`에서 읽는다.
   - 자동 환기·분무: 대상은 그 기능을 보고하는 모든 기기. 표시는 A8. 기기별 `deviceSettingsProvider(id).notifier.saveAuto`를 부르고 실패한 이름을 알린다.
   - 고를 수 있는 기기가 0대이고 예약 작동 중 기기만 있으면 `ScheduleRunningCard` + 스위치 켜짐(끄기만, 그 기기들 전부). 모두 오프라인이면 스위치 잠금 + 이유.
 - Acceptance: 아래 테스트 + 일괄 시트 4종 수치 대조표.
@@ -383,7 +384,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 ### Task 6: 예약 쓰기와 시트의 예약 탭
 
 **Files:**
-- Create: `lib/features/home/data/schedule_writer.dart`, `lib/features/home/presentation/all_schedules_provider.dart`, `lib/features/home/presentation/schedule_actions.dart`, `widgets/control/control_schedule_tab.dart`, `widgets/control/schedule_group_card.dart`, `lib/features/home/presentation/schedule_target_screen.dart`
+- Create: `lib/features/home/presentation/schedule_writer.dart`, `lib/features/home/presentation/schedule_actions.dart`, `widgets/control/control_schedule_tab.dart`, `widgets/control/schedule_group_card.dart`, `lib/features/home/presentation/schedule_target_screen.dart`
 - Modify: `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `lib/features/home/data/schedule_repository.dart`(`create`에 `batchId`), `control_sheet.dart`, `assets/l10n/ko.json`
 - Test: `test/features/home/schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
 
@@ -391,7 +392,6 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - Depends on: Task 2, 3, 5
 - Produces:
   - `class ScheduleWriter { ScheduleWriter(ScheduleRepository repo); Future<List<Schedule>> create(String deviceId, ScheduleDraft draft, {String? batchId}); Future<void> updateRow(Object row, ScheduleDraft draft); Future<void> setEnabled(Object row, bool enabled); Future<void> remove(Object row); Future<void> setBatch(Object row, String? batchId); }` — 구간은 지금의 되돌리기 규칙 그대로
-  - `allSchedulesProvider` = `FutureProvider.autoDispose<Map<String, List<Schedule>>>`(모든 사육 모듈, 하나라도 실패하면 error)
   - `class ScheduleSaveResult { final List<String> saved; final Map<String, Object> failed; final List<String> overlapNotRemoved; }`
   - `final scheduleActionsProvider = Provider<ScheduleActions>`; `class ScheduleActions` — `Map<String, List<Object>> overlaps(ScheduleDraft draft, Iterable<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> save(ScheduleDraft draft, List<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> setEnabled(ScheduleGroupRow row, bool enabled)`, `Future<ScheduleSaveResult> remove(ScheduleGroupRow row)`
   - `Future<Set<String>?> openScheduleTargets(BuildContext context, {required ScheduleDevice device, required Set<String> selected})`
