@@ -1,0 +1,2116 @@
+# 통합제어 Figma 실측 (2026-12-22)
+
+섹션 `2305:5607`(채널 `crjzr6io`)의 노드를 스크립트로 뽑은 것이다. 구현 담당이 Figma에 접근하지 못할 때 이 문서를 수치 원본으로 쓴다.
+
+- 표기: `타입 이름 (x,y 폭×높이) r모서리 채움색 stroke 테두리색 "글자" 크기/굵기 lh줄높이 ls자간`. 좌표는 그 프레임의 왼쪽 위 기준, 화면 폭 393.
+- 테두리 두께·그림자는 노드 값에 없다. `figma/*.png`(3배 또는 1.5배)로 잰다.
+- 기획 해석은 `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`. 이 문서와 §0 결정이 다르면 결정이 우선한다(예: LED 시트의 '실행 시간' 줄은 그리지 않는다).
+- 화면 문구에 오타·옛 값이 있다: "예약을 일정을 중지하면", 자동 환기 "1시간". 앱은 고친 문구를 쓴다.
+
+## 홈·카드·순서·모달
+
+### 2303:19441 Home_All
+
+- FRAME `Home_All` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `header` (0,62 393×44)
+    - TEXT `Home` (20,69 65×29) #1e1e1e **"Home"** 24/600 lh28.6 ls-0.48
+    - FRAME `Frame 53` (281,62 100×44)
+      - FRAME `discover_tune` (281,62 44×44)
+      - FRAME `Button/Enabled` (337,62 44×44) r22
+        - GROUP `person` (347,72 24×24)
+          - RECTANGLE `Bounding box` (347,72 24×24) #3c3c3c
+  - FRAME `Buttons` (12,114 381×44)
+    - FRAME `Button/Enabled` (12,114 80×44) r16 #1e1e1e
+      - TEXT `전체` (28,127 28×19) #ffffff **"전체"** 16/600 lh19.1 ls-0.32
+      - GROUP `swap_horiz` (60,126 20×20)
+        - RECTANGLE `Bounding box` (60,126 20×20) #d9d9d9
+    - FRAME `Button/Enabled` (100,114 129×44) r16 #ffffff
+      - TEXT `크랑이네 사육장` (116,127 97×19) #3c3c3c **"크랑이네 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (237,114 129×44) r16 #ffffff
+      - TEXT `레오파드 사육장` (253,127 97×19) #3c3c3c **"레오파드 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (374,114 60×44) r16 #ffffff
+      - TEXT `거실` (390,127 28×19) #3c3c3c **"거실"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (442,114 99×44) r16 #ffffff
+      - TEXT `3번 사육장` (458,127 67×19) #3c3c3c **"3번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (549,114 99×44) r16 #ffffff
+      - TEXT `4번 사육장` (565,127 67×19) #3c3c3c **"4번 사육장"** 16/500 lh19.1 ls-0.64
+  - FRAME `Sets` (12,170 369×1233)
+    - FRAME `Set_module` (12,170 369×419) r12 #ffffff
+      - FRAME `Cam` (12,170 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,397 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,404 17×17)
+            - RECTANGLE `Bounding box` (344,404 17×17) #ffffff
+      - FRAME `Control` (12,441 369×148) r12
+        - FRAME `TmpHmd` (12,441 369×75)
+          - FRAME `Text` (28,457 164×47)
+            - FRAME `Name` (28,457 121×19)
+              - TEXT `크랑이네 사육장` (28,457 99×19) #626262 **"크랑이네 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,458 18×18)
+                - RECTANGLE `Bounding box` (131,458 18×18) #3c3c3c
+            - TEXT `32.1℃` (28,480 164×24) #1e1e1e **"32.1℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,458 164×45)
+            - TEXT `60.0%` (200,479 164×24) #1e1e1e **"60.0%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,516 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,517 92×72)
+            - FRAME `mode_fan_2` (38,533 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,517 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,533 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,517 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,533 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,517 92×72)
+            - FRAME `lightbulb` (315,533 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,601 369×148) r12 #ffffff
+      - FRAME `Control` (12,601 369×148) r12
+        - FRAME `TmpHmd` (12,601 369×75)
+          - FRAME `Text` (28,617 164×47)
+            - FRAME `Name` (28,617 121×19)
+              - TEXT `레오파드 사육장` (28,617 99×19) #626262 **"레오파드 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,618 18×18)
+                - RECTANGLE `Bounding box` (131,618 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,640 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,618 164×45)
+            - TEXT `60.2%` (200,639 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,676 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,677 92×72)
+            - FRAME `mode_fan_2` (38,693 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,677 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,693 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,677 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,693 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,677 92×72)
+            - FRAME `lightbulb` (315,693 40×40) r20 #e39b00
+    - FRAME `Set_cam` (12,761 369×322) r12 #ffffff
+      - FRAME `Cam` (12,761 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,988 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,995 17×17)
+            - RECTANGLE `Bounding box` (344,995 17×17) #ffffff
+      - FRAME `TmpHmd` (12,1032 369×51)
+        - FRAME `Text` (28,1048 337×19)
+          - FRAME `Name` (28,1048 50×19)
+            - TEXT `거실` (28,1048 28×19) #626262 **"거실"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (60,1049 18×18)
+              - RECTANGLE `Bounding box` (60,1049 18×18) #3c3c3c
+    - FRAME `Set_home` (12,1095 369×148) r12 #ffffff
+      - FRAME `Control` (12,1095 369×148) r12
+        - FRAME `TmpHmd` (12,1095 369×75)
+          - FRAME `Text` (28,1111 164×47)
+            - FRAME `Name` (28,1111 90×19)
+              - TEXT `3번 사육장` (28,1111 68×19) #626262 **"3번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1112 18×18)
+                - RECTANGLE `Bounding box` (100,1112 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1134 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,1112 164×45)
+            - TEXT `60.2%` (200,1133 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1170 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1171 92×72)
+            - FRAME `mode_fan_2` (38,1187 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,1171 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,1187 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1171 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,1187 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,1171 92×72)
+            - FRAME `lightbulb` (315,1187 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,1255 369×148) r12 #ffffff
+      - FRAME `Control` (12,1255 369×148) r12
+        - FRAME `TmpHmd` (12,1255 369×75)
+          - FRAME `Text` (28,1271 164×47)
+            - FRAME `Name` (28,1271 90×19)
+              - TEXT `4번 사육장` (28,1271 68×19) #949090 **"4번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1272 18×18)
+                - RECTANGLE `Bounding box` (100,1272 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1294 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,1272 164×45)
+            - TEXT `60.2%` (200,1293 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1330 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1331 92×72)
+            - FRAME `mode_fan_2` (38,1347 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,1331 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,1347 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1331 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,1347 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,1331 92×72)
+            - FRAME `lightbulb` (315,1347 40×40) r20 #e39b00
+  - FRAME `BottomSheet` (0,615 393×237) #f4f4f4
+    - FRAME `top` (24,639 345×21)
+      - FRAME `title` (28,639 257×21)
+        - TEXT `일괄 제어` (28,639 257×21) #3c3c3c **"일괄 제어"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (285,640 80×19)
+        - TEXT `예약 설정` (285,640 58×19) #626262 **"예약 설정"** 16/500 lh19.1 ls-0.32
+        - GROUP `arrow_forward_ios` (347,641 18×18)
+          - RECTANGLE `Bounding box` (347,641 18×18) #3c3c3c
+    - FRAME `Buttons` (24,676 345×152)
+      - FRAME `Button/Abled` (24,676 168×72) r12 #ffffff
+        - FRAME `mode_fan_2` (40,692 40×40) r20 #228c73
+        - FRAME `Frame 12` (88,692 48×40)
+          - TEXT `환기팬` (88,692 41×19) #3c3c3c **"환기팬"** 16/600 lh19.1 ls-0.32
+          - TEXT `2/5 켜짐` (88,715 48×17) #3c3c3c **"2/5 켜짐"** 14/500 lh16.7 ls-0.28
+      - FRAME `Button/Enabled` (200,676 168×72) r12 #ffffff
+        - FRAME `format_color_reset` (216,692 40×40) r20 #b4aeae
+        - FRAME `Frame 12` (264,692 51×40)
+          - TEXT `분무` (264,692 28×19) #3c3c3c **"분무"** 16/600 lh19.1 ls-0.32
+          - TEXT `전체 꺼짐` (264,715 51×17) #949090 **"전체 꺼짐"** 14/500 lh16.7 ls-0.28
+      - FRAME `Button/Abled` (24,756 168×72) r12 #ffffff
+        - FRAME `local_fire_department` (40,772 40×40) r20 #da4a6a
+        - FRAME `Frame 12` (88,772 58×40)
+          - TEXT `온열 매트` (88,772 58×19) #3c3c3c **"온열 매트"** 16/600 lh19.1 ls-0.32
+          - TEXT `3/5 켜짐` (88,795 49×17) #3c3c3c **"3/5 켜짐"** 14/500 lh16.7 ls-0.28
+      - FRAME `Button/Abled` (200,756 168×72) r12 #ffffff
+        - FRAME `lightbulb` (216,772 40×40) r20 #e39b00
+        - FRAME `Frame 12` (264,772 51×40)
+          - TEXT `LED` (264,772 29×19) #3c3c3c **"LED"** 16/600 lh19.1 ls-0.32
+          - TEXT `전체 켜짐` (264,795 51×17) #3c3c3c **"전체 켜짐"** 14/500 lh16.7 ls-0.28
+
+### 2303:19829 Home_All
+
+- FRAME `Home_All` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (273,21 104×22)
+      - GROUP `Battery` (336,26 27×13)
+        - RECTANGLE `Border` (336,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (338,28 21×9) r2.5 #000000
+  - FRAME `header` (0,62 393×44)
+    - TEXT `Home` (20,69 65×29) #1e1e1e **"Home"** 24/600 lh28.6 ls-0.48
+    - FRAME `Frame 53` (280,62 100×44)
+      - FRAME `discover_tune` (280,62 44×44)
+      - FRAME `Button/Enabled` (336,62 44×44) r22
+        - GROUP `person` (346,72 24×24)
+          - RECTANGLE `Bounding box` (346,72 24×24) #3c3c3c
+  - FRAME `Buttons` (11,114 381×44)
+    - FRAME `Button/Enabled` (11,114 80×44) r16 #1e1e1e
+      - TEXT `전체` (27,127 28×19) #ffffff **"전체"** 16/600 lh19.1 ls-0.32
+      - GROUP `swap_horiz` (59,126 20×20)
+        - RECTANGLE `Bounding box` (59,126 20×20) #d9d9d9
+    - FRAME `Button/Enabled` (99,114 125×44) r16 #ffffff
+      - TEXT `크레 1번 사육장` (115,127 93×19) #3c3c3c **"크레 1번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (232,114 129×44) r16 #ffffff
+      - TEXT `레오파드 사육장` (248,127 97×19) #3c3c3c **"레오파드 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (369,114 60×44) r16 #ffffff
+      - TEXT `거실` (385,127 28×19) #3c3c3c **"거실"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (437,114 99×44) r16 #ffffff
+      - TEXT `3번 사육장` (453,127 67×19) #3c3c3c **"3번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (544,114 99×44) r16 #ffffff
+      - TEXT `4번 사육장` (560,127 67×19) #3c3c3c **"4번 사육장"** 16/500 lh19.1 ls-0.64
+  - FRAME `Sets` (12,170 369×1233)
+    - FRAME `Set_module` (12,170 369×419) r12 #ffffff
+      - FRAME `Cam` (12,170 369×271) IMAGE
+        - FRAME `Button/Enabled` (336,397 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,404 17×17)
+            - RECTANGLE `Bounding box` (344,404 17×17) #ffffff
+      - FRAME `Control` (12,441 369×148) r12
+        - FRAME `TmpHmd` (12,441 369×75)
+          - FRAME `Text` (28,457 164×47)
+            - FRAME `Name` (28,457 121×19)
+              - TEXT `크랑이네 사육장` (28,457 99×19) #626262 **"크랑이네 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (130,458 18×18)
+                - RECTANGLE `Bounding box` (130,458 18×18) #3c3c3c
+            - TEXT `32.1℃` (28,480 164×24) #1e1e1e **"32.1℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,458 164×45)
+            - TEXT `60.0%` (200,479 164×24) #1e1e1e **"60.0%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,516 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,517 92×72)
+            - FRAME `mode_fan_2` (37,533 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,517 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (129,533 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,517 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (222,533 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,517 92×72)
+            - FRAME `lightbulb` (315,533 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,601 369×148) r12 #ffffff
+      - FRAME `Control` (12,601 369×148) r12
+        - FRAME `TmpHmd` (12,601 369×75)
+          - FRAME `Text` (28,617 164×47)
+            - FRAME `Name` (28,617 121×19)
+              - TEXT `레오파드 사육장` (28,617 99×19) #626262 **"레오파드 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (130,618 18×18)
+                - RECTANGLE `Bounding box` (130,618 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,640 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,618 164×45)
+            - TEXT `60.2%` (200,639 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,676 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,677 92×72)
+            - FRAME `mode_fan_2` (37,693 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,677 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (129,693 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,677 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (222,693 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,677 92×72)
+            - FRAME `lightbulb` (315,693 40×40) r20 #e39b00
+    - FRAME `Set_cam` (12,761 369×322) r12 #ffffff
+      - FRAME `Cam` (12,761 369×271) IMAGE
+        - FRAME `Button/Enabled` (336,988 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,995 17×17)
+            - RECTANGLE `Bounding box` (344,995 17×17) #ffffff
+      - FRAME `TmpHmd` (12,1032 369×51)
+        - FRAME `Text` (28,1048 337×19)
+          - FRAME `Name` (28,1048 50×19)
+            - TEXT `거실` (28,1048 28×19) #626262 **"거실"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (60,1049 18×18)
+              - RECTANGLE `Bounding box` (60,1049 18×18) #3c3c3c
+    - FRAME `Set_home` (12,1095 369×148) r12 #ffffff
+      - FRAME `Control` (12,1095 369×148) r12
+        - FRAME `TmpHmd` (12,1095 369×75)
+          - FRAME `Text` (28,1111 164×47)
+            - FRAME `Name` (28,1111 90×19)
+              - TEXT `3번 사육장` (28,1111 68×19) #626262 **"3번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1112 18×18)
+                - RECTANGLE `Bounding box` (100,1112 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1134 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,1112 164×45)
+            - TEXT `60.2%` (200,1133 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1170 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1171 92×72)
+            - FRAME `mode_fan_2` (37,1187 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,1171 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (129,1187 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1171 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (222,1187 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,1171 92×72)
+            - FRAME `lightbulb` (315,1187 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,1255 369×148) r12 #ffffff
+      - FRAME `Control` (12,1255 369×148) r12
+        - FRAME `TmpHmd` (12,1255 369×75)
+          - FRAME `Text` (28,1271 164×47)
+            - FRAME `Name` (28,1271 90×19)
+              - TEXT `4번 사육장` (28,1271 68×19) #949090 **"4번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1272 18×18)
+                - RECTANGLE `Bounding box` (100,1272 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1294 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,1272 164×45)
+            - TEXT `60.2%` (200,1293 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1330 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1331 92×72)
+            - FRAME `mode_fan_2` (37,1347 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,1331 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (129,1347 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1331 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (222,1347 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,1331 92×72)
+            - FRAME `lightbulb` (315,1347 40×40) r20 #e39b00
+  - FRAME `BottomSheet` (0,783 393×69) #f4f4f4
+    - FRAME `top` (24,807 345×21)
+      - FRAME `title` (28,807 257×21)
+        - TEXT `일괄 제어` (28,807 257×21) #3c3c3c **"일괄 제어"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (285,808 80×19)
+        - TEXT `예약 설정` (285,808 58×19) #626262 **"예약 설정"** 16/500 lh19.1 ls-0.32
+        - GROUP `arrow_forward_ios` (347,809 18×18)
+          - RECTANGLE `Bounding box` (347,809 18×18) #3c3c3c
+
+### 2377:8899 Home_All
+
+- FRAME `Home_All` (0,0 393×1152) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `header` (0,62 393×44)
+    - TEXT `Home` (20,69 65×29) #1e1e1e **"Home"** 24/600 lh28.6 ls-0.48
+    - FRAME `Frame 53` (281,62 100×44)
+      - FRAME `discover_tune` (281,62 44×44)
+      - FRAME `Button/Enabled` (337,62 44×44) r22
+        - GROUP `person` (347,72 24×24)
+          - RECTANGLE `Bounding box` (347,72 24×24) #3c3c3c
+  - FRAME `Buttons` (12,114 381×44)
+    - FRAME `Button/Active` (12,114 80×44) r16 #1e1e1e
+      - TEXT `전체` (28,127 28×19) #ffffff **"전체"** 16/600 lh19.1 ls-0.32
+      - GROUP `swap_horiz` (60,126 20×20)
+        - RECTANGLE `Bounding box` (60,126 20×20) #d9d9d9
+    - FRAME `Button/Enabled` (100,114 129×44) r16 #ffffff
+      - TEXT `크랑이네 사육장` (116,127 97×19) #3c3c3c **"크랑이네 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (237,114 129×44) r16 #ffffff
+      - TEXT `레오파드 사육장` (253,127 97×19) #3c3c3c **"레오파드 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (374,114 60×44) r16 #ffffff
+      - TEXT `거실` (390,127 28×19) #3c3c3c **"거실"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (442,114 99×44) r16 #ffffff
+      - TEXT `3번 사육장` (458,127 67×19) #3c3c3c **"3번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (549,114 99×44) r16 #ffffff
+      - TEXT `4번 사육장` (565,127 67×19) #3c3c3c **"4번 사육장"** 16/500 lh19.1 ls-0.64
+  - FRAME `Sets` (12,170 369×1233)
+    - FRAME `Set_module` (12,170 369×419) r12 #ffffff
+      - FRAME `Cam` (12,170 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,397 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,404 17×17)
+            - RECTANGLE `Bounding box` (344,404 17×17) #ffffff
+      - FRAME `Control` (12,441 369×148) r12
+        - FRAME `TmpHmd` (12,441 369×75)
+          - FRAME `Text` (28,457 164×47)
+            - FRAME `Name` (28,457 121×19)
+              - TEXT `크랑이네 사육장` (28,457 99×19) #626262 **"크랑이네 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,458 18×18)
+                - RECTANGLE `Bounding box` (131,458 18×18) #3c3c3c
+            - TEXT `32.1℃` (28,480 164×24) #1e1e1e **"32.1℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,458 164×45)
+            - TEXT `60.0%` (200,479 164×24) #1e1e1e **"60.0%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,516 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,517 92×72)
+            - FRAME `mode_fan_2` (38,533 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,517 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,533 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,517 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,533 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,517 92×72)
+            - FRAME `lightbulb` (315,533 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,601 369×148) r12 #ffffff
+      - FRAME `Control` (12,601 369×148) r12
+        - FRAME `TmpHmd` (12,601 369×75)
+          - FRAME `Text` (28,617 164×47)
+            - FRAME `Name` (28,617 121×19)
+              - TEXT `레오파드 사육장` (28,617 99×19) #626262 **"레오파드 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,618 18×18)
+                - RECTANGLE `Bounding box` (131,618 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,640 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,618 164×45)
+            - TEXT `60.2%` (200,639 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,676 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,677 92×72)
+            - FRAME `mode_fan_2` (38,693 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,677 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,693 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,677 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,693 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,677 92×72)
+            - FRAME `lightbulb` (315,693 40×40) r20 #e39b00
+    - FRAME `Set_cam` (12,761 369×322) r12 #ffffff
+      - FRAME `Cam` (12,761 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,988 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,995 17×17)
+            - RECTANGLE `Bounding box` (344,995 17×17) #ffffff
+      - FRAME `TmpHmd` (12,1032 369×51)
+        - FRAME `Text` (28,1048 337×19)
+          - FRAME `Name` (28,1048 50×19)
+            - TEXT `거실` (28,1048 28×19) #626262 **"거실"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (60,1049 18×18)
+              - RECTANGLE `Bounding box` (60,1049 18×18) #3c3c3c
+    - FRAME `Set_home` (12,1095 369×148) r12 #ffffff
+      - FRAME `Control` (12,1095 369×148) r12
+        - FRAME `TmpHmd` (12,1095 369×75)
+          - FRAME `Text` (28,1111 164×47)
+            - FRAME `Name` (28,1111 90×19)
+              - TEXT `3번 사육장` (28,1111 68×19) #626262 **"3번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1112 18×18)
+                - RECTANGLE `Bounding box` (100,1112 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1134 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,1112 164×45)
+            - TEXT `60.2%` (200,1133 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1170 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1171 92×72)
+            - FRAME `mode_fan_2` (38,1187 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,1171 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,1187 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1171 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,1187 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,1171 92×72)
+            - FRAME `lightbulb` (315,1187 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,1255 369×148) r12 #ffffff
+      - FRAME `Control` (12,1255 369×148) r12
+        - FRAME `TmpHmd` (12,1255 369×75)
+          - FRAME `Text` (28,1271 164×47)
+            - FRAME `Name` (28,1271 90×19)
+              - TEXT `4번 사육장` (28,1271 68×19) #949090 **"4번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1272 18×18)
+                - RECTANGLE `Bounding box` (100,1272 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1294 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,1272 164×45)
+            - TEXT `60.2%` (200,1293 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1330 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1331 92×72)
+            - FRAME `mode_fan_2` (38,1347 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,1331 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,1347 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1331 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,1347 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,1331 92×72)
+            - FRAME `lightbulb` (315,1347 40×40) r20 #e39b00
+
+### 2377:9021 Home_All
+
+- FRAME `Home_All` (0,0 393×1152) #f4f4f4
+  - FRAME `Buttons` (57,114 548×44)
+    - FRAME `Button/Active` (57,114 129×44) r16 #1e1e1e
+      - TEXT `크랑이네 사육장` (73,127 97×19) #ffffff **"크랑이네 사육장"** 16/600 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (194,114 129×44) r16 #ffffff
+      - TEXT `레오파드 사육장` (210,127 97×19) #3c3c3c **"레오파드 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Active` (331,114 60×44) r16 #1e1e1e
+      - TEXT `거실` (347,127 28×19) #ffffff **"거실"** 16/600 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (399,114 99×44) r16 #ffffff
+      - TEXT `3번 사육장` (415,127 67×19) #3c3c3c **"3번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (506,114 99×44) r16 #ffffff
+      - TEXT `4번 사육장` (522,127 67×19) #3c3c3c **"4번 사육장"** 16/500 lh19.1 ls-0.64
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `header` (0,62 393×44)
+    - TEXT `Home` (20,69 65×29) #1e1e1e **"Home"** 24/600 lh28.6 ls-0.48
+    - FRAME `Frame 53` (281,62 100×44)
+      - FRAME `discover_tune` (281,62 44×44)
+      - FRAME `Button/Enabled` (337,62 44×44) r22
+        - GROUP `person` (347,72 24×24)
+          - RECTANGLE `Bounding box` (347,72 24×24) #3c3c3c
+  - RECTANGLE `Rectangle 208` (0,114 120×44) GRADIENT_LINEAR
+  - FRAME `Button/Enabled` (12,114 80×44) r16 #ffffff
+    - TEXT `전체` (28,127 28×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.64
+    - GROUP `swap_horiz` (60,126 20×20)
+      - RECTANGLE `Bounding box` (60,126 20×20) #d9d9d9
+  - FRAME `Sets` (12,170 369×753)
+    - FRAME `Set_module` (12,170 369×419) r12 #ffffff
+      - FRAME `Cam` (12,170 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,397 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,404 17×17)
+            - RECTANGLE `Bounding box` (344,404 17×17) #ffffff
+      - FRAME `Control` (12,441 369×148) r12
+        - FRAME `TmpHmd` (12,441 369×75)
+          - FRAME `Text` (28,457 164×47)
+            - FRAME `Name` (28,457 121×19)
+              - TEXT `크랑이네 사육장` (28,457 99×19) #626262 **"크랑이네 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,458 18×18)
+                - RECTANGLE `Bounding box` (131,458 18×18) #3c3c3c
+            - TEXT `32.1℃` (28,480 164×24) #1e1e1e **"32.1℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (200,458 164×45)
+            - TEXT `60.0%` (200,479 164×24) #1e1e1e **"60.0%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,516 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,517 92×72)
+            - FRAME `mode_fan_2` (38,533 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (104,517 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,533 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,517 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,533 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (290,517 92×72)
+            - FRAME `lightbulb` (315,533 40×40) r20 #e39b00
+    - FRAME `Set_cam` (12,601 369×322) r12 #ffffff
+      - FRAME `Cam` (12,601 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,828 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,835 17×17)
+            - RECTANGLE `Bounding box` (344,835 17×17) #ffffff
+      - FRAME `TmpHmd` (12,872 369×51)
+        - FRAME `Text` (28,888 337×19)
+          - FRAME `Name` (28,888 50×19)
+            - TEXT `거실` (28,888 28×19) #626262 **"거실"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (60,889 18×18)
+              - RECTANGLE `Bounding box` (60,889 18×18) #3c3c3c
+
+### 2303:18329 Home_All
+
+- FRAME `Home_All` (0,0 393×852) #ffffff
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `Lists` (12,118 369×320) r12
+    - FRAME `List` (12,118 369×64) #f4f4f4 stroke #e3e3e3
+      - FRAME `Left` (28,129 144×40)
+        - FRAME `Home` (28,131 36×36) r22 #3c3c3c
+          - INSTANCE `home` (36,139 20×20)
+            - RECTANGLE `Bounding box` (36,139 20×20) #d9d9d9
+        - FRAME `Frame 101` (76,129 96×40)
+          - TEXT `크레 1번 사육장` (76,129 96×19) #3c3c3c **"크레 1번 사육장"** 16/600 lh19.1 ls-0.32
+          - TEXT `사육 모듈` (76,153 51×17) #949090 **"사육 모듈"** 14/500 lh16.7 ls-0.28
+      - GROUP `drag_handle` (333,133 32×32)
+        - RECTANGLE `Bounding box` (333,133 32×32) #b4aeae
+    - FRAME `List` (12,182 369×64) #f4f4f4 stroke #e3e3e3
+      - FRAME `Left` (28,193 147×40)
+        - FRAME `Module` (28,195 36×36) r22 #3c3c3c
+          - GROUP `audio_video_receiver` (36,203 20×20)
+            - RECTANGLE `Bounding box` (36,203 20×20) #d9d9d9
+        - FRAME `Frame 101` (76,193 99×40)
+          - TEXT `레오파드 사육장` (76,193 99×19) #3c3c3c **"레오파드 사육장"** 16/600 lh19.1 ls-0.32
+          - TEXT `통합 모듈` (76,217 51×17) #949090 **"통합 모듈"** 14/500 lh16.7 ls-0.28
+      - GROUP `drag_handle` (333,197 32×32)
+        - RECTANGLE `Bounding box` (333,197 32×32) #b4aeae
+    - FRAME `List` (12,246 369×64) #f4f4f4 stroke #e3e3e3
+      - FRAME `Left` (28,257 84×40)
+        - FRAME `Camera` (28,259 36×36) r22 #3c3c3c
+          - INSTANCE `camera_video` (36,267 20×20)
+            - RECTANGLE `Bounding box` (36,267 20×20) #d9d9d9
+        - FRAME `Frame 101` (76,257 36×40)
+          - TEXT `거실` (76,257 28×19) #3c3c3c **"거실"** 16/600 lh19.1 ls-0.32
+          - TEXT `크레캠` (76,281 36×17) #949090 **"크레캠"** 14/500 lh16.7 ls-0.28
+      - GROUP `drag_handle` (333,261 32×32)
+        - RECTANGLE `Bounding box` (333,261 32×32) #b4aeae
+    - FRAME `List` (12,310 369×64) #f4f4f4 stroke #e3e3e3
+      - FRAME `Left` (28,321 116×40)
+        - FRAME `Home` (28,323 36×36) r22 #3c3c3c
+          - INSTANCE `home` (36,331 20×20)
+            - RECTANGLE `Bounding box` (36,331 20×20) #d9d9d9
+        - FRAME `Frame 101` (76,321 68×40)
+          - TEXT `3번 사육장` (76,321 68×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - TEXT `사육 모듈` (76,345 51×17) #949090 **"사육 모듈"** 14/500 lh16.7 ls-0.28
+      - GROUP `drag_handle` (333,325 32×32)
+        - RECTANGLE `Bounding box` (333,325 32×32) #b4aeae
+    - FRAME `List` (12,374 369×64) #f4f4f4
+      - FRAME `Left` (28,386 116×40)
+        - FRAME `Home` (28,388 36×36) r22 #3c3c3c
+          - INSTANCE `home` (36,396 20×20)
+            - RECTANGLE `Bounding box` (36,396 20×20) #d9d9d9
+        - FRAME `Frame 101` (76,386 68×40)
+          - TEXT `4번 사육장` (76,386 68×19) #3c3c3c **"4번 사육장"** 16/600 lh19.1 ls-0.32
+          - TEXT `사육 모듈` (76,409 51×17) #949090 **"사육 모듈"** 14/500 lh16.7 ls-0.28
+      - GROUP `drag_handle` (333,390 32×32)
+        - RECTANGLE `Bounding box` (333,390 32×32) #b4aeae
+  - FRAME `Navigation` (0,62 393×44)
+    - FRAME `Button/Enabled` (12,62 44×44) r22
+      - GROUP `arrow_back_ios_new` (22,72 24×24)
+        - RECTANGLE `Bounding box` (22,72 24×24) #3c3c3c
+    - TEXT `기기 순서 변경` (152,75 89×19) #1e1e1e **"기기 순서 변경"** 16/700 lh19.1 ls-0.32
+  - FRAME `CTA` (12,696 369×56) r12 #1e1e1e
+    - TEXT `확인` (181,710 31×28) #ffffff **"확인"** 18/600 lh28 ls-0.36
+
+### 2305:5642 Set_module
+
+- FRAME `Set_module` (0,0 369×419) r12 #ffffff
+  - FRAME `Cam` (0,0 369×271) IMAGE
+    - FRAME `Button/Enabled` (325,227 32×32) r16 #000000@0.30
+      - GROUP `zoom_out_map` (332,234 17×17)
+        - RECTANGLE `Bounding box` (332,234 17×17) #ffffff
+  - FRAME `Control` (0,271 369×148) r12
+    - FRAME `TmpHmd` (0,271 369×75)
+      - FRAME `Text` (16,287 164×47)
+        - FRAME `Name` (16,287 121×19)
+          - TEXT `크랑이네 사육장` (16,287 99×19) #626262 **"크랑이네 사육장"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (119,288 18×18)
+            - RECTANGLE `Bounding box` (119,288 18×18) #3c3c3c
+        - TEXT `32.1℃` (16,310 164×24) #1e1e1e **"32.1℃"** 20/600 lh23.9 ls-0.4
+      - FRAME `Text` (189,288 164×45)
+        - TEXT `60.0%` (189,309 164×24) #1e1e1e **"60.0%"** 20/600 lh23.9 ls-0.4
+    - FRAME `Buttons` (0,346 369×73) stroke #e3e3e3
+      - FRAME `Button/Abled` (0,347 92×72)
+        - FRAME `mode_fan_2` (26,363 40×40) r20 #228c73
+      - FRAME `Button/Enabled` (91,347 92×72) stroke #e3e3e3
+        - FRAME `format_color_reset` (118,363 40×40) r20 #b4aeae
+      - FRAME `Button/Abled` (184,347 94×72) stroke #e3e3e3
+        - FRAME `local_fire_department` (211,363 40×40) r20 #da4a6a
+      - FRAME `Button/Abled` (277,347 92×72)
+        - FRAME `lightbulb` (303,363 40×40) r20 #e39b00
+
+### 2305:5610 Set_cam
+
+- FRAME `Set_cam` (0,0 369×322) r12 #ffffff
+  - FRAME `Cam` (0,0 369×271) IMAGE
+    - FRAME `Button/Enabled` (325,227 32×32) r16 #000000@0.30
+      - GROUP `zoom_out_map` (332,234 17×17)
+        - RECTANGLE `Bounding box` (332,234 17×17) #ffffff
+  - FRAME `TmpHmd` (0,271 369×51)
+    - FRAME `Text` (16,287 337×19)
+      - FRAME `Name` (16,287 121×19)
+        - TEXT `레오파드 사육장` (16,287 99×19) #626262 **"레오파드 사육장"** 16/500 lh19.1 ls-0.32
+        - GROUP `arrow_forward_ios` (119,288 18×18)
+          - RECTANGLE `Bounding box` (119,288 18×18) #3c3c3c
+
+### 2305:5674 Set_home
+
+- FRAME `Set_home` (0,0 369×148) r12 #ffffff
+  - FRAME `Control` (0,0 369×148) r12
+    - FRAME `TmpHmd` (0,0 369×75)
+      - FRAME `Text` (16,16 164×47)
+        - FRAME `Name` (16,16 50×19)
+          - TEXT `거실` (16,16 28×19) #626262 **"거실"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (48,16 18×18)
+            - RECTANGLE `Bounding box` (48,16 18×18) #3c3c3c
+        - TEXT `32.5℃` (16,39 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+      - FRAME `Text` (189,17 164×45)
+        - TEXT `60.2%` (189,38 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+    - FRAME `Buttons` (0,75 369×73) stroke #e3e3e3
+      - FRAME `Button/Abled` (0,76 92×72)
+        - FRAME `mode_fan_2` (26,92 40×40) r20 #228c73
+      - FRAME `Button/Enabled` (91,76 92×72) stroke #e3e3e3
+        - FRAME `format_color_reset` (118,92 40×40) r20 #b4aeae
+      - FRAME `Button/Abled` (184,76 94×72) stroke #e3e3e3
+        - FRAME `local_fire_department` (211,92 40×40) r20 #da4a6a
+      - FRAME `Button/Abled` (277,76 92×72)
+        - FRAME `lightbulb` (303,92 40×40) r20 #e39b00
+
+### 2303:19388 Modal-메모 삭제
+
+- FRAME `Modal-메모 삭제` (0,0 345×236) r12 #ffffff
+  - FRAME `Contents` (24,24 297×120)
+    - TEXT `일괄 제어를 실행할까요?` (24,24 297×28) #1e1e1e **"일괄 제어를 실행할까요?"** 18/700 lh28 ls-0.36
+    - TEXT `일부 사육장의 기존 예약과 실행 시간이 겹칩니다. 기존 예약은 실` (24,60 297×84) #1e1e1e **"일부 사육장의 기존 예약과 실행 시간이 겹칩니다. 기존 예약은 실행되지 않고 일괄 제어만 실행됩니다"** 18/500 lh28 ls-0.36
+  - FRAME `Buttons` (24,168 297×44)
+    - FRAME `CTA` (24,168 142×44) r12 #1e1e1e
+      - TEXT `취소` (81,176 28×28) #ffffff **"취소"** 16/600 lh28 ls-0.32
+    - FRAME `CTA` (178,168 142×44) r12 #c00306
+      - TEXT `일괄 제어 실행` (205,176 89×28) #ffffff **"일괄 제어 실행"** 16/600 lh28 ls-0.32
+
+## 일괄 시트·예약 화면
+
+### 2481:5982 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×439) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (143,25 115×21)
+      - TEXT `환기팬 일괄 제어` (143,25 115×21) #3c3c3c **"환기팬 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_L` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14 #ffffff
+      - TEXT `일반` (98,75 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,70 168×28) r14
+      - TEXT `예약` (271,75 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Lists` (24,116 345×104) r16
+    - FRAME `List` (24,116 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,124 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,125 140×32)
+        - FRAME `StepPlus` (221,125 32×32) r12 #3c3c3c
+          - GROUP `arrow_forward_ios` (228,133 18×18)
+            - RECTANGLE `Bounding box` (228,133 18×18) #3c3c3c
+        - TEXT `계속` (265,131 52×21) #3c3c3c **"계속"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,125 32×32) r12 #3c3c3c
+          - GROUP `arrow_forward_ios` (336,133 18×18)
+            - RECTANGLE `Bounding box` (336,133 18×18) #3c3c3c
+    - FRAME `List` (24,168 345×52) #ffffff
+      - TEXT `실행 기기` (36,183 66×21) #3c3c3c **"실행 기기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (114,183 247×21)
+        - TEXT `전체 기기` (114,183 223×21) #3c3c3c **"전체 기기"** 18/500 lh21.5 ls-0.36
+        - GROUP `arrow_forward_ios` (341,184 20×20)
+          - RECTANGLE `Bounding box` (341,184 20×20) #3c3c3c
+  - FRAME `OnOff` (24,236 345×48) r16 #ffffff
+    - TEXT `켜짐` (36,249 31×21) #3c3c3c **"켜짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_on` (281,244 80×32) r16 #228c73
+      - RECTANGLE `Button` (309,246 50×28) r14 #ffffff
+  - FRAME `Frame 319` (24,300 345×111) stroke #e3e3e3
+    - FRAME `OnOff` (24,321 345×48) r16 #ffffff
+      - TEXT `자동 환기` (36,335 74×21) #3c3c3c **"자동 환기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_off` (281,329 80×32) r16 #b4aeae
+        - RECTANGLE `Button` (283,331 50×28) r14 #ffffff
+    - FRAME `Title` (24,377 345×34)
+      - TEXT `Label` (36,377 321×34) #949090 **"사육장별 최대 습도 초과 1시간 이상 또는 최고 온도 초과 시 자동 환기를 시작하고, 적정 범위에 도달하면 종료합니다"** 14/500 lh16.7 ls-0.28
+
+### 2481:6022 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×364) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (150,25 101×21)
+      - TEXT `LED 일괄 제어` (150,25 101×21) #3c3c3c **"LED 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_L` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14 #ffffff
+      - TEXT `일반` (98,76 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (198,70 168×28) r14
+      - TEXT `예약` (271,76 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Lists` (24,116 345×156) r16
+    - FRAME `List` (24,116 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,124 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,126 140×32)
+        - FRAME `StepPlus` (221,126 32×32) r12 #3c3c3c
+          - GROUP `arrow_forward_ios` (228,132 18×18)
+            - RECTANGLE `Bounding box` (228,132 18×18) #3c3c3c
+        - TEXT `계속` (265,131 52×21) #3c3c3c **"계속"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,126 32×32) r12 #3c3c3c
+          - GROUP `arrow_forward_ios` (336,132 18×18)
+            - RECTANGLE `Bounding box` (336,132 18×18) #3c3c3c
+    - FRAME `List` (24,168 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 기기` (36,183 66×21) #3c3c3c **"실행 기기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (114,183 247×21)
+        - TEXT `선택된 기기(3)` (114,183 223×21) #3c3c3c **"선택된 기기(3)"** 18/500 lh21.5 ls-0.36
+        - GROUP `arrow_forward_ios` (341,184 20×20)
+          - RECTANGLE `Bounding box` (341,184 20×20) #3c3c3c
+    - FRAME `Brightness` (24,220 345×52) #ffffff
+      - TEXT `밝기` (36,236 31×21) #3c3c3c **"밝기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Slider` (111,243 250×6) r22 #e3e3e3
+        - RECTANGLE `Percent` (111,243 122×6) #e39b00
+      - RECTANGLE `Button` (196,230 52×32) r16 #ffffff
+  - FRAME `OnOff` (24,288 345×48) r16 #ffffff
+    - TEXT `켜짐` (36,302 31×21) #3c3c3c **"켜짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_on` (281,296 80×32) r16 #e39b00
+      - RECTANGLE `Button` (309,298 50×28) r14 #ffffff
+
+### 2481:6060 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×312) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (133,25 134×21)
+      - TEXT `온열 매트 일괄 제어` (133,25 134×21) #3c3c3c **"온열 매트 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_L` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14 #ffffff
+      - TEXT `일반` (98,76 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,70 168×28) r14
+      - TEXT `예약` (271,76 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Lists` (24,116 345×104) r16
+    - FRAME `List` (24,116 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,124 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,126 140×32)
+        - FRAME `StepPlus` (221,126 32×32) r12 #3c3c3c
+          - GROUP `arrow_forward_ios` (228,132 18×18)
+            - RECTANGLE `Bounding box` (228,132 18×18) #3c3c3c
+        - TEXT `12시간` (265,131 52×21) #3c3c3c **"12시간"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,126 32×32) r12 #3c3c3c
+          - GROUP `arrow_forward_ios` (336,132 18×18)
+            - RECTANGLE `Bounding box` (336,132 18×18) #3c3c3c
+    - FRAME `List` (24,168 345×52) #ffffff
+      - TEXT `실행 기기` (36,184 66×21) #3c3c3c **"실행 기기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (114,184 247×21)
+        - TEXT `온열 매트 꺼진 기기만` (114,184 223×21) #3c3c3c **"온열 매트 꺼진 기기만"** 18/500 lh21.5 ls-0.36
+        - GROUP `arrow_forward_ios` (341,184 20×20)
+          - RECTANGLE `Bounding box` (341,184 20×20) #3c3c3c
+  - FRAME `OnOff` (24,236 345×48) r16 #ffffff
+    - TEXT `꺼짐` (36,250 31×21) #3c3c3c **"꺼짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_off` (281,244 80×32) r16 #b4aeae
+      - RECTANGLE `Button` (283,246 50×28) r14 #ffffff
+
+### 2481:5952 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×366) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (150,25 100×21)
+      - TEXT `분무 일괄 제어` (150,25 100×21) #3c3c3c **"분무 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_L` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14 #ffffff
+      - TEXT `일반` (98,76 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (198,70 168×28) r14
+      - TEXT `예약` (271,76 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `List` (24,116 345×52) r16 #ffffff
+    - TEXT `분무 시간` (36,124 185×36) #3c3c3c **"분무 시간"** 18/600 lh21.5 ls-0.36
+    - FRAME `Stepper` (221,126 140×32)
+      - FRAME `StepPlus` (221,126 32×32) r12 #3c3c3c
+        - GROUP `arrow_forward_ios` (228,133 18×18)
+          - RECTANGLE `Bounding box` (228,133 18×18) #3c3c3c
+      - TEXT `3초` (265,132 52×21) #3c3c3c **"3초"** 18/500 lh21.5 ls-0.36
+      - FRAME `StepPlus` (329,126 32×32) r12 #3c3c3c
+        - GROUP `arrow_forward_ios` (336,133 18×18)
+          - RECTANGLE `Bounding box` (336,133 18×18) #3c3c3c
+  - FRAME `CTA` (24,184 345×44) r12 #2e408c
+    - TEXT `1회 분사 시작` (156,192 82×28) #ffffff **"1회 분사 시작"** 16/600 lh28 ls-0.32
+  - FRAME `Frame 319` (24,244 345×94) stroke #e3e3e3
+    - FRAME `OnOff` (24,265 345×48) r16 #ffffff
+      - TEXT `자동 분무` (36,278 74×21) #3c3c3c **"자동 분무"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_off` (281,273 80×32) r16 #b4aeae
+        - RECTANGLE `Button` (283,275 50×28) r14 #ffffff
+    - FRAME `Title` (24,321 345×17)
+      - TEXT `Label` (36,321 321×17) #949090 **"기기별 적정 습도 미만으로 내려가면 자동으로 1회 분무"** 14/500 lh16.7 ls-0.28
+
+### 2481:6181 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×484) #f4f4f4
+  - FRAME `Grabber` (20,8 353×44)
+    - FRAME `top` (20,20 353×32)
+      - FRAME `Button/Enabled` (20,20 32×32) r22
+        - GROUP `arrow_back_ios_new` (24,24 24×24)
+          - RECTANGLE `Bounding box` (24,24 24×24) #3c3c3c
+      - FRAME `title` (147,25 100×21)
+        - TEXT `실행 기기 선택` (147,25 100×21) #3c3c3c **"실행 기기 선택"** 18/600 lh21.5 ls-0.36
+  - FRAME `Contents` (24,72 345×384)
+    - FRAME `NoGroup` (24,72 345×132)
+      - FRAME `Title` (24,72 345×28)
+        - FRAME `Left` (32,72 108×28)
+          - FRAME `mode_fan_off` (32,72 28×28) r14 #b4aeae stroke #fafafa
+          - TEXT `환기팬 꺼짐` (68,76 72×19) #949090 **"환기팬 꺼짐"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 취소` (299,76 58×19) #c00306 **"전체 취소"** 16/500 lh19.1 ls-0.32
+      - FRAME `Lists` (24,108 345×96) r16
+        - FRAME `List` (24,108 345×48) #ffffff stroke #e3e3e3
+          - TEXT `4번 사육장` (40,122 277×19) #3c3c3c **"4번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (329,120 24×24)
+            - RECTANGLE `Bounding box` (329,120 24×24) #d9d9d9
+        - FRAME `List` (24,156 345×48) #ffffff
+          - TEXT `3번 사육장` (40,170 277×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (329,168 24×24)
+            - RECTANGLE `Bounding box` (329,168 24×24) #d9d9d9
+    - FRAME `NoGroup` (24,228 345×228)
+      - FRAME `Title` (24,228 345×28)
+        - FRAME `Left` (32,228 108×28)
+          - FRAME `mode_fan_2` (32,228 28×28) r14 #228c73 stroke #fafafa
+          - TEXT `환기팬 켜짐` (68,232 72×19) #949090 **"환기팬 켜짐"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 취소` (299,232 58×19) #c00306 **"전체 취소"** 16/500 lh19.1 ls-0.32
+      - FRAME `Lists` (24,264 345×192) r16
+        - FRAME `List` (24,264 345×64) #ffffff stroke #e3e3e3
+          - FRAME `Left` (40,276 277×40)
+            - TEXT `크레 1번 사육장` (40,276 277×19) #3c3c3c **"크레 1번 사육장"** 16/600 lh19.1 ls-0.32
+            - TEXT `1h 20m 뒤 꺼짐` (40,298 277×17) #949090 **"1h 20m 뒤 꺼짐"** 14/500 lh16.7 ls-0.28
+          - GROUP `check_box` (329,284 24×24)
+            - RECTANGLE `Bounding box` (329,284 24×24) #d9d9d9
+        - FRAME `List` (24,328 345×64) #ffffff stroke #e3e3e3
+          - FRAME `Left` (40,340 277×40)
+            - TEXT `레오파드 사육장` (40,340 277×19) #3c3c3c **"레오파드 사육장"** 16/600 lh19.1 ls-0.32
+            - TEXT `30m 56s 뒤 꺼짐` (40,362 277×17) #949090 **"30m 56s 뒤 꺼짐"** 14/500 lh16.7 ls-0.28
+          - GROUP `check_box` (329,348 24×24)
+            - RECTANGLE `Bounding box` (329,348 24×24) #d9d9d9
+        - FRAME `List` (24,392 345×64) #ffffff
+          - FRAME `Left` (40,404 277×40)
+            - TEXT `3번 사육장` (40,404 277×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+            - TEXT `계속 켜짐` (40,427 277×17) #949090 **"계속 켜짐"** 14/500 lh16.7 ls-0.28
+          - GROUP `check_box` (329,412 24×24)
+            - RECTANGLE `Bounding box` (329,412 24×24) #d9d9d9
+
+### 2481:7308 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×455) #f4f4f4
+  - FRAME `Grabber` (20,8 353×44)
+    - FRAME `top` (20,20 353×32)
+      - FRAME `Button/Enabled` (20,20 32×32) r22
+        - GROUP `arrow_back_ios_new` (24,24 24×24)
+          - RECTANGLE `Bounding box` (24,24 24×24) #3c3c3c
+      - FRAME `title` (146,25 100×21)
+        - TEXT `실행 기기 선택` (146,25 100×21) #3c3c3c **"실행 기기 선택"** 18/600 lh21.5 ls-0.36
+  - FRAME `Frame 172` (24,72 345×355)
+    - FRAME `NoGroup` (24,72 345×132)
+      - FRAME `Title` (24,72 345×28)
+        - FRAME `Left` (32,72 108×28)
+          - FRAME `mode_fan_off` (32,72 28×28) r14 #b4aeae stroke #fafafa
+          - TEXT `환기팬 꺼짐` (68,76 72×19) #949090 **"환기팬 꺼짐"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 선택` (299,76 58×19) #c00306 **"전체 선택"** 16/500 lh19.1 ls-0.32
+      - FRAME `Lists` (24,108 345×96) r16
+        - FRAME `List` (24,108 345×48) #ffffff stroke #e3e3e3
+          - TEXT `4번 사육장` (40,122 277×19) #3c3c3c **"4번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (329,120 24×24)
+            - RECTANGLE `Bounding box` (329,120 24×24) #d9d9d9
+        - FRAME `List` (24,156 345×48) #ffffff
+          - TEXT `3번 사육장` (40,170 277×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (329,168 24×24)
+            - RECTANGLE `Bounding box` (329,168 24×24) #d9d9d9
+    - FRAME `NoGroup` (24,228 345×100)
+      - FRAME `Title` (24,228 345×28)
+        - FRAME `Left` (32,228 108×28)
+          - FRAME `mode_fan_2` (32,228 28×28) r14 #228c73 stroke #fafafa
+          - TEXT `환기팬 켜짐` (68,232 72×19) #949090 **"환기팬 켜짐"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 선택` (299,232 58×19) #c00306 **"전체 선택"** 16/500 lh19.1 ls-0.32
+      - FRAME `List` (24,264 345×64) r16 #ffffff
+        - FRAME `Left` (40,276 277×40)
+          - TEXT `3번 사육장` (40,276 277×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - TEXT `계속 켜짐` (40,299 277×17) #949090 **"계속 켜짐"** 14/500 lh16.7 ls-0.28
+        - GROUP `check_box` (329,284 24×24)
+          - RECTANGLE `Bounding box` (329,284 24×24) #d9d9d9
+    - FRAME `NoGroup` (24,352 345×75)
+      - FRAME `Title` (24,352 345×19)
+        - TEXT `기기 전원 꺼짐` (36,352 89×19) #949090 **"기기 전원 꺼짐"** 16/600 lh19.1 ls-0.32
+      - FRAME `List` (24,379 345×48) r16 #ffffff
+        - TEXT `1번 사육장` (40,394 313×19) #3c3c3c **"1번 사육장"** 16/600 lh19.1 ls-0.32
+
+### 2481:7593 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×544) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (143,25 115×21)
+      - TEXT `환기팬 일괄 제어` (143,25 115×21) #3c3c3c **"환기팬 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_L` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14 #ffffff
+      - TEXT `일반` (98,75 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,70 168×28) r14
+      - TEXT `예약` (271,75 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `OnOff` (24,116 345×89) r16 #ffffff
+    - TEXT `예약 일정이 작동 중입니다` (36,128 321×21) #3c3c3c **"예약 일정이 작동 중입니다"** 18/600 lh21.5 ls-0.36
+    - TEXT `예약을 일정을 중지하면 즉시 작동 기능을 다시 사용할 수 있습니다` (36,157 321×36) #949090 **"예약을 일정을 중지하면  / 즉시 작동 기능을 다시 사용할 수 있습니다"** 14/600 lh18 ls-0.28
+  - FRAME `Lists` (24,221 345×104) r16
+    - FRAME `List` (24,221 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,229 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,231 140×32)
+        - FRAME `StepPlus` (221,231 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (228,237 18×18)
+            - RECTANGLE `Bounding box` (228,237 18×18) #3c3c3c
+        - TEXT `계속` (265,236 52×21) #949090 **"계속"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,231 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (336,237 18×18)
+            - RECTANGLE `Bounding box` (336,237 18×18) #3c3c3c
+    - FRAME `List` (24,273 345×52) #ffffff
+      - TEXT `실행 기기` (36,289 66×21) #3c3c3c **"실행 기기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (114,289 247×21)
+        - TEXT `전체 기기` (114,289 223×21) #949090 **"전체 기기"** 18/500 lh21.5 ls-0.36
+        - GROUP `arrow_forward_ios` (341,289 20×20)
+          - RECTANGLE `Bounding box` (341,289 20×20) #3c3c3c
+  - FRAME `OnOff` (24,341 345×48) r16 #ffffff
+    - TEXT `꺼짐` (36,355 31×21) #3c3c3c **"꺼짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_off` (281,349 80×32) r16 #b4aeae
+      - RECTANGLE `Button` (283,351 50×28) r14 #ffffff
+  - FRAME `Frame 319` (24,405 345×111) stroke #e3e3e3
+    - FRAME `OnOff` (24,426 345×48) r16 #ffffff
+      - TEXT `자동 환기` (36,439 74×21) #3c3c3c **"자동 환기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_off` (281,434 80×32) r16 #b4aeae
+        - RECTANGLE `Button` (283,436 50×28) r14 #ffffff
+    - FRAME `Title` (24,482 345×34)
+      - TEXT `Label` (36,482 321×34) #949090 **"사육장별 최대 습도 초과 1시간 이상 또는 최고 온도 초과 시 자동 환기를 시작하고, 적정 범위에 도달하면 종료합니다"** 14/500 lh16.7 ls-0.28
+
+### 2481:7650 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×439) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (143,25 115×21)
+      - TEXT `환기팬 일괄 제어` (143,25 115×21) #3c3c3c **"환기팬 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_L` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14 #ffffff
+      - TEXT `일반` (98,75 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,70 168×28) r14
+      - TEXT `예약` (271,75 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Lists` (24,116 345×104) r16
+    - FRAME `List` (24,116 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,124 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,125 140×32)
+        - FRAME `StepPlus` (221,125 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (228,133 18×18)
+            - RECTANGLE `Bounding box` (228,133 18×18) #3c3c3c
+        - TEXT `2시간` (265,131 52×21) #949090 **"2시간"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,125 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (336,133 18×18)
+            - RECTANGLE `Bounding box` (336,133 18×18) #3c3c3c
+    - FRAME `List` (24,168 345×52) #ffffff
+      - TEXT `실행 기기` (36,183 66×21) #3c3c3c **"실행 기기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Right` (114,183 247×21)
+        - TEXT `전체 기기` (114,183 223×21) #3c3c3c **"전체 기기"** 18/500 lh21.5 ls-0.36
+        - GROUP `arrow_forward_ios` (341,184 20×20)
+          - RECTANGLE `Bounding box` (341,184 20×20) #3c3c3c
+  - FRAME `OnOff` (24,236 345×48) r16 #ffffff
+    - TEXT `켜짐 · 8m 56s 뒤 종료` (36,249 158×21) #3c3c3c **"켜짐 · 8m 56s 뒤 종료"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_on` (281,244 80×32) r16 #228c73
+      - RECTANGLE `Button` (309,246 50×28) r14 #ffffff
+  - FRAME `Frame 319` (24,300 345×111) stroke #e3e3e3
+    - FRAME `OnOff` (24,321 345×48) r16 #ffffff
+      - TEXT `자동 환기` (36,335 74×21) #3c3c3c **"자동 환기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_off` (281,329 80×32) r16 #b4aeae
+        - RECTANGLE `Button` (283,331 50×28) r14 #ffffff
+    - FRAME `Title` (24,377 345×34)
+      - TEXT `Label` (36,377 321×34) #949090 **"사육장별 최대 습도 초과 1시간 이상 또는 최고 온도 초과 시 자동 환기를 시작하고, 적정 범위에 도달하면 종료합니다"** 14/500 lh16.7 ls-0.28
+
+### 2481:8733 예약 설정
+
+- FRAME `예약 설정` (0,0 393×852) #f4f4f4
+  - FRAME `Cards` (12,182 369×451)
+    - FRAME `Card` (12,182 369×116) r16
+      - FRAME `Button/Abled` (12,182 369×72) #ffffff
+        - FRAME `Frame 224` (28,198 139×40)
+          - FRAME `mode_fan_2` (28,198 40×40) r20 #228c73
+          - FRAME `Frame 12` (76,198 91×40)
+            - TEXT `12:00~15:30` (76,198 91×19) #3c3c3c **"12:00~15:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `매일` (76,221 24×17) #3c3c3c **"매일"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_on` (285,202 80×32) r16 #228c73
+          - RECTANGLE `Button` (313,204 50×28) r14 #ffffff
+      - FRAME `List` (12,254 369×44) #ffffff stroke #e3e3e3
+        - TEXT `전체` (28,267 262×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+        - FRAME `Right` (302,267 63×19)
+          - TEXT `자세히` (302,267 41×19) #949090 **"자세히"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (347,267 18×18)
+            - RECTANGLE `Bounding box` (347,267 18×18) #3c3c3c
+    - FRAME `Card_open` (12,306 369×170) r16
+      - FRAME `Button/Abled` (12,306 369×72) #ffffff
+        - FRAME `Left` (28,322 138×40)
+          - FRAME `lightbulb` (28,322 40×40) r20 #e39b00
+          - FRAME `text` (76,322 90×40)
+            - TEXT `16:35~17:30` (76,322 90×19) #3c3c3c **"16:35~17:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `화 수 목` (76,345 43×17) #3c3c3c **"화 수 목"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_on` (285,326 80×32) r16 #228c73
+          - RECTANGLE `Button` (313,328 50×28) r14 #ffffff
+      - FRAME `List` (12,378 369×44) #ffffff stroke #e3e3e3
+        - TEXT `전체` (28,391 262×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+        - FRAME `Right` (302,391 63×19)
+          - TEXT `숨기기` (302,391 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (347,391 18×18)
+            - RECTANGLE `Bounding box` (347,391 18×18) #3c3c3c
+      - FRAME `List` (12,422 369×54) #ffffff
+        - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (28,422 337×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+    - FRAME `Card_open` (12,484 369×149) r16
+      - FRAME `Button/Abled` (12,484 369×72) #ffffff
+        - FRAME `Left` (28,500 138×40)
+          - FRAME `local_fire_department` (28,500 40×40) r20 #da4a6a
+          - FRAME `text` (76,500 90×40)
+            - TEXT `16:35~17:30` (76,500 90×19) #3c3c3c **"16:35~17:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `월 목` (76,523 28×17) #3c3c3c **"월 목"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_on` (285,504 80×32) r16 #228c73
+          - RECTANGLE `Button` (313,506 50×28) r14 #ffffff
+      - FRAME `List` (12,556 369×44) #ffffff stroke #e3e3e3
+        - TEXT `3개` (28,569 262×19) #3c3c3c **"3개"** 16/500 lh19.1 ls-0.32
+        - FRAME `Right` (302,569 63×19)
+          - TEXT `숨기기` (302,569 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (347,569 18×18)
+            - RECTANGLE `Bounding box` (347,569 18×18) #3c3c3c
+      - FRAME `List` (12,600 369×33) #ffffff
+        - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실` (28,600 337×21) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실"** 16/500 lh21 ls-0.32
+  - FRAME `CTA` (12,696 369×56) r12 #1e1e1e
+    - TEXT `예약 추가` (164,710 66×28) #ffffff **"예약 추가"** 18/600 lh28 ls-0.36
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `Navigation` (0,62 393×44) #f4f4f4
+    - FRAME `Button/Enabled` (12,62 44×44) r22
+      - GROUP `arrow_back_ios_new` (22,72 24×24)
+        - RECTANGLE `Bounding box` (22,72 24×24) #3c3c3c
+    - TEXT `기기 예약 설정` (152,75 89×19) #1e1e1e **"기기 예약 설정"** 16/700 lh19.1 ls-0.32
+    - FRAME `delete` (337,62 44×44)
+  - FRAME `Buttons` (12,122 369×44)
+    - FRAME `Button/Enabled` (12,122 90×44) r16 #1e1e1e
+      - TEXT `일괄 예약` (28,135 58×19) #ffffff **"일괄 예약"** 16/700 lh19.1 ls-0.32
+    - FRAME `Button/Enabled` (110,122 128×44) r16 #ffffff
+      - TEXT `크레 1번 사육장` (126,135 96×19) #3c3c3c **"크레 1번 사육장"** 16/600 lh19.1 ls-0.32
+    - FRAME `Button/Enabled` (246,122 131×44) r16 #ffffff
+      - TEXT `레오파드 사육장` (262,135 99×19) #3c3c3c **"레오파드 사육장"** 16/600 lh19.1 ls-0.32
+    - FRAME `Button/Enabled` (385,122 100×44) r16 #ffffff
+      - TEXT `거실사육장` (401,135 68×19) #3c3c3c **"거실사육장"** 16/600 lh19.1 ls-0.32
+    - FRAME `Button/Enabled` (493,122 100×44) r16 #ffffff
+      - TEXT `3번 사육장` (509,135 68×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+    - FRAME `Button/Enabled` (601,122 100×44) r16 #ffffff
+      - TEXT `4번 사육장` (617,135 68×19) #3c3c3c **"4번 사육장"** 16/600 lh19.1 ls-0.32
+
+### 2379:11597 예약 상세
+
+- FRAME `예약 상세` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `Navigation` (0,62 393×44) #f4f4f4
+    - FRAME `Button/Enabled` (12,62 44×44) r22
+      - GROUP `arrow_back_ios_new` (22,72 24×24)
+        - RECTANGLE `Bounding box` (22,72 24×24) #3c3c3c
+    - TEXT `환기팬 예약` (161,74 72×19) #1e1e1e **"환기팬 예약"** 16/700 lh19.1 ls-0.32
+  - FRAME `Contents_pan` (0,118 393×523)
+    - FRAME `Start` (12,118 369×141)
+      - FRAME `Title` (12,118 369×19)
+        - TEXT `Label` (24,118 345×19) #949090 **"시작"** 16/600 lh19.1 ls-0.32
+      - FRAME `TimePickerWrap` (12,141 369×118)
+        - FRAME `AMPM` (12,165 86×70) r8
+          - FRAME `Button/Enabled` (12,165 86×35) #ffffff
+            - TEXT `오전` (41,173 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+          - FRAME `Button/Enabled` (12,200 86×35) #228c73
+            - TEXT `오후` (41,208 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+        - FRAME `TimePicker` (118,141 263×118)
+          - FRAME `Picker` (118,141 120×118)
+            - GROUP `keyboard_arrow_up` (118,141 120×24)
+              - RECTANGLE `Bounding box` (118,141 120×24) #d9d9d9
+            - FRAME `Frame 218` (118,165 120×70) r8 #e3e3e3
+              - TEXT `12` (128,185 100×29) #1e1e1e **"12"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (118,235 120×24)
+              - RECTANGLE `Bounding box` (118,235 120×24) #d9d9d9
+          - TEXT `Picker` (246,185 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+          - FRAME `Picker` (261,141 120×118)
+            - GROUP `keyboard_arrow_up` (261,141 120×24)
+              - RECTANGLE `Bounding box` (261,141 120×24) #d9d9d9
+            - FRAME `Frame 219` (261,165 120×70) r8 #e3e3e3
+              - TEXT `00` (271,185 100×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (309,235 24×24)
+              - RECTANGLE `Bounding box` (309,235 24×24) #d9d9d9
+    - FRAME `End` (12,279 369×141)
+      - FRAME `Title` (12,279 369×19)
+        - TEXT `Label` (24,279 345×19) #949090 **"종료"** 16/600 lh19.1 ls-0.32
+      - FRAME `TimePickerWrap` (12,302 369×118)
+        - FRAME `AMPM` (12,326 86×70) r8
+          - FRAME `Button/Enabled` (12,326 86×35) #ffffff
+            - TEXT `오전` (41,334 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+          - FRAME `Button/Enabled` (12,361 86×35) #228c73
+            - TEXT `오후` (41,369 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+        - FRAME `TimePicker` (118,302 263×118)
+          - FRAME `Picker` (118,302 120×118)
+            - GROUP `keyboard_arrow_up` (166,302 24×24)
+              - RECTANGLE `Bounding box` (166,302 24×24) #d9d9d9
+            - FRAME `Frame 218` (118,326 120×70) r8 #e3e3e3
+              - TEXT `14` (128,346 100×29) #1e1e1e **"14"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (166,396 24×24)
+              - RECTANGLE `Bounding box` (166,396 24×24) #d9d9d9
+          - TEXT `Picker` (246,346 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+          - FRAME `Picker` (261,302 120×118)
+            - GROUP `keyboard_arrow_up` (309,302 24×24)
+              - RECTANGLE `Bounding box` (309,302 24×24) #d9d9d9
+            - FRAME `Frame 219` (261,326 120×70) r8 #e3e3e3
+              - TEXT `00` (271,346 100×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (309,396 24×24)
+              - RECTANGLE `Bounding box` (309,396 24×24) #d9d9d9
+    - FRAME `Repeat` (12,440 369×71)
+      - FRAME `Title` (12,440 369×19)
+        - TEXT `Label` (24,440 345×19) #949090 **"반복"** 16/600 lh19.1 ls-0.32
+      - FRAME `Buttons` (12,467 369×44)
+        - FRAME `Button/Enabled` (12,467 49×44) r16 #ffffff
+          - TEXT `월` (30,479 14×19) #3c3c3c **"월"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (65,467 49×44) r16 #ffffff
+          - TEXT `화` (83,479 14×19) #3c3c3c **"화"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (119,467 49×44) r16 #ffffff
+          - TEXT `수` (136,479 14×19) #3c3c3c **"수"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (172,467 49×44) r16 #ffffff
+          - TEXT `목` (190,479 14×19) #3c3c3c **"목"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (225,467 49×44) r16 #ffffff
+          - TEXT `금` (243,479 14×19) #3c3c3c **"금"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (278,467 49×44) r16 #ffffff
+          - TEXT `토` (296,479 14×19) #3c3c3c **"토"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (332,467 49×44) r16 #ffffff
+          - TEXT `일` (349,479 14×19) #3c3c3c **"일"** 16/600 lh19.1 ls-0.32
+    - FRAME `Card_open` (12,531 369×110) r16
+      - FRAME `List` (12,531 369×44) #ffffff stroke #e3e3e3
+        - FRAME `Left` (28,543 283×19)
+          - FRAME `Frame 101` (28,543 283×19)
+            - TEXT `예약 기기` (28,543 283×19) #3c3c3c **"예약 기기"** 16/600 lh19.1 ls-0.32
+        - FRAME `Right` (315,543 50×19)
+          - TEXT `전체` (315,543 28×19) #949090 **"전체"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (347,543 18×18)
+            - RECTANGLE `Bounding box` (347,543 18×18) #3c3c3c
+      - FRAME `List` (12,575 369×66) #ffffff
+        - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (28,587 337×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+  - FRAME `CTA` (12,696 369×56) r12 #1e1e1e
+    - TEXT `저장` (181,710 31×28) #ffffff **"저장"** 18/600 lh28 ls-0.36
+
+### 2379:12090 예약 상세
+
+- FRAME `예약 상세` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `Navigation` (0,62 393×44) #f4f4f4
+    - FRAME `Button/Enabled` (12,62 44×44) r22
+      - GROUP `arrow_back_ios_new` (22,72 24×24)
+        - RECTANGLE `Bounding box` (22,72 24×24) #3c3c3c
+    - TEXT `환기팬 예약` (161,74 72×19) #1e1e1e **"환기팬 예약"** 16/700 lh19.1 ls-0.32
+  - FRAME `Contents_pan` (0,118 393×502)
+    - FRAME `Start` (12,118 369×141)
+      - FRAME `Title` (12,118 369×19)
+        - TEXT `Label` (24,118 345×19) #949090 **"시작"** 16/600 lh19.1 ls-0.32
+      - FRAME `TimePickerWrap` (12,141 369×118)
+        - FRAME `AMPM` (12,165 86×70) r8
+          - FRAME `Button/Enabled` (12,165 86×35) #ffffff
+            - TEXT `오전` (41,173 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+          - FRAME `Button/Enabled` (12,200 86×35) #228c73
+            - TEXT `오후` (41,208 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+        - FRAME `TimePicker` (118,141 263×118)
+          - FRAME `Picker` (118,141 120×118)
+            - GROUP `keyboard_arrow_up` (118,141 120×24)
+              - RECTANGLE `Bounding box` (118,141 120×24) #d9d9d9
+            - FRAME `Frame 218` (118,165 120×70) r8 #e3e3e3
+              - TEXT `12` (128,185 100×29) #1e1e1e **"12"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (118,235 120×24)
+              - RECTANGLE `Bounding box` (118,235 120×24) #d9d9d9
+          - TEXT `Picker` (246,185 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+          - FRAME `Picker` (261,141 120×118)
+            - GROUP `keyboard_arrow_up` (261,141 120×24)
+              - RECTANGLE `Bounding box` (261,141 120×24) #d9d9d9
+            - FRAME `Frame 219` (261,165 120×70) r8 #e3e3e3
+              - TEXT `00` (271,185 100×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (309,235 24×24)
+              - RECTANGLE `Bounding box` (309,235 24×24) #d9d9d9
+    - FRAME `End` (12,279 369×141)
+      - FRAME `Title` (12,279 369×19)
+        - TEXT `Label` (24,279 345×19) #949090 **"종료"** 16/600 lh19.1 ls-0.32
+      - FRAME `TimePickerWrap` (12,302 369×118)
+        - FRAME `AMPM` (12,326 86×70) r8
+          - FRAME `Button/Enabled` (12,326 86×35) #ffffff
+            - TEXT `오전` (41,334 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+          - FRAME `Button/Enabled` (12,361 86×35) #228c73
+            - TEXT `오후` (41,369 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+        - FRAME `TimePicker` (118,302 263×118)
+          - FRAME `Picker` (118,302 120×118)
+            - GROUP `keyboard_arrow_up` (166,302 24×24)
+              - RECTANGLE `Bounding box` (166,302 24×24) #d9d9d9
+            - FRAME `Frame 218` (118,326 120×70) r8 #e3e3e3
+              - TEXT `14` (128,346 100×29) #1e1e1e **"14"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (166,396 24×24)
+              - RECTANGLE `Bounding box` (166,396 24×24) #d9d9d9
+          - TEXT `Picker` (246,346 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+          - FRAME `Picker` (261,302 120×118)
+            - GROUP `keyboard_arrow_up` (309,302 24×24)
+              - RECTANGLE `Bounding box` (309,302 24×24) #d9d9d9
+            - FRAME `Frame 219` (261,326 120×70) r8 #e3e3e3
+              - TEXT `00` (271,346 100×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+            - GROUP `keyboard_arrow_down` (309,396 24×24)
+              - RECTANGLE `Bounding box` (309,396 24×24) #d9d9d9
+    - FRAME `Repeat` (12,440 369×71)
+      - FRAME `Title` (12,440 369×19)
+        - TEXT `Label` (24,440 345×19) #949090 **"반복"** 16/600 lh19.1 ls-0.32
+      - FRAME `Buttons` (12,467 369×44)
+        - FRAME `Button/Enabled` (12,467 49×44) r16 #ffffff
+          - TEXT `월` (30,479 14×19) #3c3c3c **"월"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (65,467 49×44) r16 #ffffff
+          - TEXT `화` (83,479 14×19) #3c3c3c **"화"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (119,467 49×44) r16 #ffffff
+          - TEXT `수` (136,479 14×19) #3c3c3c **"수"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (172,467 49×44) r16 #ffffff
+          - TEXT `목` (190,479 14×19) #3c3c3c **"목"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (225,467 49×44) r16 #ffffff
+          - TEXT `금` (243,479 14×19) #3c3c3c **"금"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (278,467 49×44) r16 #ffffff
+          - TEXT `토` (296,479 14×19) #3c3c3c **"토"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (332,467 49×44) r16 #ffffff
+          - TEXT `일` (349,479 14×19) #3c3c3c **"일"** 16/600 lh19.1 ls-0.32
+    - FRAME `Card_open` (12,531 369×89) r16
+      - FRAME `List` (12,531 369×44) #ffffff stroke #e3e3e3
+        - FRAME `Left` (28,543 287×19)
+          - FRAME `Frame 101` (28,543 287×19)
+            - TEXT `예약 기기` (28,543 287×19) #3c3c3c **"예약 기기"** 16/600 lh19.1 ls-0.32
+        - FRAME `Right` (319,543 46×19)
+          - TEXT `3개` (319,543 24×19) #949090 **"3개"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (347,543 18×18)
+            - RECTANGLE `Bounding box` (347,543 18×18) #3c3c3c
+      - FRAME `List` (12,575 369×45) #ffffff
+        - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실` (28,587 337×21) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실"** 16/500 lh21 ls-0.32
+  - FRAME `CTA` (12,696 369×56) r12 #1e1e1e
+    - TEXT `저장` (181,710 31×28) #ffffff **"저장"** 18/600 lh28 ls-0.36
+
+### 2379:11931 Home_empty
+
+- FRAME `Home_empty` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `Navigation` (0,62 393×44)
+    - FRAME `Button/Enabled` (12,62 44×44) r22
+      - GROUP `arrow_back_ios_new` (22,72 24×24)
+        - RECTANGLE `Bounding box` (22,72 24×24) #3c3c3c
+    - TEXT `예약 기기 선택` (152,74 89×19) #1e1e1e **"예약 기기 선택"** 16/700 lh19.1 ls-0.32
+  - FRAME `Contents` (0,118 393×271)
+    - FRAME `NoGroup` (12,118 369×271)
+      - FRAME `Title` (12,118 369×19)
+        - TEXT `선택 가능 기기 (5)` (24,118 113×19) #949090 **"선택 가능 기기 (5)"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 선택` (311,118 58×19) #c00306 **"전체 선택"** 16/500 lh19.1 ls-0.32
+      - FRAME `Lists` (12,149 369×240) r16
+        - FRAME `List` (12,149 369×48) #ffffff stroke #e3e3e3
+          - TEXT `3번 사육장` (28,163 301×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,160 24×24)
+            - RECTANGLE `Bounding box` (341,160 24×24) #d9d9d9
+        - FRAME `List` (12,197 369×48) #ffffff stroke #e3e3e3
+          - TEXT `2번 사육장` (28,211 301×19) #3c3c3c **"2번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,208 24×24)
+            - RECTANGLE `Bounding box` (341,208 24×24) #d9d9d9
+        - FRAME `List` (12,245 369×48) #ffffff stroke #e3e3e3
+          - TEXT `1번 사육장` (28,259 301×19) #3c3c3c **"1번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,256 24×24)
+            - RECTANGLE `Bounding box` (341,256 24×24) #d9d9d9
+        - FRAME `List` (12,293 369×48) #ffffff stroke #e3e3e3
+          - TEXT `3번 사육장` (28,307 301×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,304 24×24)
+            - RECTANGLE `Bounding box` (341,304 24×24) #d9d9d9
+        - FRAME `List` (12,341 369×48) #ffffff
+          - TEXT `5번 사육장` (28,356 301×19) #3c3c3c **"5번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,353 24×24)
+            - RECTANGLE `Bounding box` (341,353 24×24) #d9d9d9
+  - FRAME `CTA` (12,696 369×56) r12 #1e1e1e
+    - TEXT `확인` (181,710 31×28) #ffffff **"확인"** 18/600 lh28 ls-0.36
+
+### 2481:15530 Home_empty
+
+- FRAME `Home_empty` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (274,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `Navigation` (0,62 393×44)
+    - FRAME `Button/Enabled` (12,62 44×44) r22
+      - GROUP `arrow_back_ios_new` (22,72 24×24)
+        - RECTANGLE `Bounding box` (22,72 24×24) #3c3c3c
+    - TEXT `예약 기기 선택` (152,74 89×19) #1e1e1e **"예약 기기 선택"** 16/700 lh19.1 ls-0.32
+  - FRAME `Contents` (0,118 393×274)
+    - FRAME `NoGroup` (12,118 369×175)
+      - FRAME `Title` (12,118 369×19)
+        - TEXT `선택 가능 기기 (3)` (24,118 113×19) #949090 **"선택 가능 기기 (3)"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 선택` (311,118 58×19) #c00306 **"전체 선택"** 16/500 lh19.1 ls-0.32
+      - FRAME `Lists` (12,149 369×144) r16
+        - FRAME `List` (12,149 369×48) #ffffff stroke #e3e3e3
+          - TEXT `3번 사육장` (28,163 301×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,160 24×24)
+            - RECTANGLE `Bounding box` (341,160 24×24) #d9d9d9
+        - FRAME `List` (12,197 369×48) #ffffff stroke #e3e3e3
+          - TEXT `4번 사육장` (28,211 301×19) #3c3c3c **"4번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,208 24×24)
+            - RECTANGLE `Bounding box` (341,208 24×24) #d9d9d9
+        - FRAME `List` (12,245 369×48) #ffffff
+          - TEXT `1번 사육장` (28,260 301×19) #3c3c3c **"1번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,257 24×24)
+            - RECTANGLE `Bounding box` (341,257 24×24) #d9d9d9
+    - FRAME `NoGroup` (12,317 369×75)
+      - FRAME `Title` (12,317 369×19)
+        - TEXT `예약 겹치는 기기` (24,317 102×19) #949090 **"예약 겹치는 기기"** 16/600 lh19.1 ls-0.32
+      - FRAME `List` (12,344 369×48) r16 #ffffff
+        - TEXT `1번 사육장` (28,358 337×19) #3c3c3c **"1번 사육장"** 16/600 lh19.1 ls-0.32
+  - FRAME `CTA` (12,696 369×56) r12 #1e1e1e
+    - TEXT `확인` (181,710 31×28) #ffffff **"확인"** 18/600 lh28 ls-0.36
+
+### 2379:11880 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×518) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (143,25 115×21)
+      - TEXT `환기팬 일괄 제어` (143,25 115×21) #3c3c3c **"환기팬 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_R` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14
+      - TEXT `일반` (98,76 24×17) #626262 **"일반"** 14/600 lh16.7 ls-0.28
+    - FRAME `Right` (199,70 168×28) r14 #ffffff
+      - TEXT `예약` (271,76 24×17) #3c3c3c **"예약"** 14/700 lh16.7 ls-0.28
+  - FRAME `Cards` (24,116 345×294)
+    - FRAME `Card_open` (24,116 345×170) r16
+      - FRAME `Button/Abled` (24,116 345×72) #ffffff
+        - FRAME `Left` (40,132 139×40)
+          - FRAME `mode_fan_2` (40,132 40×40) r20 #228c73
+          - FRAME `Text` (88,132 91×40)
+            - TEXT `12:00~15:30` (88,132 91×19) #3c3c3c **"12:00~15:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `매일` (88,155 24×17) #3c3c3c **"매일"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_on` (273,136 80×32) r16 #228c73
+          - RECTANGLE `Button` (301,138 50×28) r14 #ffffff
+      - FRAME `List` (24,188 345×44) #ffffff stroke #e3e3e3
+        - TEXT `전체` (40,201 238×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+        - FRAME `Right` (290,201 63×19)
+          - TEXT `숨기기` (290,201 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (335,202 18×18)
+            - RECTANGLE `Bounding box` (335,202 18×18) #3c3c3c
+      - FRAME `List` (24,232 345×54) #ffffff
+        - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (40,232 313×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+    - FRAME `Card` (24,294 345×116) r16
+      - FRAME `Button/Abled` (24,294 345×72) #ffffff
+        - FRAME `Left` (40,310 139×40)
+          - FRAME `mode_fan_2` (40,310 40×40) r20 #228c73
+          - FRAME `Text` (88,310 91×40)
+            - TEXT `16:00~21:30` (88,310 91×19) #3c3c3c **"16:00~21:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `화 수 목 금 토 일` (88,333 87×17) #3c3c3c **"화 수 목 금 토 일"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_on` (273,314 80×32) r16 #228c73
+          - RECTANGLE `Button` (301,316 50×28) r14 #ffffff
+      - FRAME `List` (24,366 345×44) #ffffff stroke #e3e3e3
+        - TEXT `전체` (40,379 238×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+        - FRAME `Right` (290,379 63×19)
+          - TEXT `자세히` (290,379 41×19) #949090 **"자세히"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (335,380 18×18)
+            - RECTANGLE `Bounding box` (335,380 18×18) #3c3c3c
+  - FRAME `CTA` (24,426 345×44) r12 #228c73
+    - TEXT `새 예약 추가` (159,434 75×28) #ffffff **"새 예약 추가"** 16/600 lh28 ls-0.32
+
+### 2481:14933 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×727) #f4f4f4
+  - FRAME `top` (24,20 353×32)
+    - FRAME `Button/Enabled` (24,20 32×32) r22
+      - GROUP `arrow_back_ios_new` (28,24 24×24)
+        - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+    - FRAME `title` (143,25 115×21)
+      - TEXT `환기팬 일괄 제어` (143,25 115×21) #3c3c3c **"환기팬 일괄 제어"** 18/600 lh21.5 ls-0.36
+  - FRAME `Toggle_R` (24,68 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,70 168×28) r14
+      - TEXT `일반` (98,75 24×17) #626262 **"일반"** 14/600 lh16.7 ls-0.28
+    - FRAME `Right` (198,70 168×28) r14 #ffffff
+      - TEXT `예약` (271,75 24×17) #3c3c3c **"예약"** 14/700 lh16.7 ls-0.28
+  - FRAME `Start` (24,116 345×137)
+    - FRAME `Title` (24,116 345×19)
+      - TEXT `Label` (36,116 321×19) #949090 **"시작"** 16/600 lh19.1 ls-0.32
+    - FRAME `TimePickerWrap` (24,135 345×118)
+      - FRAME `AMPM` (24,159 86×70) r8
+        - FRAME `Button/Enabled` (24,159 86×35) #ffffff
+          - TEXT `오전` (53,167 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (24,194 86×35) #228c73
+          - TEXT `오후` (53,202 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+      - FRAME `TimePicker` (130,135 239×118)
+        - FRAME `Picker` (130,135 108×118)
+          - GROUP `keyboard_arrow_up` (130,135 108×24)
+            - RECTANGLE `Bounding box` (130,135 108×24) #d9d9d9
+          - FRAME `Frame 218` (130,159 108×70) r8 #e3e3e3
+            - TEXT `12` (140,179 88×29) #1e1e1e **"12"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (130,229 108×24)
+            - RECTANGLE `Bounding box` (130,229 108×24) #d9d9d9
+        - TEXT `Picker` (246,179 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+        - FRAME `Picker` (261,135 108×118)
+          - GROUP `keyboard_arrow_up` (261,135 108×24)
+            - RECTANGLE `Bounding box` (261,135 108×24) #d9d9d9
+          - FRAME `Frame 219` (261,159 108×70) r8 #e3e3e3
+            - TEXT `00` (271,179 88×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (303,229 24×24)
+            - RECTANGLE `Bounding box` (303,229 24×24) #d9d9d9
+  - FRAME `End` (24,269 345×137)
+    - FRAME `Title` (24,269 345×19)
+      - TEXT `Label` (36,269 321×19) #949090 **"종료"** 16/600 lh19.1 ls-0.32
+    - FRAME `TimePickerWrap` (24,288 345×118)
+      - FRAME `AMPM` (24,312 86×70) r8
+        - FRAME `Button/Enabled` (24,312 86×35) #ffffff
+          - TEXT `오전` (53,320 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (24,347 86×35) #228c73
+          - TEXT `오후` (53,355 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+      - FRAME `TimePicker` (130,288 239×118)
+        - FRAME `Picker` (130,288 108×118)
+          - GROUP `keyboard_arrow_up` (172,288 24×24)
+            - RECTANGLE `Bounding box` (172,288 24×24) #d9d9d9
+          - FRAME `Frame 218` (130,312 108×70) r8 #e3e3e3
+            - TEXT `14` (140,333 88×29) #1e1e1e **"14"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (172,382 24×24)
+            - RECTANGLE `Bounding box` (172,382 24×24) #d9d9d9
+        - TEXT `Picker` (246,333 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+        - FRAME `Picker` (261,288 108×118)
+          - GROUP `keyboard_arrow_up` (303,288 24×24)
+            - RECTANGLE `Bounding box` (303,288 24×24) #d9d9d9
+          - FRAME `Frame 219` (261,312 108×70) r8 #e3e3e3
+            - TEXT `00` (271,333 88×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (303,382 24×24)
+            - RECTANGLE `Bounding box` (303,382 24×24) #d9d9d9
+  - FRAME `Repeat` (24,422 345×71)
+    - FRAME `Title` (24,422 345×19)
+      - TEXT `Label` (36,422 321×19) #949090 **"반복"** 16/600 lh19.1 ls-0.32
+    - FRAME `Buttons` (24,449 345×44)
+      - FRAME `Button/Enabled` (24,449 46×44) r16 #ffffff
+        - TEXT `월` (40,461 14×19) #3c3c3c **"월"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (74,449 46×44) r16 #ffffff
+        - TEXT `화` (90,461 14×19) #3c3c3c **"화"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (124,449 46×44) r16 #ffffff
+        - TEXT `수` (140,461 14×19) #3c3c3c **"수"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (174,449 46×44) r16 #ffffff
+        - TEXT `목` (190,461 14×19) #3c3c3c **"목"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (223,449 46×44) r16 #ffffff
+        - TEXT `금` (239,461 14×19) #3c3c3c **"금"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (273,449 46×44) r16 #ffffff
+        - TEXT `토` (289,461 14×19) #3c3c3c **"토"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (323,449 46×44) r16 #ffffff
+        - TEXT `일` (339,461 14×19) #3c3c3c **"일"** 16/600 lh19.1 ls-0.32
+  - FRAME `Frame 338` (24,509 345×110) r16
+    - FRAME `List` (24,509 345×44) #ffffff stroke #e3e3e3
+      - FRAME `Left` (40,521 263×19)
+        - FRAME `Frame 101` (40,521 263×19)
+          - TEXT `예약 기기` (40,521 263×19) #3c3c3c **"예약 기기"** 16/600 lh19.1 ls-0.32
+      - FRAME `Right` (307,521 46×19)
+        - TEXT `2개` (307,521 24×19) #949090 **"2개"** 16/500 lh19.1 ls-0.32
+        - GROUP `arrow_forward_ios` (335,521 18×18)
+          - RECTANGLE `Bounding box` (335,521 18×18) #3c3c3c
+    - FRAME `List` (24,553 345×66) #ffffff
+      - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (40,565 313×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+  - FRAME `CTA` (24,635 345×44) r12 #228c73
+    - TEXT `예약 저장` (168,643 58×28) #ffffff **"예약 저장"** 16/600 lh28 ls-0.32
+
+### 2379:12583 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×350) #f4f4f4
+  - FRAME `Frame 332` (20,12 353×44)
+    - FRAME `top` (20,24 353×32)
+      - FRAME `Button/Enabled` (20,24 32×32) r22
+        - GROUP `arrow_back_ios_new` (24,28 24×24)
+          - RECTANGLE `Bounding box` (24,28 24×24) #3c3c3c
+      - FRAME `title` (147,29 100×21)
+        - TEXT `예약 기기 선택` (147,29 100×21) #3c3c3c **"예약 기기 선택"** 18/600 lh21.5 ls-0.36
+  - FRAME `Frame 331` (0,76 393×226)
+    - FRAME `NoGroup` (12,76 369×127)
+      - FRAME `Title` (12,76 369×19)
+        - TEXT `선택 가능 기기 (2)` (24,76 113×19) #949090 **"선택 가능 기기 (2)"** 16/600 lh19.1 ls-0.32
+        - TEXT `전체 선택` (311,76 58×19) #c00306 **"전체 선택"** 16/500 lh19.1 ls-0.32
+      - FRAME `Lists` (12,107 369×96) r16
+        - FRAME `List` (12,107 369×48) #ffffff stroke #e3e3e3
+          - TEXT `3번 사육장` (28,121 301×19) #3c3c3c **"3번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,118 24×24)
+            - RECTANGLE `Bounding box` (341,118 24×24) #d9d9d9
+        - FRAME `List` (12,155 369×48) #ffffff
+          - TEXT `2번 사육장` (28,170 301×19) #3c3c3c **"2번 사육장"** 16/600 lh19.1 ls-0.32
+          - GROUP `check_box` (341,167 24×24)
+            - RECTANGLE `Bounding box` (341,167 24×24) #d9d9d9
+    - FRAME `NoGroup` (12,227 369×75)
+      - FRAME `Title` (12,227 369×19)
+        - TEXT `예약 겹치는 기기` (24,227 102×19) #949090 **"예약 겹치는 기기"** 16/600 lh19.1 ls-0.32
+      - FRAME `List` (12,254 369×48) r16 #ffffff
+        - TEXT `1번 사육장` (28,268 337×19) #3c3c3c **"1번 사육장"** 16/600 lh19.1 ls-0.32
+
+### 2481:8026 BottomSheet
+
+- FRAME `BottomSheet` (0,0 390×844) #ffffff
+  - FRAME `BottomSheet` (0,0 390×844) #f4f4f4
+    - FRAME `top` (24,20 353×32)
+      - FRAME `Button/Enabled` (24,20 32×32) r22
+        - GROUP `arrow_back_ios_new` (28,24 24×24)
+          - RECTANGLE `Bounding box` (28,24 24×24) #3c3c3c
+      - FRAME `title` (143,25 115×21)
+        - TEXT `환기팬 일괄 제어` (143,25 115×21) #3c3c3c **"환기팬 일괄 제어"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_R` (24,68 342×32) r18 #e3e3e3
+      - FRAME `Left` (26,70 167×28) r14
+        - TEXT `일반` (98,76 24×17) #626262 **"일반"** 14/600 lh16.7 ls-0.28
+      - FRAME `Right` (197,70 167×28) r14 #ffffff
+        - TEXT `예약` (268,76 24×17) #3c3c3c **"예약"** 14/700 lh16.7 ls-0.28
+    - FRAME `Cards` (24,116 342×774)
+      - FRAME `Card_open` (24,116 342×170) r16
+        - FRAME `Button/Abled` (24,116 342×72) #ffffff
+          - FRAME `Left` (40,132 139×40)
+            - FRAME `mode_fan_2` (40,132 40×40) r20 #228c73
+            - FRAME `text` (88,132 91×40)
+              - TEXT `12:00~15:30` (88,132 91×19) #3c3c3c **"12:00~15:30"** 16/600 lh19.1 ls-0.32
+              - TEXT `화 수 목 금 토 일` (88,155 87×17) #3c3c3c **"화 수 목 금 토 일"** 14/500 lh16.7 ls-0.28
+          - FRAME `Toggle_on` (270,136 80×32) r16 #228c73
+            - RECTANGLE `Button` (298,138 50×28) r14 #ffffff
+        - FRAME `List` (24,188 342×44) #ffffff stroke #e3e3e3
+          - TEXT `전체` (40,201 235×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+          - FRAME `Right` (287,201 63×19)
+            - TEXT `숨기기` (287,201 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (332,202 18×18)
+              - RECTANGLE `Bounding box` (332,202 18×18) #3c3c3c
+        - FRAME `List` (24,232 342×54) #ffffff
+          - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (40,232 310×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+      - FRAME `Card_open` (24,294 342×170) r16
+        - FRAME `Button/Abled` (24,294 342×72) #ffffff
+          - FRAME `Left` (40,310 138×40)
+            - FRAME `mode_fan_2` (40,310 40×40) r20 #228c73
+            - FRAME `text` (88,310 90×40)
+              - TEXT `16:35~17:30` (88,310 90×19) #3c3c3c **"16:35~17:30"** 16/600 lh19.1 ls-0.32
+              - TEXT `화 수 목` (88,333 43×17) #3c3c3c **"화 수 목"** 14/500 lh16.7 ls-0.28
+          - FRAME `Toggle_on` (270,314 80×32) r16 #228c73
+            - RECTANGLE `Button` (298,316 50×28) r14 #ffffff
+        - FRAME `List` (24,366 342×44) #ffffff stroke #e3e3e3
+          - TEXT `전체` (40,379 235×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+          - FRAME `Right` (287,379 63×19)
+            - TEXT `숨기기` (287,379 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (332,380 18×18)
+              - RECTANGLE `Bounding box` (332,380 18×18) #3c3c3c
+        - FRAME `List` (24,410 342×54) #ffffff
+          - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (40,410 310×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+      - FRAME `Card_open` (24,472 342×170) r16
+        - FRAME `Button/Abled` (24,472 342×72) #ffffff
+          - FRAME `Left` (40,488 138×40)
+            - FRAME `mode_fan_2` (40,488 40×40) r20 #228c73
+            - FRAME `text` (88,488 90×40)
+              - TEXT `16:35~17:30` (88,488 90×19) #3c3c3c **"16:35~17:30"** 16/600 lh19.1 ls-0.32
+              - TEXT `월 목` (88,511 28×17) #3c3c3c **"월 목"** 14/500 lh16.7 ls-0.28
+          - FRAME `Toggle_on` (270,492 80×32) r16 #228c73
+            - RECTANGLE `Button` (298,494 50×28) r14 #ffffff
+        - FRAME `List` (24,544 342×44) #ffffff stroke #e3e3e3
+          - TEXT `전체` (40,557 235×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+          - FRAME `Right` (287,557 63×19)
+            - TEXT `숨기기` (287,557 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (332,558 18×18)
+              - RECTANGLE `Bounding box` (332,558 18×18) #3c3c3c
+        - FRAME `List` (24,588 342×54) #ffffff
+          - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (40,588 310×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+      - FRAME `Card` (24,650 342×116) r16
+        - FRAME `Button/Abled` (24,650 342×72) #ffffff
+          - FRAME `Left` (40,666 139×40)
+            - FRAME `mode_fan_2` (40,666 40×40) r20 #228c73
+            - FRAME `text` (88,666 91×40)
+              - TEXT `19:35~21:30` (88,666 91×19) #3c3c3c **"19:35~21:30"** 16/600 lh19.1 ls-0.32
+              - TEXT `토 일` (88,689 28×17) #3c3c3c **"토 일"** 14/500 lh16.7 ls-0.28
+          - FRAME `Toggle_on` (270,670 80×32) r16 #228c73
+            - RECTANGLE `Button` (298,672 50×28) r14 #ffffff
+        - FRAME `List` (24,722 342×44) #ffffff stroke #e3e3e3
+          - TEXT `전체` (40,735 235×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+          - FRAME `Right` (287,735 63×19)
+            - TEXT `자세히` (287,735 41×19) #949090 **"자세히"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (332,736 18×18)
+              - RECTANGLE `Bounding box` (332,736 18×18) #3c3c3c
+      - FRAME `Card` (24,774 342×116) r16
+        - FRAME `Button/Abled` (24,774 342×72) #ffffff
+          - FRAME `Left` (40,790 144×40)
+            - FRAME `mode_fan_2` (40,790 40×40) r20 #228c73
+            - FRAME `Text` (88,790 96×40)
+              - TEXT `22:00~23:30` (88,790 96×19) #3c3c3c **"22:00~23:30"** 16/600 lh19.1 ls-0.32
+              - TEXT `평일` (88,813 24×17) #3c3c3c **"평일"** 14/500 lh16.7 ls-0.28
+          - FRAME `Toggle_on` (270,794 80×32) r16 #228c73
+            - RECTANGLE `Button` (298,796 50×28) r14 #ffffff
+        - FRAME `List` (24,846 342×44) #ffffff stroke #e3e3e3
+          - TEXT `전체 기기` (40,859 235×19) #3c3c3c **"전체 기기"** 16/500 lh19.1 ls-0.32
+          - FRAME `Right` (287,859 63×19)
+            - TEXT `자세히` (287,859 41×19) #949090 **"자세히"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (332,860 18×18)
+              - RECTANGLE `Bounding box` (332,860 18×18) #3c3c3c
+  - FRAME `CTA` (24,752 342×44) r12 #228c73
+    - TEXT `새 예약 추가` (158,760 75×28) #ffffff **"새 예약 추가"** 16/600 lh28 ls-0.32
+
+## 개별 시트
+
+### 2481:17657 Home_All
+
+- FRAME `Home_All` (0,0 393×852) #f4f4f4
+  - INSTANCE `Status bar` (0,0 393×62)
+    - FRAME `Time` (16,21 104×22)
+      - TEXT `Time` (49,22 37×22) #000000 **"9:41"** 17/590 lh22 ls0
+    - FRAME `Levels` (273,21 104×22)
+      - GROUP `Battery` (337,26 27×13)
+        - RECTANGLE `Border` (337,26 25×13) r4.3 stroke #000000
+        - RECTANGLE `Capacity` (339,28 21×9) r2.5 #000000
+  - FRAME `header` (0,62 393×44)
+    - TEXT `Home` (20,69 65×29) #1e1e1e **"Home"** 24/600 lh28.6 ls-0.48
+    - FRAME `Frame 53` (281,62 100×44)
+      - FRAME `discover_tune` (281,62 44×44)
+      - FRAME `Button/Enabled` (337,62 44×44) r22
+        - GROUP `person` (347,72 24×24)
+          - RECTANGLE `Bounding box` (347,72 24×24) #3c3c3c
+  - FRAME `Buttons` (12,114 381×44)
+    - FRAME `Button/Enabled` (12,114 80×44) r16 #1e1e1e
+      - TEXT `전체` (28,127 28×19) #ffffff **"전체"** 16/600 lh19.1 ls-0.32
+      - GROUP `swap_horiz` (60,126 20×20)
+        - RECTANGLE `Bounding box` (60,126 20×20) #d9d9d9
+    - FRAME `Button/Enabled` (100,114 125×44) r16 #ffffff
+      - TEXT `크레 1번 사육장` (116,127 93×19) #3c3c3c **"크레 1번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (233,114 129×44) r16 #ffffff
+      - TEXT `레오파드 사육장` (249,127 97×19) #3c3c3c **"레오파드 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (370,114 60×44) r16 #ffffff
+      - TEXT `거실` (386,127 28×19) #3c3c3c **"거실"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (438,114 99×44) r16 #ffffff
+      - TEXT `3번 사육장` (454,127 67×19) #3c3c3c **"3번 사육장"** 16/500 lh19.1 ls-0.64
+    - FRAME `Button/Enabled` (545,114 99×44) r16 #ffffff
+      - TEXT `4번 사육장` (561,127 67×19) #3c3c3c **"4번 사육장"** 16/500 lh19.1 ls-0.64
+  - FRAME `Sets` (12,170 369×1233)
+    - FRAME `Set_module` (12,170 369×419) r12 #ffffff
+      - FRAME `Cam` (12,170 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,397 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,404 17×17)
+            - RECTANGLE `Bounding box` (344,404 17×17) #ffffff
+      - FRAME `Control` (12,441 369×148) r12
+        - FRAME `TmpHmd` (12,441 369×75)
+          - FRAME `Text` (28,457 164×47)
+            - FRAME `Name` (28,457 121×19)
+              - TEXT `크랑이네 사육장` (28,457 99×19) #626262 **"크랑이네 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,458 18×18)
+                - RECTANGLE `Bounding box` (131,458 18×18) #3c3c3c
+            - TEXT `32.1℃` (28,480 164×24) #1e1e1e **"32.1℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (201,458 164×45)
+            - TEXT `60.0%` (201,479 164×24) #1e1e1e **"60.0%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,516 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,517 92×72)
+            - FRAME `mode_fan_2` (38,533 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,517 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,533 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,517 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,533 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,517 92×72)
+            - FRAME `lightbulb` (315,533 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,601 369×148) r12 #ffffff
+      - FRAME `Control` (12,601 369×148) r12
+        - FRAME `TmpHmd` (12,601 369×75)
+          - FRAME `Text` (28,617 164×47)
+            - FRAME `Name` (28,617 121×19)
+              - TEXT `레오파드 사육장` (28,617 99×19) #626262 **"레오파드 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (131,618 18×18)
+                - RECTANGLE `Bounding box` (131,618 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,640 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (201,618 164×45)
+            - TEXT `60.2%` (201,639 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,676 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,677 92×72)
+            - FRAME `mode_fan_2` (38,693 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,677 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,693 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,677 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,693 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,677 92×72)
+            - FRAME `lightbulb` (315,693 40×40) r20 #e39b00
+    - FRAME `Set_cam` (12,761 369×322) r12 #ffffff
+      - FRAME `Cam` (12,761 369×271) IMAGE
+        - FRAME `Button/Enabled` (337,988 32×32) r16 #000000@0.30
+          - GROUP `zoom_out_map` (344,995 17×17)
+            - RECTANGLE `Bounding box` (344,995 17×17) #ffffff
+      - FRAME `TmpHmd` (12,1032 369×51)
+        - FRAME `Text` (28,1048 337×19)
+          - FRAME `Name` (28,1048 50×19)
+            - TEXT `거실` (28,1048 28×19) #626262 **"거실"** 16/500 lh19.1 ls-0.32
+            - GROUP `arrow_forward_ios` (60,1049 18×18)
+              - RECTANGLE `Bounding box` (60,1049 18×18) #3c3c3c
+    - FRAME `Set_home` (12,1095 369×148) r12 #ffffff
+      - FRAME `Control` (12,1095 369×148) r12
+        - FRAME `TmpHmd` (12,1095 369×75)
+          - FRAME `Text` (28,1111 164×47)
+            - FRAME `Name` (28,1111 90×19)
+              - TEXT `3번 사육장` (28,1111 68×19) #626262 **"3번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1112 18×18)
+                - RECTANGLE `Bounding box` (100,1112 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1134 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (201,1112 164×45)
+            - TEXT `60.2%` (201,1133 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1170 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1171 92×72)
+            - FRAME `mode_fan_2` (38,1187 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,1171 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,1187 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1171 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,1187 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,1171 92×72)
+            - FRAME `lightbulb` (315,1187 40×40) r20 #e39b00
+    - FRAME `Set_home` (12,1255 369×148) r12 #ffffff
+      - FRAME `Control` (12,1255 369×148) r12
+        - FRAME `TmpHmd` (12,1255 369×75)
+          - FRAME `Text` (28,1271 164×47)
+            - FRAME `Name` (28,1271 90×19)
+              - TEXT `4번 사육장` (28,1271 68×19) #949090 **"4번 사육장"** 16/500 lh19.1 ls-0.32
+              - GROUP `arrow_forward_ios` (100,1272 18×18)
+                - RECTANGLE `Bounding box` (100,1272 18×18) #3c3c3c
+            - TEXT `32.5℃` (28,1294 164×24) #1e1e1e **"32.5℃"** 20/600 lh23.9 ls-0.4
+          - FRAME `Text` (201,1272 164×45)
+            - TEXT `60.2%` (201,1293 164×24) #1e1e1e **"60.2%"** 20/600 lh23.9 ls-0.4
+        - FRAME `Buttons` (12,1330 369×73) stroke #e3e3e3
+          - FRAME `Button/Abled` (12,1331 92×72)
+            - FRAME `mode_fan_2` (38,1347 40×40) r20 #228c73
+          - FRAME `Button/Enabled` (103,1331 92×72) stroke #e3e3e3
+            - FRAME `format_color_reset` (130,1347 40×40) r20 #b4aeae
+          - FRAME `Button/Abled` (196,1331 94×72) stroke #e3e3e3
+            - FRAME `local_fire_department` (223,1347 40×40) r20 #da4a6a
+          - FRAME `Button/Abled` (289,1331 92×72)
+            - FRAME `lightbulb` (315,1347 40×40) r20 #e39b00
+  - FRAME `BottomSheet` (0,551 393×301) #f4f4f4
+    - FRAME `title` (141,571 111×21)
+      - TEXT `크랑이네 사육장` (141,571 111×21) #3c3c3c **"크랑이네 사육장"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_L` (24,608 345×32) r18 #e3e3e3
+      - FRAME `Left` (26,610 168×28) r14 #ffffff
+        - TEXT `일반` (98,615 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+      - FRAME `Right` (199,610 168×28) r14
+        - TEXT `예약` (271,615 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+    - FRAME `Lists` (24,656 345×104) r16
+      - FRAME `List` (24,656 345×52) #ffffff stroke #e3e3e3
+        - TEXT `실행 시간` (36,664 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+        - FRAME `Stepper` (221,665 140×32)
+          - FRAME `StepPlus` (221,665 32×32) r12 #3c3c3c
+            - GROUP `arrow_forward_ios` (228,673 18×18)
+              - RECTANGLE `Bounding box` (228,673 18×18) #3c3c3c
+          - TEXT `계속` (265,671 52×21) #3c3c3c **"계속"** 18/500 lh21.5 ls-0.36
+          - FRAME `StepPlus` (329,665 32×32) r12 #3c3c3c
+            - GROUP `arrow_forward_ios` (336,673 18×18)
+              - RECTANGLE `Bounding box` (336,673 18×18) #3c3c3c
+      - FRAME `Brightness` (24,708 345×52) #ffffff
+        - TEXT `밝기` (36,723 31×21) #3c3c3c **"밝기"** 18/600 lh21.5 ls-0.36
+        - FRAME `Slider` (111,731 250×6) r22 #e3e3e3
+          - RECTANGLE `Percent` (111,731 122×6) #e39b00
+        - RECTANGLE `Button` (195,718 52×32) r16 #ffffff
+    - FRAME `OnOff` (24,776 345×48) r16 #ffffff
+      - TEXT `꺼짐` (36,789 31×21) #3c3c3c **"꺼짐"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_on` (281,784 80×32) r16 #e39b00
+        - RECTANGLE `Button` (309,786 50×28) r14 #ffffff
+
+### 2481:16467 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×339) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,27 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (198,22 168×28) r14
+      - TEXT `예약` (271,27 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `List` (24,68 345×52) r16 #ffffff
+    - TEXT `실행 시간` (36,76 185×36) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+    - FRAME `Stepper` (221,78 140×32)
+      - FRAME `StepPlus` (221,78 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (228,85 18×18)
+          - RECTANGLE `Bounding box` (228,85 18×18) #3c3c3c
+      - TEXT `2시간` (265,83 52×21) #949090 **"2시간"** 18/500 lh21.5 ls-0.36
+      - FRAME `StepPlus` (329,78 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (336,85 18×18)
+          - RECTANGLE `Bounding box` (336,85 18×18) #3c3c3c
+  - FRAME `OnOff` (24,136 345×48) r16 #ffffff
+    - TEXT `켜짐 · 8m 56s 뒤 종료` (36,149 158×21) #3c3c3c **"켜짐 · 8m 56s 뒤 종료"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_on` (281,144 80×32) r16 #228c73
+      - RECTANGLE `Button` (309,146 50×28) r14 #ffffff
+  - FRAME `Auto` (24,200 345×111) stroke #e3e3e3
+    - FRAME `OnOff` (24,221 345×48) r16 #ffffff
+      - TEXT `자동 환기` (36,235 74×21) #3c3c3c **"자동 환기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_on` (281,229 80×32) r16 #228c73
+        - RECTANGLE `Button` (309,231 50×28) r14 #ffffff
+    - FRAME `Title` (24,277 345×34)
+      - TEXT `Label` (36,277 321×34) #949090 **"사육장별 최대 습도 초과 1시간 이상 또는 최고 온도 초과 시 자동 환기를 시작하고, 적정 범위에 도달하면 종료합니다"** 14/500 lh16.7 ls-0.28
+
+### 2481:16219 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×264) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,28 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,22 168×28) r14
+      - TEXT `예약` (271,28 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Lists` (24,68 345×104) r16
+    - FRAME `List` (24,68 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,76 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,78 140×32)
+        - FRAME `StepPlus` (221,78 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (228,84 18×18)
+            - RECTANGLE `Bounding box` (228,84 18×18) #3c3c3c
+        - TEXT `2시간` (265,83 52×21) #949090 **"2시간"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,78 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (336,84 18×18)
+            - RECTANGLE `Bounding box` (336,84 18×18) #3c3c3c
+    - FRAME `Brightness` (24,120 345×52) #ffffff
+      - TEXT `밝기` (36,136 31×21) #3c3c3c **"밝기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Slider` (111,143 250×6) r22 #e3e3e3
+        - RECTANGLE `Percent` (111,143 122×6) #e39b00
+      - RECTANGLE `Button` (195,130 52×32) r16 #ffffff
+  - FRAME `OnOff` (24,188 345×48) r16 #ffffff
+    - TEXT `켜짐 · 1h 50m 뒤 종료` (36,202 156×21) #3c3c3c **"켜짐 · 1h 50m 뒤 종료"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_on` (281,196 80×32) r16 #e39b00
+      - RECTANGLE `Button` (309,198 50×28) r14 #ffffff
+
+### 2481:16343 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×212) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,28 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (198,22 168×28) r14
+      - TEXT `예약` (271,28 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `List` (24,68 345×52) r16 #ffffff
+    - TEXT `실행 시간` (36,76 185×36) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+    - FRAME `Stepper` (221,78 140×32)
+      - FRAME `StepPlus` (221,78 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (228,85 18×18)
+          - RECTANGLE `Bounding box` (228,85 18×18) #3c3c3c
+      - TEXT `12시간` (265,84 52×21) #949090 **"12시간"** 18/500 lh21.5 ls-0.36
+      - FRAME `StepPlus` (329,78 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (336,85 18×18)
+          - RECTANGLE `Bounding box` (336,85 18×18) #3c3c3c
+  - FRAME `OnOff` (24,136 345×48) r16 #ffffff
+    - TEXT `켜짐 · 11h 50m 뒤 종료` (36,150 164×21) #3c3c3c **"켜짐 · 11h 50m 뒤 종료"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_on` (281,144 80×32) r16 #da4a6a
+      - RECTANGLE `Button` (309,146 50×28) r14 #ffffff
+
+### 2481:16420 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×444) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,28 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (198,22 168×28) r14
+      - TEXT `예약` (271,28 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Alert` (24,68 345×89) r16 #ffffff
+    - TEXT `예약 일정이 작동 중입니다` (36,80 321×21) #3c3c3c **"예약 일정이 작동 중입니다"** 18/600 lh21.5 ls-0.36
+    - TEXT `예약을 일정을 중지하면 즉시 작동 기능을 다시 사용할 수 있습니다` (36,109 321×36) #949090 **"예약을 일정을 중지하면  / 즉시 작동 기능을 다시 사용할 수 있습니다"** 14/600 lh18 ls-0.28
+  - FRAME `List` (24,173 345×52) r16 #ffffff
+    - TEXT `실행 시간` (36,181 185×36) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+    - FRAME `Stepper` (221,183 140×32)
+      - FRAME `StepPlus` (221,183 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (228,190 18×18)
+          - RECTANGLE `Bounding box` (228,190 18×18) #3c3c3c
+      - TEXT `계속` (265,188 52×21) #949090 **"계속"** 18/500 lh21.5 ls-0.36
+      - FRAME `StepPlus` (329,183 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (336,190 18×18)
+          - RECTANGLE `Bounding box` (336,190 18×18) #3c3c3c
+  - FRAME `OnOff` (24,241 345×48) r16 #ffffff
+    - TEXT `꺼짐` (36,254 31×21) #3c3c3c **"꺼짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_off` (281,249 80×32) r16 #b4aeae
+      - RECTANGLE `Button` (283,251 50×28) r14 #ffffff
+  - FRAME `Auto` (24,305 345×111) stroke #e3e3e3
+    - FRAME `OnOff` (24,326 345×48) r16 #ffffff
+      - TEXT `자동 환기` (36,340 74×21) #3c3c3c **"자동 환기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_on` (281,334 80×32) r16 #228c73
+        - RECTANGLE `Button` (309,336 50×28) r14 #ffffff
+    - FRAME `Title` (24,382 345×34)
+      - TEXT `Label` (36,382 321×34) #949090 **"사육장별 최대 습도 초과 1시간 이상 또는 최고 온도 초과 시 자동 환기를 시작하고, 적정 범위에 도달하면 종료합니다"** 14/500 lh16.7 ls-0.28
+
+### 2481:16261 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×369) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,27 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,22 168×28) r14
+      - TEXT `예약` (271,27 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Alert` (24,68 345×89) r16 #ffffff
+    - TEXT `예약 일정이 작동 중입니다` (36,80 321×21) #3c3c3c **"예약 일정이 작동 중입니다"** 18/600 lh21.5 ls-0.36
+    - TEXT `예약을 일정을 중지하면 즉시 작동 기능을 다시 사용할 수 있습니다` (36,109 321×36) #949090 **"예약을 일정을 중지하면  / 즉시 작동 기능을 다시 사용할 수 있습니다"** 14/600 lh18 ls-0.28
+  - FRAME `Lists` (24,173 345×104) r16
+    - FRAME `List` (24,173 345×52) #ffffff stroke #e3e3e3
+      - TEXT `실행 시간` (36,181 185×35) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+      - FRAME `Stepper` (221,183 140×32)
+        - FRAME `StepPlus` (221,183 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (228,189 18×18)
+            - RECTANGLE `Bounding box` (228,189 18×18) #3c3c3c
+        - TEXT `2시간` (265,188 52×21) #949090 **"2시간"** 18/500 lh21.5 ls-0.36
+        - FRAME `StepPlus` (329,183 32×32) r12 #949090
+          - GROUP `arrow_forward_ios` (336,189 18×18)
+            - RECTANGLE `Bounding box` (336,189 18×18) #3c3c3c
+    - FRAME `Brightness` (24,225 345×52) #ffffff
+      - TEXT `밝기` (36,241 31×21) #3c3c3c **"밝기"** 18/600 lh21.5 ls-0.36
+      - FRAME `Slider` (111,248 250×6) r22 #e3e3e3
+        - RECTANGLE `Percent` (111,248 122×6) #949090
+      - RECTANGLE `Button` (195,235 52×32) r16 #ffffff
+  - FRAME `OnOff` (24,293 345×48) r16 #ffffff
+    - TEXT `꺼짐` (36,307 31×21) #3c3c3c **"꺼짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_off` (281,301 80×32) r16 #b4aeae
+      - RECTANGLE `Button` (283,303 50×28) r14 #ffffff
+
+### 2481:16380 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×317) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,27 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (198,22 168×28) r14
+      - TEXT `예약` (271,27 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Alert` (24,68 345×89) r16 #ffffff
+    - TEXT `예약 일정이 작동 중입니다` (36,80 321×21) #3c3c3c **"예약 일정이 작동 중입니다"** 18/600 lh21.5 ls-0.36
+    - TEXT `예약을 일정을 중지하면 즉시 작동 기능을 다시 사용할 수 있습니다` (36,109 321×36) #949090 **"예약을 일정을 중지하면  / 즉시 작동 기능을 다시 사용할 수 있습니다"** 14/600 lh18 ls-0.28
+  - FRAME `List` (24,173 345×52) r16 #ffffff
+    - TEXT `실행 시간` (36,181 185×36) #3c3c3c **"실행 시간"** 18/600 lh21.5 ls-0.36
+    - FRAME `Stepper` (221,183 140×32)
+      - FRAME `StepPlus` (221,183 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (228,190 18×18)
+          - RECTANGLE `Bounding box` (228,190 18×18) #3c3c3c
+      - TEXT `12시간` (265,189 52×21) #949090 **"12시간"** 18/500 lh21.5 ls-0.36
+      - FRAME `StepPlus` (329,183 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (336,190 18×18)
+          - RECTANGLE `Bounding box` (336,190 18×18) #3c3c3c
+  - FRAME `OnOff` (24,241 345×48) r16 #ffffff
+    - TEXT `꺼짐` (36,255 31×21) #3c3c3c **"꺼짐"** 18/600 lh21.5 ls-0.36
+    - FRAME `Toggle_off` (281,249 80×32) r16 #b4aeae
+      - RECTANGLE `Button` (283,251 50×28) r14 #ffffff
+
+### 2481:16096 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×423) #f4f4f4
+  - FRAME `Toggle_L` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14 #ffffff
+      - TEXT `일반` (98,27 24×17) #3c3c3c **"일반"** 14/700 lh16.7 ls-0.28
+    - FRAME `Right` (199,22 168×28) r14
+      - TEXT `예약` (271,27 24×17) #626262 **"예약"** 14/600 lh16.7 ls-0.28
+  - FRAME `Alert` (24,68 345×89) r16 #ffffff
+    - TEXT `예약 일정이 작동 중입니다` (36,80 321×21) #3c3c3c **"예약 일정이 작동 중입니다"** 18/600 lh21.5 ls-0.36
+    - TEXT `예약을 일정을 중지하면 즉시 작동 기능을 다시 사용할 수 있습니다` (36,109 321×36) #949090 **"예약을 일정을 중지하면  / 즉시 작동 기능을 다시 사용할 수 있습니다"** 14/600 lh18 ls-0.28
+  - FRAME `List` (24,173 345×52) r16 #ffffff
+    - TEXT `분무 시간` (36,181 185×36) #3c3c3c **"분무 시간"** 18/600 lh21.5 ls-0.36
+    - FRAME `Stepper` (221,183 140×32)
+      - FRAME `StepPlus` (221,183 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (228,190 18×18)
+          - RECTANGLE `Bounding box` (228,190 18×18) #3c3c3c
+      - TEXT `3초` (265,189 52×21) #949090 **"3초"** 18/500 lh21.5 ls-0.36
+      - FRAME `StepPlus` (329,183 32×32) r12 #949090
+        - GROUP `arrow_forward_ios` (336,190 18×18)
+          - RECTANGLE `Bounding box` (336,190 18×18) #3c3c3c
+  - FRAME `CTA` (24,241 345×44) r12 #e3e3e3
+    - TEXT `1회 분사 시작` (155,249 82×28) #ffffff **"1회 분사 시작"** 16/600 lh28 ls-0.32
+  - FRAME `Frame 320` (24,301 345×94) stroke #e3e3e3
+    - FRAME `OnOff` (24,322 345×48) r16 #ffffff
+      - TEXT `자동 분무` (36,335 74×21) #3c3c3c **"자동 분무"** 18/600 lh21.5 ls-0.36
+      - FRAME `Toggle_on` (281,330 80×32) r16 #2e408c
+        - RECTANGLE `Button` (309,332 50×28) r14 #ffffff
+    - FRAME `Title` (24,378 345×17)
+      - TEXT `Label` (36,378 321×17) #949090 **"기기별 적정 습도 미만으로 내려가면 자동으로 1회 분무"** 14/500 lh16.7 ls-0.28
+
+### 2481:16893 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×426) #f4f4f4
+  - FRAME `Toggle_R` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14
+      - TEXT `일반` (98,28 24×17) #626262 **"일반"** 14/600 lh16.7 ls-0.28
+    - FRAME `Right` (198,22 168×28) r14 #ffffff
+      - TEXT `예약` (271,28 24×17) #3c3c3c **"예약"** 14/700 lh16.7 ls-0.28
+  - FRAME `Cards` (24,68 345×250)
+    - FRAME `Card_open` (24,68 345×170) r16
+      - FRAME `Button/Abled` (24,68 345×72) #ffffff
+        - FRAME `Left` (40,84 139×40)
+          - FRAME `mode_fan_2` (40,84 40×40) r20 #228c73
+          - FRAME `Text` (88,84 91×40)
+            - TEXT `12:00~15:30` (88,84 91×19) #3c3c3c **"12:00~15:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `화 수 목 금 토 일` (88,107 87×17) #3c3c3c **"화 수 목 금 토 일"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_on` (273,88 80×32) r16 #228c73
+          - RECTANGLE `Button` (301,90 50×28) r14 #ffffff
+      - FRAME `List` (24,140 345×44) #ffffff stroke #e3e3e3
+        - TEXT `전체` (40,153 238×19) #3c3c3c **"전체"** 16/500 lh19.1 ls-0.32
+        - FRAME `Right` (290,153 63×19)
+          - TEXT `숨기기` (290,153 41×19) #949090 **"숨기기"** 16/500 lh19.1 ls-0.32
+          - GROUP `arrow_forward_ios` (335,154 18×18)
+            - RECTANGLE `Bounding box` (335,154 18×18) #3c3c3c
+      - FRAME `List` (24,184 345×54) #ffffff
+        - TEXT `크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, ` (40,184 313×42) #626262 **"크랑이 사육 ···, 레오파드 사 ···, 거실, 4번 사육장, 5번 사육장"** 16/500 lh21 ls-0.32
+    - FRAME `Card` (24,246 345×72) r16
+      - FRAME `Button/Abled` (24,246 345×72) #ffffff
+        - FRAME `Left` (40,262 139×40)
+          - FRAME `mode_fan_2` (40,262 40×40) r20 #228c73
+          - FRAME `Text` (88,262 91×40)
+            - TEXT `12:00~15:30` (88,262 91×19) #3c3c3c **"12:00~15:30"** 16/600 lh19.1 ls-0.32
+            - TEXT `화 수 목 금 토 일` (88,285 87×17) #3c3c3c **"화 수 목 금 토 일"** 14/500 lh16.7 ls-0.28
+        - FRAME `Toggle_off` (273,266 80×32) r16 #b4aeae
+          - RECTANGLE `Button` (275,268 50×28) r14 #ffffff
+  - FRAME `CTA` (24,334 345×44) r12 #228c73
+    - TEXT `새 예약 추가` (159,342 75×28) #ffffff **"새 예약 추가"** 16/600 lh28 ls-0.32
+
+### 2481:16790 BottomSheet
+
+- FRAME `BottomSheet` (0,0 393×613) #f4f4f4
+  - FRAME `Toggle_R` (24,20 345×32) r18 #e3e3e3
+    - FRAME `Left` (26,22 168×28) r14
+      - TEXT `일반` (98,27 24×17) #626262 **"일반"** 14/600 lh16.7 ls-0.28
+    - FRAME `Right` (198,22 168×28) r14 #ffffff
+      - TEXT `예약` (271,27 24×17) #3c3c3c **"예약"** 14/700 lh16.7 ls-0.28
+  - FRAME `Start` (24,68 345×137)
+    - FRAME `Title` (24,68 345×19)
+      - TEXT `Label` (36,68 321×19) #949090 **"시작"** 16/600 lh19.1 ls-0.32
+    - FRAME `TimePickerWrap` (24,87 345×118)
+      - FRAME `AMPM` (24,111 86×70) r8
+        - FRAME `Button/Enabled` (24,111 86×35) #ffffff
+          - TEXT `오전` (53,119 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (24,146 86×35) #228c73
+          - TEXT `오후` (53,154 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+      - FRAME `TimePicker` (130,87 239×118)
+        - FRAME `Picker` (130,87 108×118)
+          - GROUP `keyboard_arrow_up` (130,87 108×24)
+            - RECTANGLE `Bounding box` (130,87 108×24) #d9d9d9
+          - FRAME `Frame 218` (130,111 108×70) r8 #e3e3e3
+            - TEXT `12` (140,131 88×29) #1e1e1e **"12"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (130,181 108×24)
+            - RECTANGLE `Bounding box` (130,181 108×24) #d9d9d9
+        - TEXT `Picker` (246,131 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+        - FRAME `Picker` (261,87 108×118)
+          - GROUP `keyboard_arrow_up` (261,87 108×24)
+            - RECTANGLE `Bounding box` (261,87 108×24) #d9d9d9
+          - FRAME `Frame 219` (261,111 108×70) r8 #e3e3e3
+            - TEXT `00` (271,131 88×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (303,181 24×24)
+            - RECTANGLE `Bounding box` (303,181 24×24) #d9d9d9
+  - FRAME `End` (24,221 345×137)
+    - FRAME `Title` (24,221 345×19)
+      - TEXT `Label` (36,221 321×19) #949090 **"종료"** 16/600 lh19.1 ls-0.32
+    - FRAME `TimePickerWrap` (24,240 345×118)
+      - FRAME `AMPM` (24,264 86×70) r8
+        - FRAME `Button/Enabled` (24,264 86×35) #ffffff
+          - TEXT `오전` (53,272 28×19) #3c3c3c **"오전"** 16/600 lh19.1 ls-0.32
+        - FRAME `Button/Enabled` (24,299 86×35) #228c73
+          - TEXT `오후` (53,307 28×19) #ffffff **"오후"** 16/700 lh19.1 ls-0.32
+      - FRAME `TimePicker` (130,240 239×118)
+        - FRAME `Picker` (130,240 108×118)
+          - GROUP `keyboard_arrow_up` (172,240 24×24)
+            - RECTANGLE `Bounding box` (172,240 24×24) #d9d9d9
+          - FRAME `Frame 218` (130,264 108×70) r8 #e3e3e3
+            - TEXT `14` (140,285 88×29) #1e1e1e **"14"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (172,334 24×24)
+            - RECTANGLE `Bounding box` (172,334 24×24) #d9d9d9
+        - TEXT `Picker` (246,285 7×29) #3c3c3c **":"** 24/600 lh28.6 ls-0.48
+        - FRAME `Picker` (261,240 108×118)
+          - GROUP `keyboard_arrow_up` (303,240 24×24)
+            - RECTANGLE `Bounding box` (303,240 24×24) #d9d9d9
+          - FRAME `Frame 219` (261,264 108×70) r8 #e3e3e3
+            - TEXT `00` (271,285 88×29) #1e1e1e **"00"** 24/600 lh28.6 ls-0.48
+          - GROUP `keyboard_arrow_down` (303,334 24×24)
+            - RECTANGLE `Bounding box` (303,334 24×24) #d9d9d9
+  - FRAME `Repeat` (24,374 345×71)
+    - FRAME `Title` (24,374 345×19)
+      - TEXT `Label` (36,374 321×19) #949090 **"반복"** 16/600 lh19.1 ls-0.32
+    - FRAME `Buttons` (24,401 345×44)
+      - FRAME `Button/Enabled` (24,401 46×44) r16 #ffffff
+        - TEXT `월` (40,413 14×19) #3c3c3c **"월"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (74,401 46×44) r16 #ffffff
+        - TEXT `화` (90,413 14×19) #3c3c3c **"화"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (124,401 46×44) r16 #ffffff
+        - TEXT `수` (140,413 14×19) #3c3c3c **"수"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (174,401 46×44) r16 #ffffff
+        - TEXT `목` (190,413 14×19) #3c3c3c **"목"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (223,401 46×44) r16 #ffffff
+        - TEXT `금` (239,413 14×19) #3c3c3c **"금"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (273,401 46×44) r16 #ffffff
+        - TEXT `토` (289,413 14×19) #3c3c3c **"토"** 16/600 lh19.1 ls-0.32
+      - FRAME `Button/Enabled` (323,401 46×44) r16 #ffffff
+        - TEXT `일` (339,413 14×19) #3c3c3c **"일"** 16/600 lh19.1 ls-0.32
+  - FRAME `List` (24,461 345×44) r16 #ffffff
+    - TEXT `예약 기기` (40,473 58×19) #3c3c3c **"예약 기기"** 16/600 lh19.1 ls-0.32
+    - FRAME `Right` (110,473 243×19)
+      - TEXT `크랑이 사육장` (110,473 221×19) #949090 **"크랑이 사육장"** 16/500 lh19.1 ls-0.32
+      - GROUP `arrow_forward_ios` (335,474 18×18)
+        - RECTANGLE `Bounding box` (335,474 18×18) #3c3c3c
+  - FRAME `CTA` (24,521 345×44) r12 #228c73
+    - TEXT `예약 저장` (168,529 58×28) #ffffff **"예약 저장"** 16/600 lh28 ls-0.32
+

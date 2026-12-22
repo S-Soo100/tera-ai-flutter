@@ -14,9 +14,10 @@ const kCommandAckGrace = Duration(seconds: 15);
 /// 칩(`runningTimersProvider`)과 앱 열 때 알림 재동기화
 /// (`FanTimerNotificationResync`)가 **같은 상수**로 읽는다 — 한쪽만 `source`를
 /// 빠뜨리면 화면과 알림이 타이머 유무를 다르게 말한다. `source`는 서버 자동
-/// 환기 명령을 가려내려고 넣었다(2026-11-05).
+/// 환기 명령을 가려내려고 넣었다(2026-11-05). `source_id`는 예약·일괄 실행을
+/// 가리킨다(`ActuatorActivity`).
 const kFanTimerColumns =
-    'id, device_id, action, status, result, payload, issued_at, source';
+    'id, device_id, action, status, result, payload, issued_at, source, source_id';
 
 /// PRD §4.2.1 진행 중 타이머 칩의 데이터 모델.
 ///
@@ -69,6 +70,33 @@ class RunningTimer {
       isActive(now) &&
       now.difference(startedAt) > kCommandAckGrace;
 
+  /// [rows](최신순) 중 [actions]에 드는 **최신 유효 명령** 한 행. 없으면 null.
+  ///
+  /// 타이머 판정([fanTimerFrom])과 "누가 켰나" 판정(`ActuatorActivity`)이 이
+  /// 한 벌을 쓴다 — 거르는 규칙이 갈리면 화면끼리 다른 말을 한다. 거절·만료·
+  /// `busy`/`error`·유예([kCommandAckGrace]) 초과 미ACK는 없는 명령이다.
+  static Map<String, dynamic>? latestEffective(
+    List<Map<String, dynamic>> rows,
+    DateTime now, {
+    required List<String> actions,
+  }) {
+    for (final r in rows) {
+      if (!actions.contains(r['action'])) continue;
+      final status = r['status'] as String?;
+      if (!const ['acked', 'pending', 'sent'].contains(status)) continue;
+      // ACK는 수신 확인일 뿐이다. busy/error인 명령은 팬을 켜거나 끄지 못했다.
+      if (status == 'acked' && r['result'] != 'ok') continue;
+      final issuedAt = DateTime.tryParse('${r['issued_at']}')?.toLocal();
+      if (status != 'acked' &&
+          issuedAt != null &&
+          now.difference(issuedAt) > kCommandAckGrace) {
+        continue; // 미ACK 유예 초과 — 기기에 닿지 못한 명령.
+      }
+      return r;
+    }
+    return null;
+  }
+
   /// `commands` 이력 → 진행 중 팬 타이머 (A안: `issued_at + duration_ms`).
   ///
   /// [rows]는 fan 계열(`fan_on`/`fan_off`/`fan_toggle`) 명령을 **`issued_at`
@@ -94,35 +122,23 @@ class RunningTimer {
     DateTime now, {
     FanActuator actuator = FanActuator.ventilation,
   }) {
-    for (final r in rows) {
-      if (!actuator.actions.contains(r['action'])) continue;
-      final status = r['status'] as String?;
-      if (!const ['acked', 'pending', 'sent'].contains(status)) continue;
-      // ACK는 수신 확인일 뿐이다. busy/error인 명령은 팬을 켜거나 끄지 못했다.
-      if (status == 'acked' && r['result'] != 'ok') continue;
-      final issuedAtRaw = DateTime.tryParse('${r['issued_at']}')?.toLocal();
-      if (status != 'acked' &&
-          issuedAtRaw != null &&
-          now.difference(issuedAtRaw) > kCommandAckGrace) {
-        continue; // 미ACK 유예 초과 — 기기에 닿지 못한 명령.
-      }
-      if (r['source'] == 'auto') return null; // 서버 자동 환기 — 사용자 타이머 아님.
-      if (r['action'] != actuator.onAction) return null;
-      final payload = r['payload'];
-      final ms = payload is Map ? (payload['duration_ms'] as num?) : null;
-      if (ms == null) return null;
-      final issuedAt = issuedAtRaw;
-      if (issuedAt == null) return null;
-      final t = RunningTimer(
-        id: '${r['id']}',
-        deviceId: '${r['device_id']}',
-        actuatorLabelKey: actuator.labelKey,
-        durationMinutes: ms.toInt() ~/ 60000,
-        endsAt: issuedAt.add(Duration(milliseconds: ms.toInt())),
-      );
-      return t.isActive(now) ? t : null;
-    }
-    return null;
+    final r = latestEffective(rows, now, actions: actuator.actions);
+    if (r == null) return null;
+    if (r['source'] == 'auto') return null; // 서버 자동 환기 — 사용자 타이머 아님.
+    if (r['action'] != actuator.onAction) return null;
+    final payload = r['payload'];
+    final ms = payload is Map ? (payload['duration_ms'] as num?) : null;
+    if (ms == null) return null;
+    final issuedAt = DateTime.tryParse('${r['issued_at']}')?.toLocal();
+    if (issuedAt == null) return null;
+    final t = RunningTimer(
+      id: '${r['id']}',
+      deviceId: '${r['device_id']}',
+      actuatorLabelKey: actuator.labelKey,
+      durationMinutes: ms.toInt() ~/ 60000,
+      endsAt: issuedAt.add(Duration(milliseconds: ms.toInt())),
+    );
+    return t.isActive(now) ? t : null;
   }
 }
 

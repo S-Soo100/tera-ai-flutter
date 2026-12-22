@@ -43,7 +43,20 @@ class ControlPending {
 
 /// 명령 처리 결과. [noResponse]는 서버가 미전달을 확정한 것, [unconfirmed]는
 /// 확인 창 안에 아무 결론이 없던 것(늦게 실행될 수 있다).
-enum ControlOutcome { ok, busy, rejected, noResponse, unconfirmed }
+///
+/// 아래 셋은 명령이 기기에 가지 않은 것이다. [notSent]는 전송 실패, [locked]는
+/// 그 사육장이 다른 제어를 확인하는 중이라 보내지 않은 것, [stateUnknown]은
+/// 켜짐 여부를 몰라 보내지 않은 것(일괄 온열 매트 켜기에서만 나온다).
+enum ControlOutcome {
+  ok,
+  busy,
+  rejected,
+  noResponse,
+  unconfirmed,
+  notSent,
+  locked,
+  stateUnknown,
+}
 
 /// `commands` 행의 status/result → 확정 결과. 아직 모르면 null.
 ControlOutcome? classifyCommand(String? status, String? result) =>
@@ -58,13 +71,19 @@ ControlOutcome? classifyCommand(String? status, String? result) =>
       _ => null, // pending / sent
     };
 
-/// 실패 안내 문구 키. 성공은 null.
+/// 사육장 하나를 제어했을 때의 실패 안내 문구 키. 성공은 null.
+///
+/// [ControlOutcome.locked]도 null이다 — 대기 중인 제어가 화면에 로딩으로 보이고
+/// 있어 연타에 안내를 띄우지 않는다. 일괄은 이유를 따로 밝힌다
+/// (`bulkResultMessage`).
 String? controlOutcomeMessageKey(ControlOutcome o) => switch (o) {
       ControlOutcome.ok => null,
       ControlOutcome.busy => 'module_command_busy',
       ControlOutcome.rejected => 'module_command_rejected',
       ControlOutcome.noResponse => 'module_command_no_ack',
       ControlOutcome.unconfirmed => 'module_command_unconfirmed',
+      ControlOutcome.notSent => 'module_command_failed',
+      ControlOutcome.locked || ControlOutcome.stateUnknown => null,
     };
 
 typedef CommandStatusFetcher = Future<({String? status, String? result})?>

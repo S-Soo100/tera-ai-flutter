@@ -356,6 +356,8 @@ class ModuleCommandSender extends AutoDisposeNotifier<void> {
     CommandAction action, {
     Map<String, dynamic>? payload,
     int? ttlSec,
+    String? source,
+    String? sourceId,
   }) {
     final user = ref.read(supabaseClientProvider).auth.currentUser;
     if (user == null) throw StateError('로그인이 필요합니다');
@@ -364,6 +366,8 @@ class ModuleCommandSender extends AutoDisposeNotifier<void> {
           action: action,
           payload: payload,
           ttlSec: ttlSec,
+          source: source,
+          sourceId: sourceId,
         );
   }
 }

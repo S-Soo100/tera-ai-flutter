@@ -255,6 +255,10 @@ class Schedule {
   /// 시점 예약·2026-08-18 이전에 만든 구간(낱개 2건)은 null.
   final String? pairId;
 
+  /// 여러 사육장에 함께 건 예약의 묶음 식별자(앱 생성 UUID). [pairId]는 기기마다
+  /// 다르고 이 값은 묶음 전체가 같다. 한 기기에만 건 예약은 null.
+  final String? batchId;
+
   /// 다음 실행 시각. **서버는 UTC로 주고 여기서 로컬로 바꿔 보관한다.**
   final DateTime? nextRunAt;
   final DateTime? lastRunAt;
@@ -273,6 +277,7 @@ class Schedule {
     required this.lastRunAt,
     this.guard,
     this.pairId,
+    this.batchId,
   });
 
   String get hhmm =>
@@ -298,6 +303,7 @@ class Schedule {
       enabled: j['enabled'] as bool? ?? true,
       guard: ScheduleGuard.fromJson(j['guard']),
       pairId: j['pair_id'] as String?,
+      batchId: j['batch_id'] as String?,
       nextRunAt: _parseLocal(j['next_run_at']),
       lastRunAt: _parseLocal(j['last_run_at']),
     );
@@ -349,6 +355,7 @@ class Schedule {
     Map<String, dynamic>? payload,
     ScheduleGuard? guard,
     String? pairId,
+    String? batchId,
   }) {
     final sorted = [...daysOfWeek]..sort();
     return {
@@ -360,6 +367,7 @@ class Schedule {
       if (payload != null) 'payload': payload,
       if (guard != null) 'guard': guard.toJson(),
       if (pairId != null) 'pair_id': pairId,
+      if (batchId != null) 'batch_id': batchId,
     };
   }
 
@@ -394,7 +402,8 @@ class Schedule {
     return (daysOfWeek.map((d) => d % 7 + 1).toList())..sort();
   }
 
-  Schedule copyWith({bool? enabled, String? pairId}) => Schedule(
+  Schedule copyWith({bool? enabled, String? pairId, String? batchId}) =>
+      Schedule(
         id: id,
         deviceId: deviceId,
         action: action,
@@ -406,6 +415,7 @@ class Schedule {
         enabled: enabled ?? this.enabled,
         guard: guard,
         pairId: pairId ?? this.pairId,
+        batchId: batchId ?? this.batchId,
         nextRunAt: nextRunAt,
         lastRunAt: lastRunAt,
       );

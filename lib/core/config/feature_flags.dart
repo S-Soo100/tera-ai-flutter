@@ -20,6 +20,11 @@ abstract final class FeatureFlags {
   /// (0.184.2 "허브 = 0" 가정은 오판이라 되돌렸다). 되돌릴 땐 false로만 바꾼다
   /// (옛 경로는 그대로 남겨 두었다).
   static const bool tempOffsetUserContract = true;
+
+  /// 통합제어(카드 홈·일괄 제어·새 제어 시트) 출시 스위치. 기본 꺼짐 — 꺼진
+  /// 앱은 지금 화면 그대로다. 시험할 때만 `--dart-define=INTEGRATED_CONTROL=true`.
+  static const bool integratedControl =
+      bool.fromEnvironment('INTEGRATED_CONTROL');
 }
 
 /// 테스트가 덮어쓸 수 있게 provider로 꺼낸다.
@@ -29,3 +34,7 @@ final coolFanEnabledProvider =
 /// 테스트가 두 계약을 모두 확인할 수 있게 provider로 꺼낸다.
 final tempOffsetUserContractProvider =
     Provider<bool>((ref) => FeatureFlags.tempOffsetUserContract);
+
+/// 테스트가 새 화면과 지금 화면을 모두 확인할 수 있게 provider로 꺼낸다.
+final integratedControlProvider =
+    Provider<bool>((ref) => FeatureFlags.integratedControl);

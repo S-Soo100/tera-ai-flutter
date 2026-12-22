@@ -8,6 +8,10 @@
 ///
 /// 판정은 칩과 같은 소스([RunningTimer.fanTimerFrom], 같은 쿼리)를 쓴다 —
 /// 화면과 알림이 타이머 유무를 다르게 말하면 안 된다.
+///
+/// 일괄 실행이 켠 타이머는 기기마다가 아니라 **실행 하나에 한 번** 울린다.
+/// 출처가 일괄인 것만 그렇다 — 예약이 켠 타이머도 `source_id`(예약 id)가 있지만
+/// 지금처럼 기기 알림이다.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +19,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/fan_timer_notification_service.dart';
 import '../../../shared/domain/fan_actuator.dart';
+import '../domain/actuator_activity.dart';
 import '../domain/running_timer.dart';
 
 class FanTimerNotificationResync {
@@ -25,29 +30,31 @@ class FanTimerNotificationResync {
 
   /// [deviceIds] 각각의 최신 팬 명령으로 타이머를 재계산해 알림을 걸거나
   /// 내린다. 기기 하나의 실패가 나머지를 막지 않는다.
+  ///
+  /// 일괄 실행에 들었거나 들어 있던 기기가 있으면 그 실행의 알림도 맞춘다.
   Future<void> run(Iterable<String> deviceIds) async {
+    final latest = <_Slot, ActuatorActivity?>{};
+    final runs = <({String runId, FanActuator actuator})>{};
     for (final deviceId in deviceIds) {
       for (final actuator in FanActuator.values) {
         try {
-          // runningTimersProvider(칩)와 같은 쿼리 — 판정 소스를 하나로 유지.
-          final rows = await _client
-              .from('commands')
-              .select(kFanTimerColumns)
-              .eq('device_id', deviceId)
-              .inFilter('action', actuator.actions)
-              .order('issued_at', ascending: false)
-              .limit(10);
-          final t = RunningTimer.fanTimerFrom(
-            (rows as List)
-                .map((e) => Map<String, dynamic>.from(e as Map))
-                .toList(),
-            DateTime.now(),
-            actuator: actuator,
-          );
+          final rows = await _rows(deviceId, actuator);
+          final now = DateTime.now();
+          final activity = _latest(rows, now, actuator);
+          latest[(deviceId, actuator)] = activity;
+          for (final r in rows) {
+            final runId = _runIdOf(r, now, actuator);
+            if (runId != null) runs.add((runId: runId, actuator: actuator));
+          }
+          final t = RunningTimer.fanTimerFrom(rows, now, actuator: actuator);
+          // 일괄이 켠 타이머는 아래에서 실행 알림으로 건다. 여기서는 개별
+          // 타이머였을 때의 옛 알림만 내린다.
+          final inRun = activity?.origin == ActivityOrigin.bulk &&
+              activity?.originId != null;
           await _service.resyncTimer(
             deviceId,
-            endsAt: t?.endsAt,
-            minutes: t?.durationMinutes,
+            endsAt: inRun ? null : t?.endsAt,
+            minutes: inRun ? null : t?.durationMinutes,
             actuator: actuator,
           );
         } catch (e) {
@@ -55,5 +62,98 @@ class FanTimerNotificationResync {
         }
       }
     }
+    for (final r in runs) {
+      try {
+        await _resyncRun(r.runId, r.actuator, latest);
+      } catch (e) {
+        // 구성원을 모르면 걸린 알림을 그대로 둔다 — 아직 도는 기기의 완료
+        // 알림을 지우는 것보다 한 번 더 울리는 쪽이 낫다.
+        debugPrint('[fan-timer-notif] run resync skipped for ${r.runId}: $e');
+      }
+    }
+  }
+
+  /// 실행 하나의 알림 — 아직 타이머가 도는 구성원이 있으면 가장 늦은 끝 시각에
+  /// 걸고, 없으면 내린다. [latest]에 없는 구성원은 새로 읽는다.
+  Future<void> _resyncRun(String runId, FanActuator actuator,
+      Map<_Slot, ActuatorActivity?> latest) async {
+    final sent = await _client
+        .from('commands')
+        .select('device_id')
+        .eq('source_id', runId)
+        .eq('action', actuator.onAction)
+        .order('issued_at', ascending: false)
+        .limit(500);
+    final now = DateTime.now();
+    ({String deviceId, Duration duration})? longest;
+    DateTime? endsAt;
+    for (final deviceId in {for (final r in sent) '${r['device_id']}'}) {
+      final slot = (deviceId, actuator);
+      final a = latest.containsKey(slot)
+          ? latest[slot]
+          : latest[slot] =
+              _latest(await _rows(deviceId, actuator), now, actuator);
+      final end = a?.endsAt;
+      final duration = a?.duration;
+      if (a == null ||
+          a.origin != ActivityOrigin.bulk ||
+          a.originId != runId ||
+          duration == null ||
+          end == null ||
+          !end.isAfter(now)) {
+        continue;
+      }
+      if (endsAt == null || end.isAfter(endsAt)) endsAt = end;
+      // 도중에 더한 기기는 남은 시간만 받는다 — 문구는 처음 건 시간으로 말한다.
+      if (longest == null || duration > longest.duration) {
+        longest = (deviceId: deviceId, duration: duration);
+      }
+    }
+    if (endsAt == null || longest == null) {
+      await _service.cancelRun(runId);
+      return;
+    }
+    await _service.scheduleRun(
+      runId,
+      deviceId: longest.deviceId,
+      endsAt: endsAt,
+      minutes: longest.duration.inMinutes,
+      actuator: actuator,
+    );
+  }
+
+  /// runningTimersProvider(칩)와 같은 쿼리 — 판정 소스를 하나로 유지.
+  Future<List<Map<String, dynamic>>> _rows(
+      String deviceId, FanActuator actuator) async {
+    final rows = await _client
+        .from('commands')
+        .select(kFanTimerColumns)
+        .eq('device_id', deviceId)
+        .inFilter('action', actuator.actions)
+        .order('issued_at', ascending: false)
+        .limit(10);
+    return (rows as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  static ActuatorActivity? _latest(List<Map<String, dynamic>> rows,
+          DateTime now, FanActuator actuator) =>
+      ActuatorActivity.latestFrom(rows, now,
+          onAction: actuator.onAction, offAction: actuator.offAction);
+
+  /// 이 행이 아직 끝나지 않은 일괄 타이머면 그 실행 id. 뒤이은 명령으로 이
+  /// 기기가 빠졌더라도 답한다 — 실행 알림을 다시 봐야 하는 이유가 된다. 미ACK
+  /// 유예가 지나 무효가 된 행도 그 사이 알림이 걸렸을 수 있어 상태는 보지 않는다.
+  static String? _runIdOf(
+      Map<String, dynamic> row, DateTime now, FanActuator actuator) {
+    final a = _latest([
+      {...row, 'status': 'acked', 'result': 'ok'}
+    ], now, actuator);
+    final end = a?.endsAt;
+    if (a == null || a.origin != ActivityOrigin.bulk) return null;
+    return end != null && end.isAfter(now) ? a.originId : null;
   }
 }
+
+typedef _Slot = (String deviceId, FanActuator actuator);
