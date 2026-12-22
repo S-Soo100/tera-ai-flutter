@@ -284,7 +284,7 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 - Depends on: Task 1
 - Produces:
   - `sendCommand`·`send`에 `String? source, String? sourceId`(null이면 본문에 키를 넣지 않는다)
-  - `ControlOutcome`에 `notSent`(전송 실패, 문구 `module_command_failed`)·`locked`(이미 대기 중, 문구 없음)
+  - `ControlOutcome`에 `notSent`(전송 실패, 문구 `module_command_failed`)·`locked`(이미 대기 중, 단일 경로에서는 문구 없음)·`stateUnknown`(일괄 전용)
   - `Future<ControlOutcome> sendCageCommandQuiet(ProviderContainer container, String deviceId, CommandAction action, {required ScheduleDevice device, bool? expectOn, Map<String, dynamic>? payload, String? sourceId})` — 안내 없이 결과만. 기존 `sendCageCommandWith`는 이것을 부르고 안내를 띄우는 껍데기가 되며 반환·안내가 지금과 같다.
   - `const kBulkCommandSource = String.fromEnvironment('BULK_SOURCE', defaultValue: 'manual');` — 출시 전 시험은 `--dart-define=BULK_SOURCE=bulk`, 기본값은 Task 10에서 `'bulk'`
   - `Future<ControlOutcome> sendMistQuiet(ProviderContainer container, String deviceId, MistDuration duration)` — 지금 `sendMistWith`의 잠금·전송·확인만 하고 안내는 띄우지 않는다. `sendMistWith`는 이것을 부르고 안내를 띄우며 지금과 같은 문구를 낸다
@@ -298,6 +298,13 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
   - 타이머 완료 알림은 일괄 실행 하나에 한 번만 울린다: `source_id`가 있는 타이머는 알림 id를 `run:<source_id>`로 만들어 기기들이 같은 알림을 덮어쓴다. 한 대만 빠지면 그대로 두고 구성원이 0이 되면 내린다. `FanTimerNotificationResync`도 같은 규칙을 쓴다(수정 파일에 `fan_timer_notification_resync.dart`·`fan_timer_notification_service.dart` 추가).
   - 안내 문구는 조사가 붙지 않는 꼴로 통일한다: `'{n}대 켜짐 · 확인 필요: {이름}({이유}), …'`. 이유는 응답 늦음(`unconfirmed`·`noResponse`)·거절됨(`busy`·`rejected`)·전송 실패(`notSent`)·연결 끊김(`offline`).
   - 분무는 실행 취소 창을 한 번만 띄우고, 창이 떠 있는 동안 대상 전부의 `mistPendingProvider`를 true로 둔다. 전송은 `sendMistQuiet`로 하고 안내는 모아서 한 번만 띄운다. 잠금 규칙(분사 시간+3초, 무응답 30초)은 그대로다. 잠긴 기기는 `skipped`.
+  - **계획 보정(2026-12-22 사용자 "추천대로 진행"):**
+    - `test/features/home/control_sheet_fixtures.dart`의 `FakeSender.send`는 받는 인자에 `source`·`sourceId`만 더한다. 기록 형식과 단언은 바꾸지 않는다. 기존 테스트를 고치는 예외는 이것 하나다.
+    - `mist`에 `String Function(String id)? nameOf`를 더하고 결과 안내까지 `mist`가 한 번 띄운다. 모두 성공이면 기존 "분무가 실행되었습니다", 일부 실패면 `'4대 분무 · 확인 필요: 거실(응답 늦음)'`.
+    - 켜기 대상이 오프라인이거나 연결 확인 중이면 보내지 않고 `offline`. 켜짐 여부를 모르는 온열 매트는 보내지 않고 `failed[id] = ControlOutcome.stateUnknown`(이유 "상태 모름"). 확인 대기 중인 기기는 `failed[id] = locked`(이유 "다른 제어 처리 중"). 분무에서 분무 잠금 중인 기기는 `skipped`.
+    - 문구: 모두 성공 `5대 켜짐`/`5대 꺼짐`, 모두 실패 `확인 필요: A(거절됨), B(응답 늦음)`("0대 켜짐"은 쓰지 않음), `skipped`가 있으면 뒤에 ` · 그대로 둠: C`, `skipped`만이면 `그대로 둠: C`.
+    - 안내는 지금처럼 이력 재조회보다 먼저 뜬다(quiet 분리 때문에 늦어지지 않게).
+    - `run:` 알림 id는 출처가 일괄(`ActivityOrigin.bulk`)인 타이머만 쓴다. 예약이 켠 타이머도 `source_id`가 있으므로 구별한다. 한 대가 빠지면 같은 `source_id`의 남은 구성원을 보고 0대일 때만 내린다. 조회에 실패하면 그대로 둔다. 시각은 남은 구성원의 가장 늦은 끝 시각. 개별 타이머에서 일괄로 바뀐 기기는 옛 기기 id 알림을 내린다.
 - Acceptance: 아래 테스트 + 기존 `control_pending_test`·`device_control_sheet_test`·`fan2_contract_test` 무수정 통과.
 
 - [ ] **Step 1: 실패하는 테스트** (전송 기록 가짜 + `commandStatusFetcherProvider` 덮기)
