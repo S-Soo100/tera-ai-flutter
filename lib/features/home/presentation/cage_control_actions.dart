@@ -37,6 +37,7 @@ import '../domain/mist_duration.dart';
 import '../domain/mist_lock.dart';
 import '../domain/schedule_device.dart';
 import 'control_pending.dart';
+import 'device_run_providers.dart';
 import 'widgets/control_feedback.dart';
 import 'widgets/running_timer_chip.dart';
 import '../../../shared/widgets/figma_icon.dart';
@@ -57,10 +58,11 @@ final mistChoiceStoreProvider =
 
 /// 확인이 끝난 명령의 뒷정리 — 팬 명령이면 완료 알림 예약을 최신 이력으로
 /// 다시 맞춘다(실패한 시작은 예약을 내리고, 실패한 종료는 이전 유효 타이머를
-/// 복구). 타일 카운트다운도 깨운다.
+/// 복구). 타일 카운트다운과 열려 있는 시트의 실행 상태도 깨운다.
 Future<void> _afterConfirm(
     ProviderContainer container, DeviceCommand command) async {
   container.invalidate(runningTimersProvider);
+  container.invalidate(deviceActivitiesProvider(command.deviceId));
   if (FanActuator.values
       .any((a) => a.actions.contains(command.action.toWire()))) {
     await FanTimerNotificationResync(container.read(supabaseClientProvider),

@@ -194,7 +194,7 @@
   - 끝나는 시각이 있으면 30초마다, 만료 1초 뒤 한 번 스스로 다시 읽는다(`runningTimersProvider`와 같은 방식). **텔레메트리의 켜짐/꺼짐이 바뀔 때도 다시 읽는다.** 켜져 있는데 최신 이력이 끄기이거나 없으면 어긋난 것이므로 `activityKnown=false`로 본다. `_afterConfirm`에서 `deviceActivitiesProvider(command.deviceId)`도 invalidate한다.
 - Acceptance: 아래 테스트 + 기존 `running_timer_test`·`heater_available_test`·`cage_control_grid_test` 무수정 통과.
 
-- [ ] **Step 1: 실패하는 테스트** — `row(action, {source='manual', sourceId, status='acked', result='ok', ms, required ago})` 도우미로:
+- [x] **Step 1: 실패하는 테스트** — `row(action, {source='manual', sourceId, status='acked', result='ok', ms, required ago})` 도우미로:
 
 ```dart
 test('예약이 켠 팬은 schedule이고 예약 id를 안다', () {
@@ -215,10 +215,12 @@ test('미ACK 15초 초과는 없는 명령', () => expect(
 test('toggle이 최신이면 모름', () => expect(latest([row('fan_toggle', ago: 1.minutes)]), isNull));
 ```
   provider 테스트(가짜 텔레메트리·이력): 켜짐 + 2시간 타이머 30분 경과 → `remaining` 1시간 30분, `timeLocked` true / 켜짐 + 시간 없음 → false / 켜짐 + 이력 조회 실패 → true / 꺼짐 + 예약이 낸 켜기 이력 → `isScheduleRunning` false / 켜짐 + auto 1시간 → `timeLocked` false / 켜짐 + 최신 이력이 끄기 → `activityKnown` false·`timeLocked` true / 구독 중 텔레메트리가 꺼짐→켜짐 → 이력 조회 횟수 +1.
-- [ ] **Step 2:** `flutter test test/features/home/actuator_activity_test.dart test/features/home/device_run_providers_test.dart` → 컴파일 실패.
-- [ ] **Step 3:** 위 시그니처대로 구현.
-- [ ] **Step 4:** 같은 명령 + `flutter test test/features/home` PASS, `flutter analyze` 에러 0.
-- [ ] **Step 5:** 커밋 `feat(home): 통합제어 스위치와 기기별 실행 상태 판정`.
+- [x] **Step 2:** `flutter test test/features/home/actuator_activity_test.dart test/features/home/device_run_providers_test.dart` → 컴파일 실패.
+- [x] **Step 3:** 위 시그니처대로 구현.
+- [x] **Step 4:** 같은 명령 + `flutter test test/features/home` PASS, `flutter analyze` 에러 0.
+- [x] **Step 5:** 커밋 `feat(home): 통합제어 스위치와 기기별 실행 상태 판정`.
+
+> **구현 메모(뒤 task가 알 것):** `linked`는 '확인 중'도 false다. `checking` 판정은 `moduleLinkProvider`를 따로 본다. `remaining`은 끝났는데 아직 켜짐이면 null이 아니라 0이다(null이면 '계속'으로 읽힌다). 자동 환기가 켠 것도 `remaining`을 주므로 표시는 `activity.origin`으로 가른다. 조회 실패 뒤에도 30초마다 다시 읽고, 켜짐/꺼짐이 바뀌어 다시 읽는 동안은 `activityKnown=false`다.
 
 ### Task 2: 예약 구간·묶음·라벨 (순수 domain)
 

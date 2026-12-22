@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase/supabase_provider.dart';
+import '../../my_cage/domain/device.dart';
 import '../../my_cage/domain/species_comfort.dart';
 import '../../my_cage/domain/telemetry_bucket.dart';
 import '../../my_cage/presentation/supabase_module_providers.dart';
@@ -149,30 +150,39 @@ final actuatorMarkersProvider =
 });
 
 
-/// 현재 사육장의 히터(fan2) 칸을 쓸 수 있는가 — 기능 플래그 + 허브 기기.
-/// nano(+카메라) 기기는 히터가 없어 비활성화한다(2026-11-30 사용자 결정,
-/// 관훈님 회신). 기기 목록을 아직 모르면 비활성으로 본다.
-final heaterAvailableProvider = Provider<bool>((ref) {
-  if (!ref.watch(coolFanEnabledProvider)) return false;
-  final id = ref.watch(currentDeviceIdProvider).valueOrNull;
-  if (id == null) return false;
+/// 기기 목록에서 [deviceId] 한 대. 목록을 아직 모르거나 없으면 null.
+Device? _deviceById(Ref ref, String deviceId) {
   final devices = ref.watch(deviceListProvider).valueOrNull ?? const [];
   for (final d in devices) {
-    if (d.id == id) return d.isHub;
+    if (d.id == deviceId) return d;
   }
-  return false;
+  return null;
+}
+
+/// [deviceId]의 히터(fan2) 칸을 쓸 수 있는가 — 기능 플래그 + 허브 기기.
+/// nano(+카메라) 기기는 히터가 없어 비활성화한다(2026-11-30 사용자 결정,
+/// 관훈님 회신). 기기 목록을 아직 모르면 비활성으로 본다.
+final heaterAvailableForProvider =
+    Provider.autoDispose.family<bool, String>((ref, deviceId) {
+  if (!ref.watch(coolFanEnabledProvider)) return false;
+  return _deviceById(ref, deviceId)?.isHub ?? false;
 });
 
-/// 현재 사육장의 히터(fan2) 타이머 상한 ms([Device.fan2TimerMaxMs]). null =
+/// [deviceId]의 히터(fan2) 타이머 상한 ms([Device.fan2TimerMaxMs]). null =
 /// 옛 허브(또는 기기 목록 미확인) → 히터 선택지 1·2시간
 /// ([FanTimerDuration.heaterChoices]). 기기 목록이 다시 오면(capabilities를
 /// 서버가 덮어쓴 뒤) 따라 바뀐다.
+final fan2TimerMaxMsForProvider = Provider.autoDispose.family<int?, String>(
+    (ref, deviceId) => _deviceById(ref, deviceId)?.fan2TimerMaxMs);
+
+/// 현재 사육장의 [heaterAvailableForProvider].
+final heaterAvailableProvider = Provider<bool>((ref) {
+  final id = ref.watch(currentDeviceIdProvider).valueOrNull;
+  return id != null && ref.watch(heaterAvailableForProvider(id));
+});
+
+/// 현재 사육장의 [fan2TimerMaxMsForProvider].
 final fan2TimerMaxMsProvider = Provider<int?>((ref) {
   final id = ref.watch(currentDeviceIdProvider).valueOrNull;
-  if (id == null) return null;
-  final devices = ref.watch(deviceListProvider).valueOrNull ?? const [];
-  for (final d in devices) {
-    if (d.id == id) return d.fan2TimerMaxMs;
-  }
-  return null;
+  return id == null ? null : ref.watch(fan2TimerMaxMsForProvider(id));
 });
