@@ -119,6 +119,7 @@
 - 계정 의존 provider는 `currentUserProvider.select((u) => u?.id)`만 watch한다. watch는 await 앞에서 한다.
 - `lib/`를 바꾼 커밋은 `pubspec.yaml` build를 올린다. 명령 이력(`commands` 조회)은 제어 시트가 열려 있거나 예약을 쓰는 동안만 읽는다. 카드와 도크는 텔레메트리만으로 그린다.
 - CHANGELOG는 병합 묶음마다 쓰되 스위치가 꺼진 기능을 "추가"로 적지 않는다("준비, 아직 보이지 않음").
+- 구현하면서 화면·문구·동작을 새로 정하면 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`의 "구현하면서 앱이 먼저 정한 것" 표에 같은 커밋으로 덧붙인다(사용자가 나중에 기획자에게 묻는다).
 - 건드리지 않는 것: `device_control_sheet.dart`·`cage_control_grid.dart`·`routine_settings_screen.dart`의 동작과 키(스위치 꺼짐 경로), 온습도 상세·모듈 화면 설정·LCD 이름 맞추기, 자동 환기·분무의 서버 계약, 운영 DB.
 
 ## Review Focus
