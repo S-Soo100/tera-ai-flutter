@@ -18,7 +18,7 @@ import '../control_pending.dart';
 import '../../domain/running_timer.dart';
 import '../../domain/schedule_device.dart';
 import '../home_control_providers.dart';
-import 'control_loading_overlay.dart';
+import 'cage_device_tile.dart';
 import 'device_control_sheet.dart';
 import 'running_timer_chip.dart';
 
@@ -70,7 +70,7 @@ class CageControlGrid extends ConsumerWidget {
   static const coolFanKey = Key('cage_control_cool_fan');
   static const heatFanKey = Key('cage_control_heat_fan');
   static const ledKey = Key('cage_control_led');
-  static const loadingKey = Key('cage_control_loading');
+  static const loadingKey = CageDeviceTile.loadingKey;
 
   static const double _tileHeight = 72;
   static const double _gap = 8;
@@ -152,7 +152,7 @@ class CageControlGrid extends ConsumerWidget {
       // ① 환기팬 — 탭=제어 시트(즉시 작동: 전원 스위치 + 작동 시간 칩 /
       // 예약 작동). 글리프는 Figma 원본 mode_fan_2(글리프만 20 — 원 40 안 실측
       // 20). 부제는 타이머가 돌면 카운트다운.
-      _DeviceTile(
+      CageDeviceTile(
         key: ventFanKey,
         name: 'device_vent_fan'.tr(),
         status: fanStatus(shown(ScheduleDevice.fan), FanActuator.ventilation),
@@ -168,7 +168,7 @@ class CageControlGrid extends ConsumerWidget {
       // ② 분무 — 탭=제어 시트("1회 분사 시작" + 실행 취소 2초, 계획 A5 —
       // 2026-09-07의 타일 즉시 분사는 시트 진입으로 바뀜). 모멘터리라
       // 분사(릴레이 ON)+잠금 5초 동안만 "작동 중"으로 말한다.
-      _DeviceTile(
+      CageDeviceTile(
         key: mistKey,
         name: 'device_mist'.tr(),
         // 6·9초를 이어 보내는 중이면 몇 번째인지(2026-09-25).
@@ -191,7 +191,7 @@ class CageControlGrid extends ConsumerWidget {
         onTap: online ? () => open(ScheduleDevice.mist) : null,
       ),
       // ③ 냉각팬 — 실제 fan2 상태, 선택/타이머는 환기팬과 분리.
-      _DeviceTile(
+      CageDeviceTile(
         key: coolFanKey,
         name: 'device_cool_fan'.tr(),
         status: coolDisabled
@@ -216,7 +216,7 @@ class CageControlGrid extends ConsumerWidget {
       ),
       // ④ LED — `telemetry.led`/`led_brightness`만 믿는다(2026-08-18 회신 §4).
       // 구 펌웨어(unavailable)는 "상태 모름"으로 말하고 켜기/끄기 시트를 연다.
-      _DeviceTile(
+      CageDeviceTile(
         key: ledKey,
         name: 'device_led'.tr(),
         status: loading(ScheduleDevice.led) && pending!.expectOn != null
@@ -283,7 +283,7 @@ class CageControlGrid extends ConsumerWidget {
       {required bool loading, required ActuatorState? shownState}) {
     final glass = context.glass;
     final heaterOn = shownState == ActuatorState.on;
-    return _DeviceTile(
+    return CageDeviceTile(
       key: heatFanKey,
       name: 'device_heat_fan'.tr(),
       status: _stateLabel(shownState),
@@ -318,142 +318,5 @@ class CageControlGrid extends ConsumerWidget {
       default:
         return 'device_state_unknown'.tr();
     }
-  }
-}
-
-/// 제어 타일 한 칸 — 좌 40×40 radius 20 아이콘 원 + 이름 16 SemiBold +
-/// 상태 14 Medium(켜짐 textSecondary / 꺼짐 textTertiary), 패딩 16.
-class _DeviceTile extends StatelessWidget {
-  const _DeviceTile({
-    super.key,
-    required this.name,
-    required this.status,
-    required this.glyph,
-    required this.active,
-    this.loading = false,
-    this.dimmed = false,
-    required this.tileColor,
-    required this.iconCircleColor,
-    this.gaugeFraction,
-    this.gaugeColor,
-    this.onTap,
-  });
-
-  final String name;
-  final String status;
-
-  /// 원 안 글리프 — Figma 원본 SVG([FigmaIcon.tinted]) 또는 Material 근사.
-  /// 색은 호출부가 `deviceGlyph`로 칠해 넘긴다.
-  final Widget glyph;
-  final bool active;
-
-  /// 기기 확인 대기 중 — 타일 위에 shimmer를 흘린다.
-  final bool loading;
-
-  /// 다른 제어 확인 대기로 잠김 — 흐리게 그린다.
-  final bool dimmed;
-  final Color tileColor;
-  final Color iconCircleColor;
-
-  /// LED 밝기 게이지(0~1). null이면 게이지 없음.
-  final double? gaugeFraction;
-  final Color? gaugeColor;
-
-  /// null이면 비활성(오프라인 등) — 탭 무반응.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final glass = context.glass;
-    final tile = ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ColoredBox(color: tileColor),
-          if (gaugeFraction != null && gaugeColor != null)
-            FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: gaugeFraction!.clamp(0.0, 1.0),
-              child: ColoredBox(color: gaugeColor!),
-            ),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: glyph is FigmaIcon &&
-                                (glyph as FigmaIcon).color == null
-                            ? Colors.transparent
-                            : iconCircleColor,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Center(child: glyph),
-                    ),
-                    // Figma 668:872 실측 8 (아이콘끝 247 → 텍스트 255).
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Pretendard',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 16 * -0.02,
-                              color: glass.textSecondary,
-                            ),
-                          ),
-                          // Figma 668:876 실측 4 (이름끝 2732 → 상태 2736).
-                          const SizedBox(height: 4),
-                          // 좁은 폰(약 384dp)에선 "켜짐 · 9m 46s 뒤 꺼짐"이
-                          // 칸보다 길다 — "…"로 자르면 남은 시간이 사라지니
-                          // 넘칠 때만 줄여 한 줄에 담는다(글자 크기는 Figma
-                          // 그대로, 2026-11-05 QA).
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              status,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontFamily: 'Pretendard',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                letterSpacing: 14 * -0.02,
-                                color: active
-                                    ? glass.textSecondary
-                                    : glass.textTertiary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (loading)
-            ControlLoadingOverlay(
-                key: CageControlGrid.loadingKey,
-                borderRadius: BorderRadius.circular(12)),
-        ],
-      ),
-    );
-    return dimmed ? Opacity(opacity: 0.5, child: tile) : tile;
   }
 }

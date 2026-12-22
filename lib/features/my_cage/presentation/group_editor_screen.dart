@@ -7,6 +7,7 @@ import '../../../shared/widgets/figma_icon.dart';
 import '../../../shared/widgets/skeleton_loading.dart';
 import '../domain/redesign_management.dart';
 import 'device_management_controller.dart';
+import 'lcd_name_sync_providers.dart';
 import 'widgets/management_widgets.dart';
 
 class GroupEditorScreen extends ConsumerWidget {
@@ -23,6 +24,7 @@ class GroupEditorScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(redesignGroupRepositoryProvider);
+    final lcdSync = ref.watch(lcdNameSyncProvider);
     final async = ref.watch(managementInventoryProvider);
     return async.when(
         loading: () => const Scaffold(
@@ -53,10 +55,10 @@ class GroupEditorScreen extends ConsumerWidget {
           if (selectMembers) draft = draft.copy(step: GroupEditorStep.members);
           final initial = draft;
           return ProviderScope(
-              key: ValueKey((repo, groupId, initialMember)),
+              key: ValueKey((repo, lcdSync, groupId, initialMember)),
               overrides: [
-                groupEditorControllerProvider.overrideWith(
-                    (ref) => GroupEditorController(repo, initial)),
+                groupEditorControllerProvider.overrideWith((ref) =>
+                    GroupEditorController(repo, initial, lcdSync: lcdSync)),
               ],
               child: _GroupEditorBody(inventory: inventory, initial: initial));
         });

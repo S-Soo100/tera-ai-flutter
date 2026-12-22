@@ -10,6 +10,7 @@ import '../../../shared/services/local_notifications.dart';
 import '../../home/data/home_selection_store.dart';
 import '../../home/presentation/home_set_providers.dart';
 import '../../my_cage/data/device_wifi_name_store.dart';
+import '../../my_cage/data/lcd_name_sync_store.dart';
 import '../../my_cage/data/lcd_quiet_store.dart';
 import '../../my_cage/data/lcd_text_store.dart';
 import '../../profile/presentation/profile_providers.dart';
@@ -77,6 +78,7 @@ final pushLifecycleControllerProvider =
       await const HiveDeviceWifiNameStore().clearAll();
       await const HiveLcdTextStore().clearAll();
       await const HiveLcdQuietStore().clearAll();
+      await const HiveLcdNameSyncStore().clearAll();
       await const HiveHomeSelectionStore().clearAll();
     },
     prepareOpen: (item) => selectNotificationDevice(item.targetDeviceId,

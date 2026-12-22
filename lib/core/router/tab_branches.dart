@@ -56,6 +56,9 @@ const List<String> kPublicPaths = [
   // 처리). 테스트 종료 시 이 줄 + 로그인 화면 진입점 1줄만 지우면 숨는다:
   // docs/design-test-rollout-plan.md §2.4
   '/design-test',
+  // 둘러보기(데모, 2026-12-17) — 앱 번들 예시 데이터만 그린다. 하위
+  // `/demo/env`·`/demo/clip/:index`도 startsWith로 함께 공개된다.
+  '/demo',
   '/login',
   '/signup',
   '/verify-email',

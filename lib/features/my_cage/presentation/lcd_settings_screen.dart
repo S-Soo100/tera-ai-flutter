@@ -16,6 +16,8 @@ import '../../home/presentation/widgets/control_feedback.dart';
 import '../../home/presentation/widgets/control_loading_overlay.dart';
 import '../../home/presentation/widgets/env_setting_widgets.dart';
 import '../domain/lcd_screen_state.dart';
+import '../domain/redesign_management.dart';
+import 'device_management_controller.dart';
 import 'lcd_screen_providers.dart';
 import 'management_colors.dart';
 import 'supabase_module_providers.dart';
@@ -147,6 +149,8 @@ class _LcdSettingsScreenState extends ConsumerState<LcdSettingsScreen> {
   }
 
   /// 화면 표시 문구 줄 — 기존 문구 화면으로(완료하면 이 화면으로 돌아온다).
+  /// 값은 사육장 이름(그룹이면 그룹 이름, 2026-12-18)이고, 이름을 모르면
+  /// (불러오는 중·주인 없음) 지금 LCD 표시로 대신한다.
   Widget _textRow(BuildContext context) {
     final device = ref
         .watch(deviceListProvider)
@@ -154,12 +158,18 @@ class _LcdSettingsScreenState extends ConsumerState<LcdSettingsScreen> {
         ?.where((d) => d.id == _id)
         .firstOrNull;
     final hardwareId = device?.hardwareId;
-    final text = ref.watch(lcdDisplayTextProvider(_id)) ?? hardwareId ?? '--';
+    final inv = ref.watch(managementInventoryProvider).valueOrNull;
+    final owner = inv == null ? null : lcdNameOwnerOf(inv, _id);
+    final name = inv == null || owner == null ? null : ownerName(inv, owner);
+    final display = ref.watch(lcdDisplayTextProvider(_id));
+    final text = (name != null && name.trim().isNotEmpty)
+        ? name
+        : display ?? hardwareId ?? '--';
     return _LcdRow(
       key: LcdSettingsScreen.textRowKey,
       title: 'lcd_settings_text_row'.tr(),
       trailing: _LinkValue(Text(text, key: LcdSettingsScreen.textValueKey)),
-      onTap: () => showLcdSheet(context, ref, _id, defaultText: hardwareId),
+      onTap: () => showLcdSheet(context, ref, _id),
     );
   }
 

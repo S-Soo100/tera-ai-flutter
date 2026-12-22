@@ -11,10 +11,20 @@ import 'package:vivanaut/features/home/presentation/routine_settings_screen.dart
 import 'package:vivanaut/features/my_cage/domain/device.dart';
 import 'package:vivanaut/features/my_cage/domain/enclosure.dart';
 import 'package:vivanaut/features/my_cage/domain/lcd_screen_state.dart';
+import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/lcd_quiet_time_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/lcd_settings_screen.dart';
+import 'package:vivanaut/features/my_cage/presentation/lcd_name_sync_providers.dart';
 
+import '../../helpers/fake_lcd_name_sync.dart';
 import 'lcd_fixtures.dart';
+
+/// 그룹 밖 사육장 d1 하나.
+final _ungrouped = ManagementInventory(groups: const [], items: const [
+  ManagementItem(
+      key: ManagementKey(kind: ManagementKind.device, id: kLcdDevice),
+      name: '사육장 1')
+]);
 
 /// 정오 KST(꺼짐 예약 밖).
 final _noon = DateTime.utc(2026, 11, 3, 3);
@@ -24,6 +34,14 @@ final _night = DateTime.utc(2026, 11, 3, 14);
 
 const _quiet20to8 = LcdQuietWindow.defaults;
 const _quiet20to6 = LcdQuietWindow(startMinute: 20 * 60, endMinute: 6 * 60);
+
+/// `runOne` 호출을 기록한다.
+class _RunOneSync extends FakeLcdNameSync {
+  final runOnes = <String>[];
+
+  @override
+  Future<void> runOne(String deviceRowId) async => runOnes.add(deviceRowId);
+}
 
 class _Env {
   _Env();
@@ -40,6 +58,7 @@ Future<_Env> _pump(
   void Function(FakeLcdRepo repo)? setUp,
   LcdQuietWindow? remembered,
   bool settle = true,
+  ManagementInventory? inventory,
 }) async {
   final env = _Env();
   setUp?.call(env.repo);
@@ -53,7 +72,8 @@ Future<_Env> _pump(
           quietStore: env.store,
           online: online,
           now: now ?? _noon,
-          devices: const [lcdTestDevice]));
+          devices: const [lcdTestDevice],
+          inventory: inventory));
   addTearDown(env.rows.close);
   return env;
 }
@@ -456,31 +476,59 @@ void main() {
   });
 
   testWidgets('화면 표시 문구 줄 → 문구 화면, 안내 한 줄', (tester) async {
-    await _pump(tester, link: lcdLink());
+    await _pump(tester, link: lcdLink(), inventory: _ungrouped);
     await tester.tap(find.byKey(LcdSettingsScreen.textRowKey));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lcd_text_field')), findsOneWidget);
     expect(find.text('중복되지 않는 이름으로 설정해 주세요'), findsOneWidget);
+    // 2026-12-18부터 입력칸은 기기 ID가 아니라 사육장 이름으로 채운다.
     expect(
         tester
             .widget<TextField>(find.byKey(const Key('lcd_text_field')))
             .controller!
             .text,
+        '사육장 1');
+  });
+
+  testWidgets('settings row shows name', (tester) async {
+    // 그룹 안 사육장 — 이름은 그룹 이름(홈 제목 = LCD 문구).
+    await _pump(tester,
+        link: lcdLink(),
+        inventory: ManagementInventory(groups: const [
+          ManagementGroup(id: 'g1', name: '거실 사육장')
+        ], items: const [
+          ManagementItem(
+              key: ManagementKey(kind: ManagementKind.device, id: kLcdDevice),
+              name: '사육장 1',
+              groupId: 'g1')
+        ]));
+    expect(
+        tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
+        '거실 사육장');
+    expect(find.text('viva-iot-0001'), findsNothing);
+  });
+
+  testWidgets('이름을 모르면 문구 줄은 지금 표시(기기 ID)로 대신한다', (tester) async {
+    await _pump(tester, link: lcdLink());
+    expect(
+        tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
         'viva-iot-0001');
   });
 
   group('홈 줄 (HomeLcdRow)', () {
-    Future<void> pumpHome(WidgetTester tester, DeviceLinkStatus link) async {
+    Future<void> pumpHome(WidgetTester tester, DeviceLinkStatus link,
+        {Stream<DeviceLinkStatus?>? links, FakeLcdNameSync? sync}) async {
       final env = _Env();
       addTearDown(env.rows.close);
       await pumpLcdRouter(tester,
           initial: '/',
           home: const Scaffold(body: HomeLcdRow()),
           overrides: [
+            if (sync != null) lcdNameSyncProvider.overrideWith((ref) => sync),
             ...lcdOverrides(
                 repo: env.repo,
                 rows: env.rows,
-                link: Stream.value(link),
+                link: links ?? Stream.value(link),
                 now: _noon,
                 devices: const [lcdTestDevice]),
             currentSetProvider.overrideWith((ref) async => EnclosureSet(
@@ -504,6 +552,27 @@ void main() {
     testWidgets('구 펌웨어·허브도 줄은 보인다', (tester) async {
       await pumpHome(tester, lcdLink(support: LcdSupport.hub));
       expect(find.byKey(HomeLcdRow.rowKey), findsOneWidget);
+    });
+
+    testWidgets('보고 있는 기기가 꺼짐→켜짐이면 그 기기 LCD 맞추기를 한 번 돌린다',
+        (tester) async {
+      final links = StreamController<DeviceLinkStatus?>();
+      addTearDown(links.close);
+      final sync = _RunOneSync();
+      await pumpHome(tester, lcdLink(), links: links.stream, sync: sync);
+
+      links.add(lcdLink(online: false));
+      await tester.pump();
+      expect(sync.runOnes, isEmpty, reason: '꺼짐만으로는 돌리지 않는다');
+
+      links.add(lcdLink());
+      await tester.pump();
+      expect(sync.runOnes, [kLcdDevice]);
+
+      // 켜진 채 다시 와도 더 돌지 않는다.
+      links.add(lcdLink());
+      await tester.pump();
+      expect(sync.runOnes, [kLcdDevice]);
     });
 
     testWidgets('LCD 없는 허브면 줄을 숨긴다', (tester) async {

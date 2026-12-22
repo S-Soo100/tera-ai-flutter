@@ -48,6 +48,10 @@ import '../../features/auth/presentation/password_reset_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/auth/presentation/email_verification_screen.dart';
 import '../../features/auth/presentation/auth_providers.dart';
+import '../../features/demo/presentation/demo_clip_collection_screen.dart';
+import '../../features/demo/presentation/demo_clip_player_screen.dart';
+import '../../features/demo/presentation/demo_env_detail_screen.dart';
+import '../../features/demo/presentation/demo_shell.dart';
 import '../../features/dev/presentation/chart_lab_screen.dart';
 import '../../features/dev/design_lab/design_lab_screen.dart';
 import '../../features/dev/design_lab/variant_a_shell.dart';
@@ -145,6 +149,40 @@ GoRoute buildLcdSettingsRoute() => GoRoute(
                   LcdPhotoCropScreen.fromExtra(state.extra),
             ),
           ],
+        ),
+      ],
+    );
+
+/// 둘러보기(데모, 2026-12-17) — 로그인 화면 '둘러보기'가 push한다. **최상위
+/// 라우트**(실제 4탭 셸 밖)이고 공개 경로다(`kPublicPaths`). 데모 안 이동은
+/// 이 아래(`/demo/...`)로만 한다. 앱 라우터와 화면 테스트가 같은 정의를 쓴다.
+GoRoute buildDemoRoute() => GoRoute(
+      path: '/demo',
+      builder: (context, state) => const DemoShell(),
+      routes: [
+        // 데모 온습도 상세 — 홈 요약 카드가 push한다(DemoEnvDetailScreen.path).
+        GoRoute(
+          path: 'env',
+          builder: (context, state) => const DemoEnvDetailScreen(),
+        ),
+        // 데모 클립 반복 재생 — 카메라 탭 클립 칸이 push한다
+        // (DemoClipPlayerScreen.pathFor). 번호가 범위 밖이면 썸네일 폴백.
+        GoRoute(
+          path: 'clip/:index',
+          builder: (context, state) =>
+              DemoClipPlayerScreen.fromParam(state.pathParameters['index']),
+        ),
+        // 데모 하이라이트·북마크 — 카메라 탭 입구 카드가 push한다
+        // (DemoClipCollectionScreen.pathFor). 칸은 위 clip/:index를 연다.
+        GoRoute(
+          path: 'highlights',
+          builder: (context, state) =>
+              const DemoClipCollectionScreen(kind: DemoCollection.highlights),
+        ),
+        GoRoute(
+          path: 'bookmarks',
+          builder: (context, state) =>
+              const DemoClipCollectionScreen(kind: DemoCollection.bookmarks),
         ),
       ],
     );
@@ -452,6 +490,7 @@ GoRouter buildAppRouter({
         path: '/signup',
         builder: (context, state) => const SignupScreen(),
       ),
+      buildDemoRoute(),
       GoRoute(
         path: '/verify-email',
         builder: (context, state) {

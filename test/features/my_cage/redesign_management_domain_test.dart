@@ -232,4 +232,132 @@ void main() {
       expect(draft.requiresMoveConfirmation(same.item(c1)!, same), isFalse);
     });
   });
+  group('lcd name owner', () {
+    const d1 = ManagementKey(kind: ManagementKind.device, id: 'd1');
+    const c1 = ManagementKey(kind: ManagementKind.camera, id: 'c1');
+    const d2 = ManagementKey(kind: ManagementKind.device, id: 'd2');
+    const c2 = ManagementKey(kind: ManagementKind.camera, id: 'c2');
+    const p = ManagementKey(kind: ManagementKind.pet, id: 'p');
+    // 허브는 카메라 행 c1 과 사육장 행 d1 이 서로를 pairedId 로 가리킨다.
+    ManagementInventory inventoryOf(
+            {String? hub, String? nanoDevice, String? nanoCamera}) =>
+        ManagementInventory(groups: const [
+          ManagementGroup(id: 'g', name: '1번 사육장'),
+          ManagementGroup(id: 'g2', name: '2번 사육장'),
+        ], items: [
+          item('d1', ManagementKind.device,
+              group: hub, name: '허브', paired: 'c1'),
+          item('c1', ManagementKind.camera,
+              group: hub, name: '허브', paired: 'd1'),
+          item('d2', ManagementKind.device, group: nanoDevice, name: '나노'),
+          item('c2', ManagementKind.camera, group: nanoCamera, name: '카메라'),
+          item('p', ManagementKind.pet, group: nanoDevice, name: '게코'),
+        ]);
+
+    test('hub group member resolves device row', () {
+      final inventory = inventoryOf(hub: 'g');
+      expect(lcdDeviceOf(inventory.members('g').map((i) => i.key)), 'd1');
+      // 허브 카메라 행은 짝 사육장 행을, 사육장 행은 자기 id를 LCD 대상으로 준다.
+      expect(lcdDeviceForItem(inventory.item(c1)!), 'd1');
+      expect(lcdDeviceForItem(inventory.item(d1)!), 'd1');
+      expect(lcdDeviceForItem(inventory.item(d2)!), 'd2');
+      expect(lcdDeviceForItem(inventory.item(c2)!), isNull);
+      expect(lcdDeviceForItem(inventory.item(p)!), isNull);
+      expect(lcdNameOwnerOf(inventory, 'd1'), const GroupOwner('g'));
+    });
+
+    test('camera-only group has no lcd device', () {
+      final inventory = inventoryOf(nanoCamera: 'g');
+      expect(lcdDeviceOf(inventory.members('g').map((i) => i.key)), isNull);
+      expect(lcdDeviceOf(const [c2, p]), isNull);
+      expect(lcdDeviceOf(const []), isNull);
+    });
+
+    test('grouped device owner is group', () {
+      final inventory = inventoryOf(nanoDevice: 'g2');
+      const owner = GroupOwner('g2');
+      expect(lcdNameOwnerOf(inventory, 'd2'), owner);
+      expect(ownerName(inventory, owner), '2번 사육장');
+      // 그룹 밖 사육장은 자기 행이 주인이다.
+      final ungrouped = inventoryOf();
+      expect(lcdNameOwnerOf(ungrouped, 'd2'), const ItemOwner(d2));
+      expect(ownerName(ungrouped, const ItemOwner(d2)), '나노');
+      // 인벤토리에 없는 행·그룹은 모른다.
+      expect(lcdNameOwnerOf(inventory, 'missing'), isNull);
+      expect(ownerName(inventory, const GroupOwner('missing')), isNull);
+    });
+
+    test('ungrouped hub owner is camera row', () {
+      final inventory = inventoryOf();
+      const owner = ItemOwner(c1);
+      expect(lcdNameOwnerOf(inventory, 'd1'), owner);
+      expect(ownerName(inventory, owner), '허브');
+    });
+
+    test('owner encode decode round trip', () {
+      const owners = <LcdNameOwner>[
+        GroupOwner('g'),
+        ItemOwner(d1),
+        ItemOwner(c1),
+      ];
+      expect(owners.map((o) => o.encode()),
+          ['group:g', 'device:d1', 'camera:c1']);
+      for (final owner in owners) {
+        expect(LcdNameOwner.decode(owner.encode()), owner);
+      }
+      expect(const GroupOwner('g').hashCode, const GroupOwner('g').hashCode);
+      expect(const GroupOwner('g') == const GroupOwner('g2'), isFalse);
+      expect(const ItemOwner(d1) == const ItemOwner(d2), isFalse);
+      // id 안의 ':'는 그대로 둔다.
+      expect(LcdNameOwner.decode('group:a:b'), const GroupOwner('a:b'));
+      expect(LcdNameOwner.decode('pet:p'), isNull);
+      expect(LcdNameOwner.decode('unknown:x'), isNull);
+      expect(LcdNameOwner.decode('group:'), isNull);
+      expect(LcdNameOwner.decode('group'), isNull);
+      expect(LcdNameOwner.decode(''), isNull);
+    });
+
+    test('adding device to existing group changes lcd', () {
+      final inventory = inventoryOf(nanoCamera: 'g');
+      final draft = GroupEditDraft.existing(inventory.group('g')!, inventory)
+          .select(inventory.item(d2)!, inventory);
+      expect(lcdNameChanges(draft, inventory), isTrue);
+      // 허브 합류도 사육장 행이 새로 들어온다.
+      final viaHub = GroupEditDraft.existing(inventory.group('g')!, inventory)
+          .select(inventory.item(c1)!, inventory);
+      expect(lcdNameChanges(viaHub, inventory), isTrue);
+      // 새 그룹은 사육장 키가 있으면 바뀐다.
+      final created = GroupEditDraft(name: '새 그룹')
+          .select(inventory.item(d2)!, inventory);
+      expect(lcdNameChanges(created, inventory), isTrue);
+    });
+
+    test('adding camera only does not change lcd', () {
+      final inventory = inventoryOf(nanoDevice: 'g');
+      final draft = GroupEditDraft.existing(inventory.group('g')!, inventory)
+          .select(inventory.item(c2)!, inventory);
+      expect(draft.members.contains(c2), isTrue);
+      expect(lcdNameChanges(draft, inventory), isFalse);
+      // 사육장 키가 없으면 이름을 바꿔도, 새 그룹이어도 바뀌지 않는다.
+      final cameraOnly = inventoryOf(nanoCamera: 'g');
+      final renamed =
+          GroupEditDraft.existing(cameraOnly.group('g')!, cameraOnly)
+              .copy(name: '새 이름');
+      expect(lcdNameChanges(renamed, cameraOnly), isFalse);
+      final created = GroupEditDraft(name: '새 그룹')
+          .select(cameraOnly.item(c2)!, cameraOnly);
+      expect(lcdNameChanges(created, cameraOnly), isFalse);
+    });
+
+    test('unchanged group does not change lcd', () {
+      final inventory = inventoryOf(nanoDevice: 'g');
+      final draft = GroupEditDraft.existing(inventory.group('g')!, inventory);
+      expect(lcdNameChanges(draft, inventory), isFalse);
+      // 앞뒤 공백만 다르면 같은 이름이다.
+      expect(lcdNameChanges(draft.copy(name: ' 1번 사육장 '), inventory),
+          isFalse);
+      // 이름을 바꾸면 바뀐다.
+      expect(lcdNameChanges(draft.copy(name: '누구네 집'), inventory), isTrue);
+    });
+  });
 }

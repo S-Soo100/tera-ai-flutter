@@ -26,6 +26,8 @@ import 'package:vivanaut/features/community/presentation/compose_screen.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
+import 'package:vivanaut/features/home/presentation/widgets/device_sheet_parts.dart';
+import 'package:vivanaut/features/home/presentation/widgets/schedule_editor_sheet.dart';
 import 'package:vivanaut/features/my_cage/domain/actuator_state.dart';
 import 'package:vivanaut/features/my_cage/domain/favorite_clip.dart';
 import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
@@ -85,12 +87,27 @@ import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 
+import 'package:go_router/go_router.dart';
+import 'package:vivanaut/features/demo/domain/demo_media.dart';
+import 'package:vivanaut/features/demo/presentation/demo_clip_collection_screen.dart';
+import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
+import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
+import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
+import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
+import 'package:vivanaut/features/demo/presentation/widgets/demo_env_summary_card.dart';
+import 'package:vivanaut/features/demo/presentation/widgets/demo_post_card.dart';
+import 'package:vivanaut/features/home/presentation/widgets/env_day_chart.dart';
+import 'package:vivanaut/features/home/presentation/widgets/week_range_chart.dart';
+
 import '../features/home/control_sheet_fixtures.dart';
 import '../features/my_cage/device_add_flow_screen_test.dart' show Controller;
 import '../features/my_cage/network_manage_screen_fixtures.dart';
 import '../features/my_cage/lcd_fixtures.dart';
+import '../features/demo/support/tap_all.dart'
+    show buildDemoTestRouter, tapDemoDock;
 import '../features/home/env_v4_screen_fixtures.dart';
 import '../helpers/inert_live_controller.dart';
+import '../helpers/fake_lcd_name_sync.dart';
 
 class _Strings extends AssetLoader {
   const _Strings();
@@ -106,7 +123,8 @@ class _UpdatePolicyRepo implements AppReleasePolicyRepository {
       minBuild: 530,
       latestBuild: 530,
       latestVersion: '0.181.0',
-      storeUrl: 'https://play.google.com/store/apps/details?id=com.vivanaut.app');
+      storeUrl:
+          'https://play.google.com/store/apps/details?id=com.vivanaut.app');
 }
 
 class _NoDismissals implements UpdateDismissalStore {
@@ -168,6 +186,57 @@ Future<void> _pump(WidgetTester tester, double system, Widget home,
       await tester.pump(const Duration(milliseconds: 50));
     }
   }
+}
+
+/// 둘러보기(데모) 시각 고정 — test/features/demo/demo_home_test.dart와 같다.
+final _demoNow = DateTime(2026, 12, 17, 15, 10);
+
+/// 둘러보기를 실제 데모 라우트([buildDemoTestRouter] → `buildDemoRoute()`)로
+/// [location]에서 띄운다. 조립·배율·인셋은 [_pump]와 같다.
+Future<void> _pumpDemo(
+    WidgetTester tester, double system, String location) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final GoRouter router = buildDemoTestRouter(initialLocation: location);
+  addTearDown(router.dispose);
+  await tester.pumpWidget(ProviderScope(
+      overrides: [demoClockProvider.overrideWithValue(() => _demoNow)],
+      child: EasyLocalization(
+          supportedLocales: const [Locale('ko')],
+          startLocale: const Locale('ko'),
+          path: 'assets/l10n',
+          assetLoader: const _Strings(),
+          child: Builder(
+              builder: (c) => MaterialApp.router(
+                  theme: AppTheme.light,
+                  locale: c.locale,
+                  supportedLocales: c.supportedLocales,
+                  localizationsDelegates: c.localizationDelegates,
+                  builder: (context, child) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                          padding: const EdgeInsets.only(top: 62, bottom: 34),
+                          textScaler: AppTextScaler(TextScaler.linear(system))),
+                      child: child!),
+                  routerConfig: router)))));
+  await tester.pumpAndSettle();
+}
+
+/// 보이는(onstage) 세로 스크롤을 끝까지 조금씩 내린다 — 지연 목록의 항목도
+/// 모두 한 번씩 그려진다.
+Future<void> _scrollDemoToEnd(WidgetTester tester) async {
+  final scrollable = find
+      .byWidgetPredicate((w) =>
+          w is Scrollable &&
+          axisDirectionToAxis(w.axisDirection) == Axis.vertical)
+      .first;
+  for (var i = 0; i < 30; i++) {
+    final position = tester.state<ScrollableState>(scrollable).position;
+    if (position.pixels >= position.maxScrollExtent) return;
+    await tester.drag(scrollable, const Offset(0, -300));
+    await tester.pumpAndSettle();
+  }
+  fail('스크롤 끝에 닿지 못했다');
 }
 
 void main() {
@@ -670,6 +739,7 @@ void main() {
             overrides: [
               managementInventoryProvider
                   .overrideWith((ref) async => inventory),
+              fakeLcdNameSyncOverride(),
               redesignGroupRepositoryProvider.overrideWith((ref) =>
                   RedesignGroupRepository(
                       loadRows: (_) async => [], rpc: (_, __) async => null)),
@@ -739,6 +809,98 @@ void main() {
           expect(find.text('카메라 초점 가이드'), findsOneWidget);
         });
       }
+
+      // 둘러보기(데모, 계획서 2026-12-17-demo-browse Task 9) — 주요 화면 5개.
+      // 실제 데모 라우트·번들 기록을 쓰고, 각 화면을 끝까지 내려 본다.
+      testWidgets('둘러보기 홈', (tester) async {
+        await _pumpDemo(tester, system, '/demo');
+        final card =
+            tester.widget<DemoEnvSummaryCard>(find.byType(DemoEnvSummaryCard));
+        expect(card.temperature, isNotNull, reason: '번들 기록이 실려야 한다');
+        await _scrollDemoToEnd(tester);
+        expect(find.byKey(DemoHomeTab.scheduleRowKey), findsOneWidget);
+      });
+
+      // 둘러보기 제어 시트(계획서 2026-12-17-demo-control-sheet Task 3) — 타일을
+      // 눌러 연 시트 4종(즉시 작동) + 환기팬 예약 작동 탭.
+      for (final (name, tile, scheduled) in const [
+        ('환기팬', DemoControlGrid.ventFanKey, false),
+        ('분무', DemoControlGrid.mistKey, false),
+        ('온열매트', DemoControlGrid.heatMatKey, false),
+        ('LED', DemoControlGrid.ledKey, false),
+        ('환기팬 예약', DemoControlGrid.ventFanKey, true),
+      ]) {
+        testWidgets('둘러보기 제어 시트 — $name', (tester) async {
+          await _pumpDemo(tester, system, '/demo');
+          await tester.ensureVisible(find.byKey(tile));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(tile));
+          await tester.pumpAndSettle();
+          expect(find.byKey(DeviceSheetKeys.surface), findsOneWidget);
+          if (scheduled) {
+            await tester.tap(find.byKey(DeviceSheetKeys.scheduledTab));
+            await tester.pumpAndSettle();
+            expect(find.byType(ScheduleEditorBody), findsOneWidget);
+          }
+        });
+      }
+
+      testWidgets('둘러보기 온습도 상세 — 일간·주간', (tester) async {
+        await _pumpDemo(tester, system, DemoEnvDetailScreen.path);
+        expect(find.byType(EnvDayChart), findsOneWidget);
+        await _scrollDemoToEnd(tester);
+        await tester.tap(find.byKey(DemoEnvDetailScreen.segmentWeeklyKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(WeekRangeChart), findsNWidgets(2));
+        await _scrollDemoToEnd(tester);
+      });
+
+      testWidgets('둘러보기 카메라', (tester) async {
+        await _pumpDemo(tester, system, '/demo');
+        await tapDemoDock(tester, 1);
+        expect(find.byKey(DemoCameraTab.clipKey(0)), findsOneWidget);
+        // 입구 카드 부제(새 문구 중 가장 긴 '업데이트 정보 없음')도 이 화면에서
+        // 그려진다 — 넘치면 위 overflow 검사가 잡는다.
+        expect(
+            find.descendant(
+                of: find.byKey(DemoCameraTab.bookmarkCardKey),
+                matching: find.text('crecam_update_unknown'.tr())),
+            findsOneWidget);
+        await _scrollDemoToEnd(tester);
+      });
+
+      // 둘러보기 하이라이트·북마크(계획서 2026-12-17-demo-clips Task 2) —
+      // 북마크 카드 머리(날짜 · 오후 h:mm)가 글자 크게에서 넘치지 않는다.
+      for (final kind in DemoCollection.values) {
+        testWidgets('둘러보기 ${kind.name}', (tester) async {
+          await _pumpDemo(
+              tester, system, DemoClipCollectionScreen.pathFor(kind));
+          expect(
+              find.byKey(DemoClipCollectionScreen.cellKey(0)), findsOneWidget);
+          await _scrollDemoToEnd(tester);
+          // 끝까지 내려 마지막 칸·카드(북마크는 날짜 머리 포함)까지 그렸다.
+          final last = kind == DemoCollection.highlights
+              ? DemoMedia.highlightVideos.length - 1
+              : DemoMedia.bookmarkVideos.length - 1;
+          expect(find.byKey(DemoClipCollectionScreen.cellKey(last)),
+              findsOneWidget);
+        });
+      }
+
+      testWidgets('둘러보기 마이크레', (tester) async {
+        await _pumpDemo(tester, system, '/demo');
+        await tapDemoDock(tester, 2);
+        expect(find.byKey(DemoPetsTab.profileKey), findsOneWidget);
+        await _scrollDemoToEnd(tester);
+      });
+
+      testWidgets('둘러보기 커뮤니티', (tester) async {
+        await _pumpDemo(tester, system, '/demo');
+        await tapDemoDock(tester, 3);
+        expect(find.byKey(DemoPostCard.cardKey(0)), findsOneWidget);
+        await _scrollDemoToEnd(tester);
+        expect(find.byKey(DemoPostCard.cardKey(3)), findsOneWidget);
+      });
     });
   }
 }

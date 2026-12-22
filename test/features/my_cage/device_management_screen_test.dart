@@ -18,6 +18,7 @@ import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart
 import 'package:vivanaut/features/my_cage/presentation/group_editor_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
 import 'package:vivanaut/shared/widgets/app_tag.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 void main() {
   for (final fail in [false, true]) {
@@ -55,6 +56,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
           overrides: [
             managementInventoryProvider.overrideWith((ref) async => inventory),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) => repo),
             managementMutationCompletedProvider
                 .overrideWithValue(() => refreshes++),
@@ -248,6 +250,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
           overrides: [
             managementInventoryProvider.overrideWith((ref) async => inventory),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) =>
                 RedesignGroupRepository(
                     loadRows: (_) async => [], rpc: (_, __) async => null)),
@@ -339,6 +342,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           managementInventoryProvider.overrideWith((ref) async => inventory),
+          fakeLcdNameSyncOverride(),
           redesignGroupRepositoryProvider.overrideWith((ref) => repo),
         ],
         child: MaterialApp(
@@ -371,6 +375,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
         overrides: [
           managementInventoryProvider.overrideWith((ref) async => inventory),
+          fakeLcdNameSyncOverride(),
           redesignGroupRepositoryProvider.overrideWith((ref) => repo),
         ],
         child: MaterialApp(
@@ -428,6 +433,7 @@ void main() {
             overrides: [
               managementInventoryProvider
                   .overrideWith((ref) async => inventory),
+              fakeLcdNameSyncOverride(),
               redesignGroupRepositoryProvider.overrideWith((ref) => repo),
               managementMutationCompletedProvider.overrideWithValue(() {}),
             ],
@@ -486,6 +492,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
           overrides: [
             managementInventoryProvider.overrideWith((ref) async => inventory),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) => repo)
           ],
           child:
@@ -523,6 +530,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(overrides: [
       managementInventoryProvider.overrideWith((ref) async => inventory),
+      fakeLcdNameSyncOverride(),
       redesignGroupRepositoryProvider.overrideWith((ref) => repo)
     ], child: MaterialApp.router(theme: AppTheme.light, routerConfig: router)));
     await tester.pumpAndSettle();
@@ -564,6 +572,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
           overrides: [
             managementInventoryProvider.overrideWith((ref) async => inventory),
+            fakeLcdNameSyncOverride(),
             redesignGroupRepositoryProvider.overrideWith((ref) =>
                 RedesignGroupRepository(
                     loadRows: (_) async => [], rpc: (_, __) async => null)),
@@ -604,6 +613,7 @@ void main() {
         overrides: [
           managementInventoryProvider.overrideWith(
               (ref) async => ManagementInventory(groups: [], items: [item])),
+          fakeLcdNameSyncOverride(),
           redesignGroupRepositoryProvider.overrideWith((ref) =>
               RedesignGroupRepository(
                   loadRows: (_) async => [], rpc: (_, __) async => null)),

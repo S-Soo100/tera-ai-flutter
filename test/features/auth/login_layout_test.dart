@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/features/auth/data/login_prefs_repository.dart';
@@ -63,6 +64,39 @@ Future<void> _pump(WidgetTester tester, {LoginPrefsRepository? prefs}) async {
   await tester.pumpAndSettle();
 }
 
+/// 로그인에서 나갔다 돌아오는 흐름용 — 목적지는 빈 화면으로 둔다.
+Future<GoRouter> _pumpRouted(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(initialLocation: '/login', routes: [
+    GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+    GoRoute(
+        path: '/demo',
+        builder: (_, __) => const Scaffold(body: Text('demo-stub'))),
+    GoRoute(
+        path: '/signup',
+        builder: (_, __) => const Scaffold(body: Text('signup-stub'))),
+  ]);
+  addTearDown(router.dispose);
+  await tester.pumpWidget(ProviderScope(
+      overrides: [loginPrefsProvider.overrideWithValue(_Prefs())],
+      child: EasyLocalization(
+          supportedLocales: const [Locale('ko')],
+          startLocale: const Locale('ko'),
+          path: 'assets/l10n',
+          assetLoader: const _Strings(),
+          child: Builder(
+              builder: (c) => MaterialApp.router(
+                  theme: AppTheme.light,
+                  locale: c.locale,
+                  supportedLocales: c.supportedLocales,
+                  localizationsDelegates: c.localizationDelegates,
+                  routerConfig: router)))));
+  await tester.pumpAndSettle();
+  return router;
+}
+
 Rect _rect(WidgetTester tester, Finder f) => tester.getRect(f);
 
 void main() {
@@ -112,12 +146,18 @@ void main() {
     final checkLabel = _rect(tester, find.text('자동 로그인'));
     expect(checkLabel.left, 48);
 
+    // Figma 이탈(2026-12-17 둘러보기 계획서 선택지 2, 사용자 결정 4): Figma엔
+    // 둘러보기 자리가 없다. CTA y696·가입 y752 아래로는 안전영역까지 10pt뿐이라
+    // 가입 아래에 '둘러보기'(높이 44)를 두고 CTA·가입 링크를 함께 44 올린다.
     final cta = _rect(tester, find.byKey(const ValueKey('login-submit')));
-    expect(cta, const Rect.fromLTWH(12, 696, 369, 56));
+    expect(cta, const Rect.fromLTWH(12, 652, 369, 56));
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('login-submit'))).onPressed,
         isNull);
     final signup = _rect(tester, find.byKey(const ValueKey('login-signup')));
-    expect(signup.top, 752);
+    expect(signup.top, 708);
+    final browse = _rect(tester, find.byKey(const ValueKey('login-browse')));
+    expect(browse.top, 764);
+    expect(browse.height, 44);
     expect(find.byKey(const ValueKey('login-password-error')), findsNothing);
   });
 
@@ -183,6 +223,7 @@ void main() {
     final cta = _rect(tester, find.byKey(const ValueKey('login-submit')));
     expect(cta.bottom, closeTo(852 - 287 - 12, 0.5));
     expect(find.byKey(const ValueKey('login-signup')), findsNothing);
+    expect(find.byKey(const ValueKey('login-browse')), findsNothing);
   });
 
   testWidgets('작은 폰 키보드 — 포커스한 칸은 CTA에 안 가린다', (tester) async {
@@ -221,4 +262,46 @@ void main() {
             .name,
         'redesign_v2/check_box_400');
   });
+
+  testWidgets('login shows browse below signup and pushes /demo',
+      (tester) async {
+    final router = await _pumpRouted(tester);
+
+    final signup = _rect(tester, find.byKey(const ValueKey('login-signup')));
+    final browse = _rect(tester, find.byKey(const ValueKey('login-browse')));
+    expect(browse.top, signup.bottom);
+    expect(find.text('둘러보기'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('login-browse')));
+    await tester.pumpAndSettle();
+    expect(find.text('demo-stub'), findsOneWidget);
+    // push라 뒤로가기로 로그인에 돌아온다.
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  // 키보드만 닫으면(안드로이드 뒤로가기) 입력칸 포커스는 남는다. 그대로 다른
+  // 화면에 다녀오면 포커스가 복원되며 키보드가 저절로 열렸다(2026-12-21 실기기).
+  for (final (link, stub) in const [
+    ('login-browse', 'demo-stub'),
+    ('login-signup', 'signup-stub'),
+  ]) {
+    testWidgets('$link에 다녀와도 키보드가 저절로 열리지 않는다', (tester) async {
+      final router = await _pumpRouted(tester);
+      await tester.showKeyboard(find.byKey(const ValueKey('login-email')));
+      await tester.pumpAndSettle();
+      tester.testTextInput.hide();
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tap(find.byKey(ValueKey(link)));
+      await tester.pumpAndSettle();
+      expect(find.text(stub), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+  }
 }

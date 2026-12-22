@@ -9,6 +9,7 @@ import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/group_editor_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 void main() {
   testWidgets(
@@ -32,6 +33,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         managementInventoryProvider.overrideWith((ref) async => inventory),
+        fakeLcdNameSyncOverride(),
         redesignGroupRepositoryProvider.overrideWith((ref) => repo),
       ],
       child: MaterialApp(
@@ -100,6 +102,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         managementInventoryProvider.overrideWith((ref) async => inventory),
+        fakeLcdNameSyncOverride(),
         redesignGroupRepositoryProvider.overrideWith((ref) => repo),
       ],
       child: MaterialApp(
@@ -176,6 +179,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         managementInventoryProvider.overrideWith((ref) async => inventory),
+        fakeLcdNameSyncOverride(),
         redesignGroupRepositoryProvider.overrideWith((ref) => repo),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),

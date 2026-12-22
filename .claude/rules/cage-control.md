@@ -13,6 +13,8 @@ paths:
 
 경위·수치·날짜: `docs/contracts/cage-control.md`. 절대 상태 명령, `cage_control_actions.dart` 경유, 히터 켜기 진입점 금지, 명령 매핑 두 곳은 CLAUDE.md에 있다.
 
+데모(`features/demo`)는 명령을 보내지 않아 `cage_control_actions` 경유 대상이 아니다(2026-12-17).
+
 ## 제어 시트와 진입
 - 제어 시트(`DeviceControlSheet`)에서 시작·정지는 전원 스위치가 한다. **꺼져 있을 때** 칩·슬라이더는 선택만 한다. 켜져 있을 때 다른 칩을 고르거나 슬라이더에서 손을 떼면 그 값으로 명령을 보낸다.
 - 꺼진 환기팬은 시간 선택 → 시작으로 실행한다. 선택·취소만으로 명령을 보내지 않는다.
@@ -43,7 +45,7 @@ paths:
 
 ## 팬 타이머
 - `fan_on` + `payload.duration_ms`(최대 2h). 자동 OFF는 펌웨어, 취소는 `fan_off`. 릴레이 히터(`heater_on`) 타이머는 미지원.
-- **fan2 히터(전기장판, 허브 전용, 2026-11-30)**: `fan2_on` + `duration_ms`. 새 허브(`capabilities.fan2_timer_max_ms` int>0)는 6·8·12시간 중 상한 이하, 옛 허브는 1·2시간, 둘 다 + 계속(duration 없음). 기본은 가장 짧은 시간. 켤 때 확인 모달(계속은 연결 끊김 경고), 끄기는 확인 없음. **켜진 동안 시간 칩 잠금** — 타이머 중 시간 있는 `fan2_on`은 busy로 무시되고, 계속 중 시간 있는 on·타이머 중 시간 없는 on은 상태를 바꾼다. 허브 아닌 기기는 비활성(`heaterAvailableProvider`). 경위 `docs/superpowers/plans/2026-11-30-fan2-heater-timer.md`.
+- **fan2 히터(전기장판, 허브 전용, 2026-11-30)**: `fan2_on` + `duration_ms`. 새 허브(`capabilities.fan2_timer_max_ms` int>0)는 6·8·12시간 중 상한 이하, 옛 허브는 1·2시간, 둘 다 + 계속(duration 없음). 기본은 가장 짧은 시간. 켤 때 확인 모달 없음(2026-12-03 사용자 결정, 과열 경고는 시트 권장사양 문구), 끄기는 확인 없음. **켜진 동안 시간 칩 잠금** — 타이머 중 시간 있는 `fan2_on`은 busy로 무시되고, 계속 중 시간 있는 on·타이머 중 시간 없는 on은 상태를 바꾼다. 허브 아닌 기기는 비활성(`heaterAvailableProvider`). 경위 `docs/superpowers/plans/2026-11-30-fan2-heater-timer.md`.
 - 진행 표시는 타일 부제 카운트다운이다. 홈 상단 타이머 칩(구 `RunningTimerChip`, 2026-11-21 코드 삭제)을 되살리지 않는다.
 - 남은 시간은 서버 상태가 아니라 `commands` 이력의 `issued_at + duration_ms`로 계산한다(`RunningTimer.fanTimerFrom`).
 - 미ACK(`pending`/`sent`) 명령은 발행 15초(`kCommandAckGrace`)까지만 인정한다. `sent`는 publish 성공일 뿐이고 단절 중 명령은 영영 전달되지 않는다.
@@ -59,3 +61,4 @@ paths:
 ## 화면
 - 못 하는 이유를 화면에서 밝힌다(정지형 가드·히터 타이머 각주, `DeviceOfflineNotice`). 회색 버튼만 두지 않는다.
 - `lcd_bitmap`/`lcd_clear`는 차트 마커·제어 기록에서 의도적으로 제외한다(액추에이터 동작이 아님).
+- LCD 문구 = 사육장 이름(그룹이면 그룹 이름, 그룹 밖이면 기기 이름. 10자·중복 금지). 이름을 저장하는 곳은 저장 뒤 `LcdNameSync.request`를 거친다(LCD를 직접 보내지 않는다). 꺼져 있어도 이름은 저장한다. 그룹 빼기·삭제는 LCD를 그대로 둔다. 대기열은 앱을 켤 때·복귀할 때·홈에서 보는 기기가 켜질 때만 처리한다 — 주기 확인(타이머)을 되살리지 않는다(2026-12-18 사용자 결정).

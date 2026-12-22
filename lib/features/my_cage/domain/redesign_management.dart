@@ -271,6 +271,109 @@ class GroupEditDraft {
           useDefaultName: useDefaultName ?? this.useDefaultName);
 }
 
+/// LCD 문구가 따라야 할 이름의 주인. 그룹 안 사육장은 그룹 이름, 그룹 밖은
+/// 홈에 보이는 항목 이름(허브면 카메라 행)이다(`EnclosureSet.homeLabel`).
+/// 대기열에는 문구가 아니라 주인만 적고, 보낼 때 최신 이름을 읽는다.
+@immutable
+sealed class LcdNameOwner {
+  const LcdNameOwner();
+
+  /// `'group:<id>'` / `'device:<id>'` / `'camera:<id>'`.
+  String encode();
+
+  /// 모르는 접두사·빈 id면 null. id 안의 `:`는 그대로 둔다.
+  static LcdNameOwner? decode(String value) {
+    final colon = value.indexOf(':');
+    if (colon <= 0) return null;
+    final prefix = value.substring(0, colon);
+    final id = value.substring(colon + 1);
+    if (id.isEmpty) return null;
+    return switch (prefix) {
+      'group' => GroupOwner(id),
+      'device' =>
+        ItemOwner(ManagementKey(kind: ManagementKind.device, id: id)),
+      'camera' =>
+        ItemOwner(ManagementKey(kind: ManagementKind.camera, id: id)),
+      _ => null,
+    };
+  }
+}
+
+final class GroupOwner extends LcdNameOwner {
+  const GroupOwner(this.groupId);
+  final String groupId;
+  @override
+  String encode() => 'group:$groupId';
+  @override
+  bool operator ==(Object other) =>
+      other is GroupOwner && groupId == other.groupId;
+  @override
+  int get hashCode => Object.hash(GroupOwner, groupId);
+}
+
+/// [key]는 device·camera만 쓴다. [lcdNameOwnerOf]는 pet 키를 만들지 않고,
+/// pet 키를 encode하면 `'pet:<id>'`가 되어 [LcdNameOwner.decode]가 null을 준다.
+final class ItemOwner extends LcdNameOwner {
+  const ItemOwner(this.key);
+  final ManagementKey key;
+  @override
+  String encode() => '${key.kind.name}:${key.id}';
+  @override
+  bool operator ==(Object other) => other is ItemOwner && key == other.key;
+  @override
+  int get hashCode => Object.hash(ItemOwner, key);
+}
+
+/// 구성원 중 사육장 행 id(그룹당 최대 1대). 없으면 null.
+String? lcdDeviceOf(Iterable<ManagementKey> members) => members
+    .where((k) => k.kind == ManagementKind.device)
+    .map((k) => k.id)
+    .firstOrNull;
+
+/// 이 항목의 이름을 바꿀 때 LCD를 맞출 사육장 행 id. 허브 카메라 행은 짝
+/// 사육장 행이다(카메라 행 id로 `/lcd`를 부르면 404).
+String? lcdDeviceForItem(ManagementItem item) => switch (item.key.kind) {
+      ManagementKind.device => item.key.id,
+      ManagementKind.camera when item.isPairedHub => item.pairedId,
+      _ => null,
+    };
+
+/// 사육장 행 [deviceRowId]의 LCD가 따라야 할 이름 주인. 행이 없거나 그 행의
+/// 그룹을 인벤토리에서 찾지 못하면 null(모름).
+LcdNameOwner? lcdNameOwnerOf(ManagementInventory inv, String deviceRowId) {
+  final key = ManagementKey(kind: ManagementKind.device, id: deviceRowId);
+  final row = inv.item(key);
+  if (row == null) return null;
+  final groupId = row.groupId;
+  if (groupId != null) {
+    return inv.group(groupId) == null ? null : GroupOwner(groupId);
+  }
+  final camera = inv.pairOf(key);
+  return ItemOwner(camera?.key ?? key);
+}
+
+/// 주인의 현재 이름. 인벤토리에 없으면 null.
+String? ownerName(ManagementInventory inv, LcdNameOwner owner) =>
+    switch (owner) {
+      GroupOwner(:final groupId) => inv.group(groupId)?.name,
+      ItemOwner(:final key) => inv.item(key)?.name,
+    };
+
+/// 그룹 저장이 LCD 문구를 바꾸는지. 사육장 키가 없으면 항상 false.
+/// 새 그룹은 사육장 키가 있으면 true. 기존 그룹은 이름이 바뀌었거나(trim
+/// 비교) 사육장 키가 새로 들어오면 true. 카메라·도마뱀만 바뀌면 false.
+bool lcdNameChanges(GroupEditDraft draft, ManagementInventory inventory) {
+  final devices =
+      draft.members.where((k) => k.kind == ManagementKind.device).toList();
+  if (devices.isEmpty) return false;
+  final groupId = draft.groupId;
+  if (groupId == null) return true;
+  final original = inventory.group(groupId)?.name;
+  final renamed = original == null || original.trim() != draft.name.trim();
+  if (renamed) return true;
+  return devices.any((k) => inventory.item(k)?.groupId != groupId);
+}
+
 @immutable
 class DeviceEditDraft {
   const DeviceEditDraft(

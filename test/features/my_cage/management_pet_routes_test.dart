@@ -8,6 +8,7 @@ import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/group_editor_screen.dart';
+import '../../helpers/fake_lcd_name_sync.dart';
 
 /// 2026-09-16 시뮬 실측: 루트 화면에서 셸 안 `/my-pets/...`를 push하면 go_router
 /// 페이지 키 중복 단언 → 내비게이터 잠김 → 뒤로가기 전멸. 루트 화면의 개체
@@ -49,6 +50,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(overrides: [
       managementInventoryProvider.overrideWith((ref) async => inventory),
+      fakeLcdNameSyncOverride(),
       redesignGroupRepositoryProvider.overrideWith((ref) => repo),
       managementMutationCompletedProvider.overrideWithValue(() {}),
     ], child: MaterialApp.router(theme: AppTheme.light, routerConfig: router)));

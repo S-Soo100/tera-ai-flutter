@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../../shared/widgets/glass_tab_shell.dart';
 import '../../../shared/widgets/figma_icon.dart';
 import '../../../shared/widgets/redesign_empty_state.dart';
 import '../../../shared/widgets/skeleton_loading.dart';
+import '../../my_cage/presentation/lcd_name_sync_providers.dart';
 import '../../my_cage/presentation/my_cage_providers.dart';
 import '../../my_cage/presentation/supabase_module_providers.dart';
 import '../../my_cage/domain/lcd_screen_state.dart';
@@ -218,6 +221,15 @@ class HomeLcdRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final device = ref.watch(currentSetProvider).valueOrNull?.device;
     if (device == null) return const SizedBox.shrink();
+    // 보고 있는 기기가 꺼짐→켜짐으로 바뀌면 이 기기의 LCD 이름 맞추기 대기를
+    // 처리한다(2026-12-18 — 주기 확인 대신. 대기가 없으면 조회하지 않는다).
+    ref.listen<bool?>(
+        deviceLinkStatusProvider(device.id)
+            .select((s) => s.valueOrNull?.isOnline), (prev, next) {
+      if (prev == false && next == true) {
+        unawaited(ref.read(lcdNameSyncProvider).runOne(device.id));
+      }
+    });
     // 실시간 능력(OTA 반영) → 목록 스냅샷.
     final support = ref.watch(deviceLinkStatusProvider(device.id)
             .select((s) => s.valueOrNull?.lcdSupport)) ??
