@@ -604,7 +604,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 선택만 바꾸는 기존 4곳(`camera_live_area.dart`·`push_providers.dart`·`push_lifecycle_observer.dart`·`notification_center_screen.dart`)은 선택과 함께 `/home`으로 보내는지 Task 8에서 하나씩 확인한다. 홈으로 보내는 곳은 카드 홈일 때 `/home/cage`로 보내고(아니면 고른 사육장이 아니라 카드 목록이 나온다), 선택만 바꾸는 곳은 건드리지 않는다.
 - Acceptance: 아래 테스트 + 카드 3종·칩·시트 수치 대조표.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - 모듈 1대 + 카메라 3대 → 카드 홈 아님. 모듈 2대 → 카드 홈. 스위치 꺼짐 → 아님.
   - `applyCardOrder([a,b,c,d], ['c','x','a'])` → `c, a, b, d`.
   - 계정 A의 순서 저장 → 계정 B에서 기본 순서, 로그아웃 정리 뒤 A도 기본 순서. 계정이 바뀌면 `homeFilterProvider`가 빈 집합(Review Focus 4).
@@ -621,9 +621,20 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 카드 홈 → 독 없음. `/home/cage` → 독과 뒤로가기 있음, 뒤로가기(Android 포함) → 카드 홈. 모듈 1대 → 독 있음·뒤로가기 없음.
   - 팬 타이머 알림 탭 → 카드 홈이면 그 사육장의 `/home/cage`, 아니면 지금처럼 `/home`. 카메라 화면에서 "그 사육장 홈"으로 가는 길도 같다. 온습도 이탈 푸시 → 지금처럼 `/env-detail`.
   - 순서 화면에서 끌어 옮긴 뒤 뒤로가기 → 저장됨.
-- [ ] **Step 2:** 실행 → 실패. **Step 3:** 구현.
-- [ ] **Step 4:** PASS + 기존 `home_layout_test`·`home_header_bar_test`·`redesign_home_selection_test`·`router_tabs_test` 무수정 PASS.
-- [ ] **Step 5:** 커밋 `feat(home): 여러 사육장 카드 홈과 일괄 제어 시트(스위치 뒤)`.
+- [x] **Step 2:** 실행 → 실패. **Step 3:** 구현.
+- [x] **Step 4:** PASS + 기존 `home_layout_test`·`home_header_bar_test`·`redesign_home_selection_test`·`router_tabs_test` 무수정 PASS.
+- [x] **Step 5:** 커밋 `feat(home): 여러 사육장 카드 홈과 일괄 제어 시트(스위치 뒤)`.
+
+> **구현 메모(2026-12-23, 0.197.10+606)**
+> - 실기기·실제 카메라·실제 서버로는 확인하지 않았다. `/code-review`도 아직이다.
+> - 위 Produces와 다른 점: `homeCardsProvider`는 `Provider<AsyncValue<List<HomeCard>>>`(재조회 깜빡임과 계정 전환 직후 앞 계정 카드를 막는다), `homeFilterProvider`는 Notifier(`toggle`·`showAll`). `orderedHomeSetsProvider`가 카드 순서를 적용한 사육장 목록이고 `bulkTargetsProvider`·`watchCageNames`가 쓴다. `homeDeviceSetsProvider`의 순서는 그대로다(기본 사육장·이름 목록).
+> - 크레캠만 있는 카드는 옛 카메라 상세(앱 어디서도 열지 않는다)가 아니라 확대 라이브 `/crecam/cameras/<id>/live`로 간다(`openHomeCard`).
+> - 사진은 `ClipThumbnail`(옛 `camera_clips` 전용)이 아니라 `MotionClipThumb` + `latestMotionClipProvider`다.
+> - 라이브: 뷰를 빼고 → `releaseIfHidden()`으로 30초 유예 없이 내리고 → 새 카드를 켠다. `WebRtcLiveView(quiet: true)`는 모달을 띄우지 않고 실패해도 저절로 다시 붙지 않는다. 카드 홈에서 `takeover()`를 부르는 곳은 [여기서 시청하기]뿐이다.
+> - **남은 틈:** 카드 홈을 보다가 알림을 눌러 다른 사육장의 기존 홈으로 가면 화면 전환이 끝날 때까지 라이브 둘이 잠깐 겹칠 수 있다(코드로만 판단, 테스트 없음).
+> - `/home/cage`에 있는 동안 `/home`은 아래에 살아 있다. 기존 홈에 들어가는 순간 앞 사육장의 라이브가 켜지지 않게 `_FreshCage`가 새 사육장을 읽을 때까지 뼈대를 보인다.
+> - 일괄 시트의 개수(`bulkDockCountProvider`)는 텔레메트리와 연결 상태만 쓴다. 켜진 것이 없고 아직 모르는 사육장이 있으면 "확인 중"이다.
+> - Task 9에서 볼 것: 실기기에서 첫 프레임이 사진을 덮는 모습, 카드가 많을 때 스크롤, 다른 폰이 보는 카메라, 순서 끌기 감각, 낭독기.
 
 ### Task 9: 화면 대조와 데모
 

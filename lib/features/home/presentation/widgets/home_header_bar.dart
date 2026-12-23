@@ -5,7 +5,12 @@ import '../../../../shared/widgets/redesign_tab_header.dart';
 import '../home_set_providers.dart';
 
 class HomeHeaderBar extends ConsumerWidget {
-  const HomeHeaderBar({super.key});
+  const HomeHeaderBar({super.key, this.onBack});
+
+  /// 주면 왼쪽에 뒤로가기가 있고 사육장 이름은 가운데다(카드 홈에서 연 기존 홈).
+  final VoidCallback? onBack;
+
+  static const backButtonKey = Key('home_header_back_button');
   static const height = 44.0;
   static const dropdownArrowKey = Key('home_header_dropdown_arrow');
   static const setPillKey = Key('home_header_set_pill');
@@ -27,6 +32,8 @@ class HomeHeaderBar extends ConsumerWidget {
       arrowKey: dropdownArrowKey,
       managementKey: addButtonKey,
       accountKey: personButtonKey,
+      backKey: backButtonKey,
+      onBack: onBack,
       onSelected: (id) =>
           ref.read(selectedHomeDeviceIdProvider.notifier).state = id,
     );

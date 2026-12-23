@@ -11,21 +11,20 @@ import '../../../../my_cage/presentation/supabase_module_providers.dart'
     show deviceListProvider;
 import '../../../../my_cage/presentation/widgets/clip_toast.dart';
 import '../../../../my_cage/presentation/widgets/management_widgets.dart';
-import '../../../domain/enclosure_set.dart';
 import '../../../domain/schedule_batch.dart';
 import '../../../domain/schedule_device.dart';
 import '../../../domain/schedule_last_run.dart';
 import '../../all_schedules_provider.dart';
+import '../../home_card_providers.dart';
 import '../../home_control_providers.dart';
 import '../../home_set_providers.dart';
 import '../../schedule_flow.dart';
 import '../../schedule_providers.dart';
 import 'schedule_group_card.dart';
 
-/// 사육 모듈이 있는 사육장의 이름, 홈 순서. build에서 부른다.
+/// 사육 모듈이 있는 사육장의 이름, 카드 홈 순서. build에서 부른다.
 Map<String, String> watchCageNames(WidgetRef ref) => {
-      for (final s in ref.watch(homeDeviceSetsProvider).valueOrNull ??
-          const <EnclosureSet>[])
+      for (final s in ref.watch(orderedHomeSetsProvider))
         if (s.device?.id case final id?) id: s.homeLabel
     };
 

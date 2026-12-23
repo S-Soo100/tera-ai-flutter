@@ -10,6 +10,12 @@ const List<String> kHomeTabPaths = [
   '/community',
 ];
 
+/// 카드 홈에서 연 사육장 하나의 기존 홈. 홈 탭의 하위 경로라 독이 보인다.
+const kHomeCagePath = '/home/cage';
+
+/// 카드 순서 변경(셸 밖 — 독 없음).
+const kHomeOrderPath = '/home/order';
+
 /// [kHomeTabPaths]와 같은 순서의 i18n 라벨 키.
 const List<String> kHomeTabLabelKeys = [
   'tab_home',

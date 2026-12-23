@@ -45,9 +45,15 @@ class WebRtcLiveView extends ConsumerStatefulWidget {
     this.zoomable = false,
     this.zoomResetKey,
     this.zoomLockScope,
+    this.quiet = false,
   });
 
   final String cameraUuid;
+
+  /// 저절로 켜지는 라이브(카드 홈)용. 영상이 나올 때만 그리고 그 밖에는 비워 둔다 —
+  /// 사진과 안내는 부른 쪽이 그린다. 다른 기기 시청 중이어도 묻지 않고, 실패해도
+  /// 저절로 다시 붙지 않으며, 영상이 나올 때만 화면을 켜 둔다.
+  final bool quiet;
 
   /// 재생 중 영상을 두 손가락으로 확대할 수 있게 한다(2026-11-19) — 확대 라이브
   /// 화면만 켠다. 홈·카메라 탭 미리보기는 스크롤·카메라 넘기기와 겹쳐 끈다.
@@ -176,7 +182,7 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
     // 빌드 중에 컨트롤러 상태를 건드리지 않도록 프레임 뒤에 알린다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && identical(_controller, controller) && controller.mounted) {
-        controller.setViewerVisible(this, visible);
+        controller.setViewerVisible(this, visible, quiet: widget.quiet);
       }
     });
   }
@@ -184,7 +190,8 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
   /// 다른 기기 시청 중(409)이면 한 번 묻는다 — 보이는 뷰에서만, 제한당 한 번.
   /// 취소하면 면에 같은 안내와 [이 기기로 시청]이 남는다.
   Future<void> _maybePromptTakeover(WebRtcLiveState s) async {
-    if (s.phase != WebRtcLivePhase.limited ||
+    if (widget.quiet ||
+        s.phase != WebRtcLivePhase.limited ||
         s.limit?.kind != LiveLimitKind.inUse ||
         !TickerMode.of(context)) {
       return;
@@ -219,7 +226,8 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
   @override
   Widget build(BuildContext context) {
     final keepOn = ref.watch(webrtcLiveControllerProvider(widget.cameraUuid)
-        .select((s) => s.phase.keepsScreenOn));
+        .select((s) =>
+            widget.quiet ? s.phase.hasVideo : s.phase.keepsScreenOn));
     return KeepScreenOn(active: keepOn, child: _buildLive(context));
   }
 
@@ -231,6 +239,7 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
     void retry() =>
         ref.read(webrtcLiveControllerProvider(cameraUuid).notifier).retry();
 
+    if (widget.quiet && !state.phase.hasVideo) return const SizedBox.expand();
     // 실패 화면의 저빈도 재시도 중엔 실패 화면을 유지한다(2026-09-25).
     if (state.quietRetry && state.phase.isConnecting) {
       return _FailedView(
@@ -393,7 +402,6 @@ class _StreamingView extends StatelessWidget {
 }
 
 /// `1:05`·`0:09` — 올림(남은 0.3초도 1초로 보인다, 0이 되는 순간 버튼이 열린다).
-@visibleForTesting
 String formatCountdown(Duration d) {
   final secs = (d.inMilliseconds / 1000).ceil().clamp(0, 99 * 60);
   return '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';

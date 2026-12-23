@@ -23,10 +23,14 @@ import 'package:vivanaut/features/auth/presentation/password_reset_screen.dart';
 import 'package:vivanaut/features/auth/presentation/signup_screen.dart';
 import 'package:vivanaut/features/community/presentation/clip_select_screen.dart';
 import 'package:vivanaut/features/community/presentation/compose_screen.dart';
+import 'package:vivanaut/features/home/domain/env_realtime_values.dart';
+import 'package:vivanaut/features/home/domain/home_card.dart';
 import 'package:vivanaut/features/home/domain/schedule.dart';
 import 'package:vivanaut/features/home/domain/schedule_batch.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/domain/schedule_last_run.dart';
+import 'package:vivanaut/features/home/presentation/home_card_providers.dart';
+import 'package:vivanaut/features/home/presentation/home_order_screen.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
 import 'package:vivanaut/features/home/presentation/integrated_schedule_screen.dart';
 import 'package:vivanaut/features/home/presentation/schedule_target_screen.dart';
@@ -37,8 +41,10 @@ import 'package:vivanaut/features/home/presentation/widgets/control/device_picke
 import 'package:vivanaut/features/home/presentation/widgets/control/schedule_group_card.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_sheet_parts.dart';
+import 'package:vivanaut/features/home/presentation/widgets/home_card_view.dart';
 import 'package:vivanaut/features/home/presentation/widgets/schedule_editor_sheet.dart';
 import 'package:vivanaut/features/my_cage/domain/actuator_state.dart';
+import 'package:vivanaut/features/my_cage/data/camera_exceptions.dart';
 import 'package:vivanaut/features/my_cage/domain/favorite_clip.dart';
 import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
 import 'package:vivanaut/features/my_pets/presentation/my_cre_activity_screen.dart';
@@ -113,6 +119,9 @@ import '../features/home/control/bulk_sheet_fixtures.dart';
 import '../features/home/control/schedule_sheet_fixtures.dart'
     show ScheduleWorld;
 import '../features/home/control_sheet_fixtures.dart';
+import '../features/home/card_home_fixtures.dart'
+    show CardHome, pumpCardHome, waitFor;
+import '../features/home/home_card_fixtures.dart' show FixedOrder, cardCamera;
 import '../features/home/schedule_fixtures.dart';
 import '../features/my_cage/device_add_flow_screen_test.dart' show Controller;
 import '../features/my_cage/network_manage_screen_fixtures.dart';
@@ -584,6 +593,42 @@ void main() {
           await tester.pumpWidget(const SizedBox());
         });
       }
+
+      testWidgets('카드 홈 — 기기 순서 변경', (tester) async {
+        await _pump(tester, system, const HomeOrderScreen(), overrides: [
+          homeCardOrderProvider.overrideWith(() => FixedOrder(const [])),
+          homeCardsProvider.overrideWithValue(const AsyncData([
+            HomeCard(
+                id: 'a',
+                kind: HomeCardKind.integrated,
+                name: '아주아주 긴 사육장 이름입니다 정말로 길어요'),
+            HomeCard(id: 'b', kind: HomeCardKind.cageOnly, name: '거실'),
+            HomeCard(id: 'c', kind: HomeCardKind.camOnly, name: '안방'),
+          ])),
+        ]);
+        expect(find.byType(ReorderableDragStartListener), findsNWidgets(3));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('카드 홈 — 카드 3종·일괄 제어 시트 펼침', (tester) async {
+        final h = CardHome();
+        final at = DateTime.utc(2026, 12, 23);
+        h.paired['a'] = cardCamera('cam-a', day: 1);
+        h.alone.add(cardCamera('cam',
+            day: 2, name: '아주아주 긴 카메라 이름입니다 정말로 길어요'));
+        // 글자가 가장 많은 상태 — 오래된 값 안내, 다른 기기에서 시청 중.
+        h.env['a'] = CardHome.envOf(32.1, 60,
+            freshness: EnvFreshness.offline,
+            age: const Duration(hours: 5),
+            at: at);
+        h.live.refuse['cam-a'] = const LiveInUseException();
+        await pumpCardHome(tester, h, scale: system, bottom: 34);
+        await waitFor(tester, 2500);
+        expect(find.byType(HomeCardView), findsNWidgets(6));
+        expect(find.byType(OutlinedButton), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
 
       testWidgets('일괄 예약 카드·예약 편집', (tester) async {
         List<Schedule> span(String id) => [

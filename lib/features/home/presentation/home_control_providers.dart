@@ -17,6 +17,7 @@ import '../../../shared/domain/env_chart_data.dart';
 import '../../../shared/domain/env_extremes.dart';
 import '../../../core/config/feature_flags.dart';
 import 'device_run_providers.dart';
+import 'home_card_providers.dart';
 import 'home_set_providers.dart';
 import '../data/command_history_repository.dart';
 import '../domain/actuator_activity.dart';
@@ -209,7 +210,7 @@ final bulkMatCapableProvider = Provider.autoDispose.family<bool, String>(
         ref.watch(heaterAvailableForProvider(deviceId)) &&
         ref.watch(fan2TimerMaxMsForProvider(deviceId)) != null);
 
-/// 일괄 시트의 실행 기기 — 이 기능이 있는 사육장 전부, 홈 순서.
+/// 일괄 시트의 실행 기기 — 이 기능이 있는 사육장 전부, 카드 홈 순서.
 ///
 /// 명령 이력을 읽으므로 **일괄 시트가 열려 있는 동안만** 구독한다. 대상마다
 /// 연결·텔레메트리를 함께 붙들고 있어 `BulkControl`이 그 값을 읽을 수 있다.
@@ -217,7 +218,7 @@ final bulkTargetsProvider = Provider.autoDispose
     .family<List<BulkTarget>, ScheduleDevice>((ref, device) {
   // 릴레이 히터는 새 화면에 없다(R25).
   if (device == ScheduleDevice.heater) return const [];
-  final sets = ref.watch(homeDeviceSetsProvider).valueOrNull ?? const [];
+  final sets = ref.watch(orderedHomeSetsProvider);
   final now = clock.now();
   DateTime? nextEnd;
   final targets = <BulkTarget>[];

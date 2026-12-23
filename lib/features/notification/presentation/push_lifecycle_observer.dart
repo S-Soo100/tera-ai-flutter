@@ -7,6 +7,7 @@ import '../../app_update/presentation/app_update_providers.dart';
 import '../../../core/router/tab_branches.dart';
 import '../../../shared/services/local_notifications.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../home/presentation/home_card_providers.dart';
 import '../../home/presentation/home_set_providers.dart';
 import '../data/push_messaging_service.dart';
 import '../domain/local_notification_target.dart';
@@ -55,6 +56,7 @@ class _PushLifecycleObserverState extends ConsumerState<PushLifecycleObserver> {
       select: (id) =>
           ref.read(selectedHomeDeviceIdProvider.notifier).state = id,
       open: _openLocal,
+      isCardHome: () => ref.read(showsCardHomeProvider),
     );
     _lifecycle = AppLifecycleListener(
         onResume: () => unawaited(_synchronize(resume: true)));
@@ -142,7 +144,8 @@ class _PushLifecycleObserverState extends ConsumerState<PushLifecycleObserver> {
     }
   }
 
-  /// 같은 경로면 그대로 둔다(선택만 바뀐다). 탭 경로(`/home`)는 `go` — 탭은
+  /// 같은 경로면 그대로 둔다(선택만 바뀐다). 탭 경로(`/home`)와 그
+  /// 하위 `/home/cage`는 `go` — 탭은
   /// `StatefulShellRoute` 브랜치라 다른 화면 위에 `push`하면 셸이 하나 더
   /// 쌓인다. 앱도 탭으로 갈 때는 늘 `go`를 쓴다(스플래시·로그인·기기 추가).
   /// 예약 화면은 셸 밖 최상위 라우트라 서버 푸시 이동과 같이 `push` — 뒤로
@@ -154,7 +157,7 @@ class _PushLifecycleObserverState extends ConsumerState<PushLifecycleObserver> {
             updateRequired: ref.read(updateRequiredProvider))) {
       return;
     }
-    if (kHomeTabPaths.contains(route)) {
+    if (kHomeTabPaths.contains(route) || route == kHomeCagePath) {
       widget.router.go(route);
     } else {
       unawaited(widget.router.push<void>(route));

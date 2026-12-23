@@ -579,6 +579,13 @@ final latestMotionClipAtProvider =
   return ref.watch(motionClipRepositoryProvider).latestClipAt(cameraId);
 });
 
+/// 카메라의 가장 최근 클립(카드 홈의 사진). 클립이 없으면 null.
+final latestMotionClipProvider =
+    FutureProvider.autoDispose.family<MotionClip?, String>((ref, cameraId) {
+  ref.watch(currentUserProvider.select((u) => u?.id)); // 계정 격리
+  return ref.watch(motionClipRepositoryProvider).latestByCamera(cameraId);
+});
+
 /// 카메라 탭이 실제로 그릴 날짜.
 ///
 /// 선택([crecamDayProvider])이 있으면 그대로, 미선택(null)이면 현재 카메라의
