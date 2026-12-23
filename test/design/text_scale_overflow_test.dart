@@ -28,6 +28,7 @@ import 'package:vivanaut/features/home/domain/schedule_batch.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/domain/schedule_last_run.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
+import 'package:vivanaut/features/home/presentation/integrated_schedule_screen.dart';
 import 'package:vivanaut/features/home/presentation/schedule_target_screen.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_schedule_tab.dart';
@@ -542,6 +543,43 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
           expect(find.byType(ScheduleEditorBody), findsOneWidget);
           await tester.ensureVisible(find.byKey(ControlScheduleTab.deleteKey));
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        });
+      }
+
+      // 통합제어 예약 전체 화면(계획 2026-12-22 Task 7).
+      for (final bulk in [true, false]) {
+        testWidgets('기기 예약 설정(${bulk ? '일괄' : '사육장'}) 목록·삭제 모드·편집',
+            (tester) async {
+          final w = ScheduleWorld()
+            ..bulk.names['a'] = '아주아주 긴 사육장 이름'
+            ..server.unreadable.add('c');
+          for (final id in ['a', 'b']) {
+            w.server
+              ..addSpan(id, '16:35', '21:30', days: [1, 2, 3, 4, 5, 6])
+              ..addSpan(id, '08:00', '20:30', device: 'cool', tag: 'm$id');
+          }
+          await _pump(tester, system,
+              IntegratedScheduleScreen(bulk: bulk, deviceId: bulk ? null : 'a'),
+              overrides: w.overrides);
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(find.byType(ScheduleGroupCard), findsNWidgets(2));
+          expect(tester.takeException(), isNull);
+          await tester
+              .tap(find.byKey(IntegratedScheduleScreen.deleteModeKey));
+          await tester.pump();
+          await tester.tap(find.byKey(ScheduleGroupCard.titleKey).first);
+          await tester.pump();
+          expect(find.byKey(IntegratedScheduleScreen.deleteSelectedKey),
+              findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.tap(find.byKey(ScheduleGroupCard.titleKey).first);
+          await tester.pumpAndSettle();
+          expect(find.byType(ScheduleEditScreen), findsOneWidget);
+          await tester.ensureVisible(find.byKey(ScheduleEditorBody.targetsKey));
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());
         });
