@@ -8,7 +8,7 @@
 
 **Tech Stack:** Flutter, Riverpod, GoRouter, Hive, easy_localization, Supabase(Realtime·`commands` 직결), terra-server REST(예약·설정).
 
-**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R4가 최우선). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S4 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
+**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R17이 최우선, 미정 3건은 확인 목록 D 표). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S4 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
 
 ## 가정
 
@@ -34,10 +34,10 @@
 1. **출시 방법** — (A, 추천) `--dart-define=INTEGRATED_CONTROL=true`로만 켜지는 스위치 뒤에 만들고 묶음마다 main에 병합한다. (B) 다 끝날 때까지 브랜치에 둔다. 2026-09-18에 오래 둔 브랜치 때문에 재설계가 main에서 빠진 사고가 있었고, 홈·시트는 다른 작업도 자주 고친다. Q9(한 번에 출시)는 스위치를 마지막에 한 번 켜는 것으로 지킨다. (C) 개별 시트만 먼저 내고 카드 홈·일괄은 서버 S1~S3 뒤에 낸다. 서버를 기다리지 않아도 되지만 Q9를 바꾸는 일이라 추천하지 않는다.
 2. **일괄 예약 저장** — (A, 추천) 기기별 REST에 `batch_id`만 얹는다. 일부 실패하면 성공한 사육장은 두고 실패한 사육장 이름을 보여 준다. 기기 하나의 on/off 짝은 지금의 되돌리기 규칙이 지킨다. (B) 서버에 트랜잭션 API를 요청하고 기다린다. 서버 일이 커지고, 일부만 저장된 상태도 기기별로는 온전해 위험하지 않다.
 3. **일괄 실행의 소속** — (A, 추천) `source_id` 묶음. 다른 폰에서도 같고, 개별로 다시 조작한 사육장은 최신 명령이 바뀌어 저절로 빠진다. (B) 이 폰에만 기억. 재설치·다른 폰에서 사라진다.
-4. **카드 영상** — (A, 추천) 카드는 최근 영상 사진 + 재생 버튼. 누르면 그 카드만 그 자리에서 라이브가 되고, 다른 카드를 누르면 앞의 것은 사진으로 돌아간다. (B) 화면 가운데 카드가 저절로 라이브. 스크롤만 해도 연결이 카드마다 30초씩 남아 겹치고(`kWebRtcHiddenGrace`), 다른 폰이 보는 카메라에서 멈추면 '시청 기기 전환하기' 모달이 저절로 뜬다. (C) 모두 라이브. 데이터와 시청 제한 문제.
-5. **카드 "이름 >"** — (A, 추천) 지금 홈 본문을 그 사육장으로 연다(`/home/cage`). 온습도 상세·모듈 화면 설정으로 가는 길이 이것뿐이라 없앨 수 없다.
+4. **카드 영상** — **2026-12-23 사용자 결정: (B), 다른 폰이 보는 카메라는 사진만(스펙 R8·R9).** 아래 (B)의 두 문제는 Task 8의 자동 라이브 규칙으로 막는다. (A) 카드는 최근 영상 사진 + 재생 버튼. 누르면 그 카드만 그 자리에서 라이브가 되고, 다른 카드를 누르면 앞의 것은 사진으로 돌아간다. (B) 화면 가운데 카드가 저절로 라이브. 스크롤만 해도 연결이 카드마다 30초씩 남아 겹치고(`kWebRtcHiddenGrace`), 다른 폰이 보는 카메라에서 멈추면 '시청 기기 전환하기' 모달이 저절로 뜬다. (C) 모두 라이브. 데이터와 시청 제한 문제.
+5. **카드 "이름 >"** — **2026-12-23 사용자 결정: 그 사육장의 온습도 상세(`/env-detail`)를 연다(스펙 R18).** 지금 홈 본문을 따로 여는 화면(`/home/cage`)은 만들지 않는다. 예약은 일괄 제어 바의 "예약 설정 >"과 개별 시트의 예약 탭으로 간다. '모듈 화면 설정'은 지금 홈의 줄(`HomeLcdRow`)이 유일한 길이라, 2대 이상에서는 `device_detail_screen.dart`(기기 관리 → 모듈)에 같은 줄을 더하는 안을 둔다(**미정 D5**, Task 8 착수 전에 답을 받는다).
 6. **둘러보기(데모)** — (A, 추천) 출시 직전 task에서 데모 시트도 스테퍼로 바꾼다. (B) 옛 칩으로 둔다. 2026-12-17에 "실제 로그인된 것처럼"을 요청받았다.
-7. **일부만 켜져 있을 때의 일괄 스위치** — (A, 추천) 고른 기기 중 하나라도 켜져 있으면 스위치는 켜짐이고 글자는 "2/5 켜짐"이다. 한 번 누르면 켜진 기기가 모두 꺼진다. 꺼진 나머지를 켜려면 실행 기기에서 '꺼짐' 묶음만 고른다(Figma의 "환기팬 꺼진 기기만"). 켜진 기기의 타이머를 덮어쓰는 일이 없다. (B) 모두 켜져야 켜짐. 한 번에 끌 수 없고, 누르면 돌던 타이머까지 덮인다.
+7. **일부만 켜져 있을 때의 일괄 스위치** — **2026-12-23 사용자 결정: 누를 때마다 묻는다(스펙 R5·R6).** 아래 (A)·(B)는 쓰지 않는다. (A) 고른 기기 중 하나라도 켜져 있으면 스위치는 켜짐이고 글자는 "2/5 켜짐"이다. 한 번 누르면 켜진 기기가 모두 꺼진다. 꺼진 나머지를 켜려면 실행 기기에서 '꺼짐' 묶음만 고른다(Figma의 "환기팬 꺼진 기기만"). 켜진 기기의 타이머를 덮어쓰는 일이 없다. (B) 모두 켜져야 켜짐. 한 번에 끌 수 없고, 누르면 돌던 타이머까지 덮인다.
 
 ## 실패 시나리오
 
@@ -64,10 +64,10 @@
 4. 예약이 도는 중에 열면 맨 위에 "예약 일정이 작동 중입니다" 카드가 있고 시간은 잠겨 있다. 스위치는 켜짐이고 끌 수 있다. 끄면 카드가 사라진다. 내일 예약은 그대로다.
 
 **사육장 5대(4대 연결, 1대 꺼짐)**
-5. 홈이 카드 목록이다. 위에 [전체 ⇅][크랑이네 사육장][레오파드 사육장]… 칩, 카드마다 최근 영상 사진과 재생 버튼·"이름 >"·온도·습도·아이콘 4개. 연결 안 된 사육장은 이름이 흐리고 아이콘이 눌리지 않는다. 아래에 "일괄 제어" 시트가 탭바 위에 서 있다. 바를 아래로 밀면 제목 줄만 남는다. 재생을 누르면 그 카드만 라이브가 된다.
-6. [거실] 칩을 누르면 '전체'가 풀리고 거실 카드만 보인다. [레오파드]도 누르면 둘 다 보인다. 이때 일괄 제어 시트는 없다. '전체'를 누르면 돌아온다. '전체'인 채 한 번 더 누르면 순서 변경 화면이다. 끌어서 바꾸고 뒤로 가면 저장돼 있다.
-7. 카드의 환기팬 아이콘을 누르면 제목이 "크랑이네 사육장"인 개별 시트가 열린다. "이름 >"을 누르면 그 사육장의 지금 홈 화면이 열린다.
-8. 일괄 제어에서 "환기팬 2/5 켜짐"을 누르면 "환기팬 일괄 제어" 시트다. 실행 기기 '전체 기기', 스위치는 켜짐에 "2/4 켜짐"이다. 누르면 켜져 있던 2대가 꺼진다. 이제 모두 꺼졌으니 실행 시간이 '계속'으로 풀린다. 시간을 2시간으로 하고 스위치를 켠다. 한 사육장에 1시간 뒤 시작하는 환기 예약이 있으면 "일괄 제어를 실행할까요? 일부 사육장의 기존 예약과…" 모달이 뜬다. [일괄 제어 실행]을 누르면 연결된 4대에 켜기가 나가고 잠시 로딩이 흐른 뒤 "켜짐 · 1h 59m 뒤 종료"가 된다.
+5. 홈이 카드 목록이다. 위에 [전체 ⇅][크랑이네 사육장][레오파드 사육장]… 칩, 카드마다 최근 영상 사진·"이름 >"·온도·습도·아이콘 4개. 스크롤을 멈추면 화면 가운데 카드 하나만 사진이 라이브로 바뀐다. 가족이 다른 폰으로 보고 있는 카메라면 사진 위에 "다른 기기에서 시청 중"만 보이고 창은 뜨지 않는다. 연결 안 된 사육장은 이름이 흐리고 아이콘이 눌리지 않는다. 아래에 "일괄 제어" 시트가 탭바 위에 서 있다. 바를 아래로 밀면 제목 줄만 남는다.
+6. [거실] 칩을 누르면 '전체'가 풀리고 거실 카드만 보인다. [레오파드]도 누르면 둘 다 보인다. 아래 일괄 제어 시트는 그대로 있고 "2/5 켜짐" 숫자도 바뀌지 않는다. '전체'를 누르면 카드가 모두 돌아온다. '전체'인 채 한 번 더 누르면 순서 변경 화면이다. 끌어서 바꾸고 뒤로 가면 저장돼 있다.
+7. 카드의 환기팬 아이콘을 누르면 제목이 "크랑이네 사육장"인 개별 시트가 열린다. "이름 >"을 누르면 그 사육장의 온습도 상세가 열린다.
+8. 일괄 제어에서 "환기팬 2/5 켜짐"을 누르면 "환기팬 일괄 제어" 시트다. 실행 기기 '전체 기기', 스위치는 켜짐에 "2/4 켜짐"이다. 시간을 2시간으로 하고 스위치를 누르면 [모두 끄기]/[모두 켜기]를 묻는다. [모두 켜기]를 누르면 꺼진 2대와 남은 시간이 30분이던 1대는 지금부터 2시간이 되고, '계속'으로 켜져 있던 1대는 그대로 둔다. 창 밖을 누르면 아무 일도 없다. 모두 꺼져 있었다면 묻지 않고 켜진다. 한 사육장에 1시간 뒤 시작하는 환기 예약이 있으면 "일괄 제어를 실행할까요? 일부 사육장의 기존 예약과…" 모달이 뜬다. [일괄 제어 실행]을 누르면 연결된 4대에 켜기가 나가고 잠시 로딩이 흐른 뒤 "켜짐 · 1h 59m 뒤 종료"가 된다.
 9. 한 대가 응답하지 않으면 "3대 켜짐 · 확인 필요: 레오파드 사육장(응답 늦음)"이 뜬다.
 10. 1시간 뒤 다시 연다. "켜짐 · 59m 58s 뒤 종료". 실행 기기를 눌러 4번 사육장의 체크를 풀고 뒤로 가면 4번만 꺼지고 나머지는 남은 시간 그대로 돈다. 다시 체크하고 뒤로 가면 4번이 남은 59분만 돈다. 마지막 한 대의 체크는 풀리지 않는다. 온열 매트를 이렇게 더할 때는 확인 모달이 먼저 뜬다.
 11. 온열 매트 일괄 시트는 '6시간'으로 시작한다. 켜면 "온열 매트를 켤까요? 크랑이네 사육장, 3번 사육장 · 6시간" 모달이 먼저 뜬다. 이미 켜져 있던 사육장은 "그대로 둡니다"로 나온다. 통합 허브가 아닌 사육장은 목록에 없다.
@@ -77,7 +77,7 @@
 **예약**
 14. 일괄 시트의 [예약]에는 2대 이상에 걸린 환기팬 예약만 "12:00~15:30 / 매일 / 전체 / 자세히"로 보인다. [자세히]를 누르면 "크랑이 사육 ···, 레오파드 사 ···, 거실"이 펼쳐진다.
 15. [새 예약 추가]의 예약 기기는 일괄에서 오면 '전체', 개별에서 오면 그 사육장 1개다. 눌러서 바꿀 수 있다.
-16. 저장할 때 3번 사육장에 겹치는 예약이 있으면 "예약을 저장할까요? 3번 사육장의 기존 예약과 시간이 겹칩니다. 기존 예약은 삭제되고 새 예약만 남습니다". 취소하면 편집기로 돌아온다. 확인하면 새 예약이 저장되고 3번 사육장의 옛 예약만 사라진다. 그 옛 예약이 일괄 예약이었다면 다른 사육장 것은 남는다.
+16. 저장할 때 3번 사육장에 겹치는 예약이 있으면 "예약을 저장할까요? 3번 사육장의 기존 예약과 시간이 겹칩니다…" 창이 뜬다. 취소하면 편집기로 돌아온다. 확인하면 새 예약이 저장되고 3번 사육장의 옛 예약에서 겹치는 요일만 빠진다(매일 10~14시에 월요일 12~13시를 저장하면 옛 예약은 화~일로 남는다). 남는 요일이 없으면 옛 예약이 사라진다. 그 옛 예약이 일괄 예약이었다면 다른 사육장 것은 남는다.
 17. 지금 도는 예약의 스위치를 끄면 기기가 먼저 꺼지고 예약이 꺼진다. 도는 예약 10:00~14:00을 12시에 10:00~18:00으로 덮으면 기기는 켜진 채 이어지고 18시에 꺼진다.
 18. 홈의 "예약 설정 >"은 전체 화면 '기기 예약 설정'이고 [일괄 예약] 칩이 골라져 있다. 사육장 칩을 누르면 그 사육장의 예약(일괄 포함)이 모두 보인다.
 
@@ -127,7 +127,7 @@
 1. 일괄 실행 중 한 사육장을 개별 시트에서 껐다가 일괄 시트를 연다: 그 사육장은 구성원에서 빠져 있고, 일괄 끄기가 다시 가지 않는다. (Task 5)
 2. 시트를 연 채 기기가 오프라인이 됨: 대상에서 빠지고 "전체 기기"는 남은 기기를 뜻한다. 대상이 0대면 스위치가 잠긴다. (Task 5)
 3. 자정을 넘는 주간 예약(토 22:00~일 06:00)과 일요일 05:00 예약의 겹침. (Task 2)
-4. 사육장 A 화면을 연 채 카메라 탭에서 B로 넘기고 돌아옴: 제목과 제어 대상이 항상 같은 사육장이다. 계정을 바꾸면 카드 순서와 칩 선택이 남지 않는다. (Task 8)
+4. 지금 선택이 A인데 B 카드의 "이름 >"이나 아이콘을 누름: 온습도 상세와 제어 대상이 항상 누른 카드의 사육장이다. 계정을 바꾸면 카드 순서와 칩 선택이 남지 않는다. (Task 8)
 5. 글자 2.0배·폭 320에서 스테퍼 줄과 "켜짐 · 11h 50m 뒤 종료"가 넘치지 않는다. (Task 4·9)
 
 ---
@@ -148,7 +148,7 @@
 | `home/presentation/all_schedules_provider.dart` | 모든 사육장의 예약 |
 | `home/presentation/widgets/control/*.dart` | 새 시트. `control_parts.dart`·`control_stepper.dart`는 provider를 import하지 않는다(데모 공유) |
 | `home/presentation/integrated_schedule_screen.dart`, `schedule_target_screen.dart` | 전체 화면 예약 설정·예약 기기 선택 |
-| `home/presentation/integrated_home_view.dart`, `home_order_screen.dart`, `cage_home_screen.dart`, `widgets/home_card_view.dart`, `widgets/bulk_dock_sheet.dart` | 카드 홈 |
+| `home/presentation/integrated_home_view.dart`, `home_order_screen.dart`, `widgets/home_card_view.dart`, `widgets/bulk_dock_sheet.dart` | 카드 홈 |
 
 병합 묶음: Task 0은 코드 없음, **M-A** = Task 1~3, **M-B** = Task 4~7, **M-C** = Task 8~9, **출시** = Task 10.
 
@@ -165,6 +165,7 @@
 - Acceptance: 아래 네 줄의 결과가 RESULTS.md에 있다. 1이 실패하면 "남은 시간만큼 더하기"를 10분 단위 올림으로 바꾸고 계획을 고쳐 다시 승인받는다. 2가 추론과 다르면 Task 6의 중지 규칙을 고친다.
 
 - [ ] **Step 1:** `fan_on` `duration_ms: 97000` + `source_id` → acked/ok이고 97초 뒤(±10초) 꺼짐.
+- [ ] **Step 1-2:** 타이머가 도는 환기팬에 `duration_ms`가 다른 `fan_on` → `busy`인지, `fan_off`(`ok`) 직후 `fan_on` → `ok`인지와 걸린 시간.
 - [ ] **Step 2:** 2분 뒤 켜지고 10분 뒤 꺼지는 구간 예약을 만들고, 켜진 뒤 두 행을 비활성화 → 기기가 켜진 채인지 본다. 끝나면 끄고 예약을 지운다.
 - [ ] **Step 3:** 2대에 같은 `source_id`로 동시에 켜기 → 둘 다 acked/ok, 걸린 시간 기록.
 - [ ] **Step 4:** 읽기 조회 — 최근 30일 `auto` `fan_on` 직전의 유효 명령이 사용자 켜기였던 건수.
@@ -392,13 +393,13 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 
 **Files:**
 - Create: `lib/features/home/domain/bulk_targets.dart`, `lib/features/home/presentation/widgets/control/bulk_general_tab.dart`, `device_picker_page.dart`, `lib/features/home/presentation/all_schedules_provider.dart`
-- Modify: `control_sheet.dart`, `assets/l10n/ko.json`
-- Test: `test/features/home/bulk_targets_test.dart`, `test/features/home/control/bulk_general_tab_test.dart`
+- Modify: `control_sheet.dart`, `lib/features/home/presentation/bulk_control.dart`(다시 보내기), `assets/l10n/ko.json`
+- Test: `test/features/home/bulk_targets_test.dart`, `test/features/home/control/bulk_general_tab_test.dart`, `test/features/home/bulk_control_test.dart`(추가)
 
 **Context:**
 - Depends on: Task 1~4
 - Produces:
-  - `enum TargetGroup { off, on, scheduled, offline, checking }`(`checking` = `ModuleLink.unknown`, "확인 중"으로 그리고 고를 수 없음); `class BulkTarget { final String deviceId; final String name; final TargetGroup group; final DateTime? endsAt; final String? runId; final DateTime? startedAt; bool get selectable; }`(`selectable` = off 또는 on)
+  - `enum TargetGroup { off, on, scheduled, offline, checking }`(`checking` = `ModuleLink.unknown`, "확인 중"으로 그리고 고를 수 없음); `class BulkTarget { final String deviceId; final String name; final TargetGroup group; final DateTime? endsAt; final String? runId; final DateTime? startedAt; final bool auto; bool get selectable; }`(`auto` = 자동 환기·분무가 켬)(`selectable` = off 또는 on)
   - `class BulkRun { final String runId; final List<String> memberIds; final List<String> offlineIds; final DateTime? endsAt; final bool uniform; }`(`offlineIds` = 연결이 끊기기 전 마지막 상태가 이 실행의 구성원이던 기기); `BulkRun? currentBulkRun(List<BulkTarget> targets)`
   - `({String key, List<String> args}) targetSummary(List<BulkTarget> targets, Set<String> selected, String deviceName)`
   - `allSchedulesProvider` = `FutureProvider.autoDispose<AllSchedules>`; `class AllSchedules { final Map<String, List<Schedule>> byDevice; final Set<String> failed; }` — 한 대가 실패해도 나머지는 보인다. 목록 위에 "{이름} 예약을 불러오지 못했어요" + 다시 시도
@@ -408,11 +409,12 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
   - 그 기능이 없는 기기는 목록에 없다: 온열 매트는 `bulkMatCapableProvider(id)` = `heaterAvailableForProvider` && 상한 보고 허브만. **도크 분모·일괄 시트·일괄 예약의 '전체'가 모두 이 정의 하나를 쓴다.** 옛 허브가 있으면 시트에 "시간 선택이 다른 이전 허브는 개별 사육장에서 제어해요" + 이름, 환기·분무·LED는 텔레메트리 `unavailable` 제외.
   - 현재 일괄 실행: 켜져 있고 출처가 bulk인 기기를 `originId`로 묶은 것 중 **구성원이 2대 이상**(연결 끊긴 구성원 포함)인 가장 최근 것. 1대만 남으면 일괄 실행이 아니라 그냥 켜진 기기다(옛 '계속' 실행이 1대 남아 시트를 붙잡지 않게). `uniform` = 구성원의 끝 시각 차이가 60초 이내(또는 모두 '계속'). 남은 시간은 가장 늦은 끝 시각.
   - **일괄 실행이 있으면**: 선택 = 구성원. 스위치 켜짐, 끄면 구성원에게 `turnOff`하고 `offlineIds`는 결과의 `offline`으로 알린다. 끈 뒤 따로 켜진 기기가 남으면 시트는 "1/5 켜짐"으로 바뀌고 한 번 더 누르면 그것도 꺼진다. 시간은 타이머면 잠김, '계속'이면 개별과 같은 1.5초 규칙(환기만). 시간 변경과 LED 밝기 변경은 **같은 `runId`**를 싣는다(안 실으면 전원이 묶음에서 빠진다). 선택 화면에서 뒤로 갈 때 차이를 적용한다. 빠진 기기는 끄기, 더한 기기는 같은 `runId`로 남은 시간만큼 켜기('계속'이면 시간 없음). 남은 시간이 10초 미만이면 더하지 않고 알린다. 켜진 온열 매트는 더할 수 없다. 더할 기기가 있으면 켜기 전 모달 규칙(아래)을 똑같이 거치고, 취소하면 체크를 되돌린다.
-  - **일괄 실행이 없으면**: 선택 기본값 = 고를 수 있는 기기 전부. 선택한 기기가 **하나라도** 켜져 있으면 스위치는 켜짐이고(전부면 "켜짐", 일부면 "2/4 켜짐") 끄기는 켜진 기기에만 간다. 이때 시간은 잠긴다. 모두 꺼져 있을 때만 켜기이고 새 `runId`(uuid v4)를 만든다(선택지 7A). 선택 화면은 선택만 바꾸고 명령을 보내지 않는다.
+  - **일괄 실행이 없으면**: 선택 기본값 = 고를 수 있는 기기 전부. 선택한 기기가 전부 켜져 있으면 "켜짐"이고 누르면 끈다(시간 잠김). 전부 꺼져 있으면 "꺼짐"이고 누르면 새 `runId`(uuid v4)로 켠다. **일부만 켜져 있으면** 스위치는 켜짐, 글자는 "2/4 켜짐", 시간은 **고를 수 있고**, 누르면 R5 모달을 띄운다. [모두 끄기]는 켜진 기기에만 끄기. [모두 켜기]는 새 `runId`로 꺼진 기기 + 켜진 기기 중 R6에 걸리는 기기에 보낸다. 모달을 닫으면 전송 0건. R6 판정은 순수 함수 `Set<String> turnAllOnTargets(List<BulkTarget> targets, Set<String> selected, Duration? duration, DateTime now, {required bool canExtend})`로 둔다: 꺼짐 → 포함, 켜짐·끝 시각 없음('계속'·모름) → 제외, 남은 시간 ≥ 고른 시간 → 제외, 그 밖(고른 값이 '계속'인데 타이머가 도는 경우 포함) → `canExtend`일 때만 포함. 온열 매트는 `canExtend: false`(끄고 켜야 하는데 도중 실패하면 꺼진 채 남는다). **켜진 환기팬의 시간 맞추기는 `fan_off` → `ok` 확인 → `fan_on`+`duration_ms`(같은 새 `runId`) 순서다.** 타이머 중 시간 있는 `fan_on`은 펌웨어가 거절한다(2026-12-23 운영 조회: 최근 90일 그런 명령 16건 중 `busy` 11건·7대, `ok` 5건은 모두 앞 명령에서 5분 넘게 지난 것). `fan_off`가 실패하면 켜기를 보내지 않고 이유를 알리고, 켜기만 실패하면 다시 보낸 뒤 '꺼짐'으로 이름을 밝힌다. 고른 값이 '계속'이면 시간 없는 `fan_on` 한 번으로 된다, LED는 시간이 없어 꺼진 기기만. 예외로 `auto`인 기기는 끝 시각이 없어도 곧 꺼질 수 있으므로 `canExtend`일 때 포함한다. [모두 켜기] 뒤에도 아래 '켜기 전 모달' 규칙은 그대로 거친다. {실행 기기 선택}은 저장하지 않는다(R11). 선택 화면은 선택만 바꾸고 명령을 보내지 않는다.
   - 선택 라벨: 전부 → "전체 기기" / 켜진 기기가 있고 선택이 꺼진 기기 전부와 같음 → "{기능} 꺼진 기기만"(1대여도) / 1대 → 이름 / 나머지 → "선택된 기기(n)".
   - 최소 1대: 마지막 체크는 눌러도 그대로. "전체 취소"는 그 묶음을 풀되 전체 선택이 0이 되면 첫 기기를 남긴다.
-  - 켜기 전 모달: 온열 매트는 항상(R2, 문구 A6). 시간이 있고 `schedulesFiringWithin`이 비지 않으면 M1. 온열 매트에서 둘 다면 모달 하나에 M1 문장을 덧붙인다. 예약 목록은 `allSchedulesProvider`에서 읽는다.
-  - 자동 환기·분무: 대상은 그 기능을 보고하는 모든 기기. 표시는 A8. 기기별 `deviceSettingsProvider(id).notifier.saveAuto`를 부르고 실패한 이름을 알린다.
+  - 켜기 전 모달: 온열 매트는 항상(R2, 문구 A6. **미정 D2** — 정해질 때까지 묻는 쪽으로 만들고, 뺄 때 한 곳만 고치면 되게 조건을 함수 하나에 둔다). 시간이 있고 `schedulesFiringWithin`이 비지 않으면 M1. 온열 매트에서 둘 다면 모달 하나에 M1 문장을 덧붙인다. 예약 목록은 `allSchedulesProvider`에서 읽는다.
+  - **다시 보내기(R15)**: 실패한 사육장에만, 처음 전송 뒤 최대 2번(2초 간격), 무응답(`unconfirmed`·`noResponse`)은 1번만. 성공한 사육장은 바로 끝난 것으로 보이고 실패한 곳만 "다시 시도 중"이다. 다시 보내기 **직전마다** 확인해 하나라도 걸리면 보내지 않는다: ① 이미 원하는 상태면 성공으로 친다 ② 연결이 끊겼으면 "연결 끊김" ③ 그 기능의 최신 명령이 내 것이 아니면(다른 폰·예약·개별 조작) 그만둔다. 뒤늦게 다시 켜는 일을 막기 위해서다. `locked`·`stateUnknown`은 다시 보내지 않는다. **분무는 `busy`(기기가 안 했다고 답함)일 때만** 다시 보낸다. 무응답·전송 실패는 이미 뿌렸을 수 있어 두 번 분무된다. 켜기를 다시 보낼 때 남은 시간은 처음 정한 끝 시각에 맞춘다.
+  - 자동 환기·분무: 대상은 그 기능을 보고하는 모든 기기. 전부 켜짐·전부 꺼짐이면 바로 바꾸고, 섞였으면 "2/5 사용 중" + R5와 같은 모달(R16). 기기별 `deviceSettingsProvider(id).notifier.saveAuto`를 부르고 실패한 이름을 알린다.
   - 고를 수 있는 기기가 0대이고 예약 작동 중 기기만 있으면 `ScheduleRunningCard` + 스위치 켜짐(끄기만, 그 기기들 전부). 모두 오프라인이면 스위치 잠금 + 이유.
 - Acceptance: 아래 테스트 + 일괄 시트 4종 수치 대조표.
 
@@ -425,7 +427,12 @@ expect(summary(off: ['a'], on: ['c'], selected: {'c'}), 'C 사육장');
 expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 ```
   - 같은 `runId`의 A·B·C 중 B의 최신 명령이 개별 켜기로 바뀜 → 구성원 `['A','C']`. 일괄 끄기 전송은 A·C 2건이고 이어서 `'1/3 켜짐'`(Review Focus 1). B를 개별로 끈 경우에도 B에는 끄기가 다시 가지 않는다.
-  - 개별로 켜진 2대 + 꺼진 2대, 전체 선택 → `'2/4 켜짐'`, 스위치 켜짐, 누르면 `fan_off` 2건·`fan_on` 0건. '꺼짐' 묶음만 고르면 스위치 꺼짐, 켜면 꺼진 2대에만 `fan_on`.
+  - 개별로 켜진 2대 + 꺼진 2대, 전체 선택 → `'2/4 켜짐'`, 스위치 켜짐, 누르면 모달. [모두 끄기] → `fan_off` 2건·`fan_on` 0건. 닫기 → 전송 0건.
+  - 꺼짐 A·B, 30분 남은 C, 3시간 남은 D, '계속' E, 고른 시간 2시간 → [모두 켜기]의 `fan_on`은 A·B·C(같은 `source_id`, `duration_ms` 7200000), C는 `fan_off`가 `ok`인 뒤에만, D·E 전송 0건. C의 `fan_off`가 실패하면 C의 `fan_on` 0건. 고른 시간이 '계속'이면 A·B·C·D이고 E 0건. 온열 매트 6시간, 30분 남은 C → A·B만.
+  - 전부 켜짐·전부 꺼짐 → 모달 없음.
+  - 다시 보내기: B가 `busy`, `busy`, `ok` → 전송 3건이고 결과 성공, A(처음부터 `ok`)는 1건. `busy` 3번 → 3건 뒤 "거절됨". 무응답 → 2건 뒤 "응답 늦음". 다시 보내기 전에 켜짐이 보고됨 → 추가 전송 0건, 성공. 그 사이 다른 폰이 끔 → 추가 전송 0건. 분무 무응답·전송 실패 → 1건뿐.
+  - 자동 환기 2/5 → 모달, 닫으면 저장 0건.
+  - '꺼짐' 묶음만 고르면 스위치 꺼짐, 켜면 꺼진 2대에만 `fan_on`.
   - 같은 `runId`가 1대만 남음 → 일괄 실행 아님.
   - 구성원 B가 오프라인인 채 일괄 끄기 → A 끄기 1건, 안내에 `'B 사육장(연결 끊김)'`.
   - 도는 온열 매트 묶음에 꺼진 매트를 더하고 뒤로 → 모달, 취소면 전송 0건이고 체크가 풀림.
@@ -448,26 +455,28 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 
 **Files:**
 - Create: `lib/features/home/presentation/schedule_writer.dart`, `lib/features/home/presentation/schedule_actions.dart`, `widgets/control/control_schedule_tab.dart`, `widgets/control/schedule_group_card.dart`, `lib/features/home/presentation/schedule_target_screen.dart`
-- Modify: `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `lib/features/home/data/schedule_repository.dart`(`create`에 `batchId`), `control_sheet.dart`, `assets/l10n/ko.json`
-- Test: `test/features/home/schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
+- Modify: `lib/features/home/domain/schedule_window.dart`(`overlappingDays`), `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `lib/features/home/data/schedule_repository.dart`(`create`에 `batchId`), `control_sheet.dart`, `assets/l10n/ko.json`
+- Test: `test/features/home/schedule_window_test.dart`(추가), `schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
 
 **Context:**
 - Depends on: Task 2, 3, 5
 - Produces:
   - `class ScheduleWriter { ScheduleWriter(ScheduleRepository repo); Future<List<Schedule>> create(String deviceId, ScheduleDraft draft, {String? batchId}); Future<void> updateRow(Object row, ScheduleDraft draft); Future<void> setEnabled(Object row, bool enabled); Future<void> remove(Object row); Future<void> setBatch(Object row, String? batchId); }` — 구간은 지금의 되돌리기 규칙 그대로
+  - `ScheduleWindow.overlappingDays(ScheduleWindow other) → List<int>`: 이 구간의 **시작 요일** 중 `other`와 겹치는 것(1=월). 자정을 넘기는 구간도 시작 요일로 센다. 기능이 다르거나 안 겹치면 빈 목록
   - `class ScheduleSaveResult { final List<String> saved; final Map<String, Object> failed; final List<String> overlapNotRemoved; }`
   - `final scheduleActionsProvider = Provider<ScheduleActions>`; `class ScheduleActions` — `Map<String, List<Object>> overlaps(ScheduleDraft draft, Iterable<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> save(ScheduleDraft draft, List<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> setEnabled(ScheduleGroupRow row, bool enabled)`, `Future<ScheduleSaveResult> remove(ScheduleGroupRow row)`
   - `Future<Set<String>?> openScheduleTargets(BuildContext context, {required ScheduleDevice device, required Set<String> selected})`
 - Must know:
   - 노드: 목록 `2379:11880`·`2481:16893`, 편집 `2481:14933`·`2481:16790`, 기기 선택 `2379:11931`. 겹치는 기기를 따로 막는 `2481:15530`은 쓰지 않는다(R4).
+  - **겹침 처리(R19):** 옛 예약에서 `overlappingDays`만 뺀다. '매일'은 남은 요일의 요일 지정으로 바꾸고, 남는 요일이 없으면 지운다. `ScheduleWriter.updateRow`로 쓴다. 요일은 **켜기 기준**이고, 자정을 넘기는 구간의 끄기 행은 지금 규칙(`offDays`)대로 하루 밀린다. 시각·밝기·스마트 조건은 그대로 둔다. 요일이 달라진 기기는 `groupSchedules`가 알아서 다른 줄로 나눈다(`batch_id`는 그대로). 아래의 "지운다"는 모두 이 규칙을 뜻한다.
   - 저장 순서: 새 예약을 모든 대상에 만든다 → **만들기에 성공한 기기만** 겹친 옛 예약을 지운다. 대상 중 `AllSchedules.failed`에 든 기기가 있으면 저장하지 않고 이름을 밝힌다. 만들기에 실패한 기기의 옛 예약은 그대로 둔다. 겹침은 **켜진** 옛 예약만 본다.
   - 기기 2대 이상이면 `batchId`(uuid v4), 1대면 null. 수정에서 기기를 더하면 그 기기에 새로 만들고(1대 → 여러 대면 **기존 행에도** 새 `batch_id`를 PATCH), 빼면 그 기기 것만 지운다. 1대가 되면 남은 행의 `batch_id`를 null로 바꾼다.
   - 겹쳐서 지우는 대상이 다른 묶음의 한 기기면 그 기기 행만 지운다.
   - 작동 중 판정 `isRowRunning(row, state, now)`: 예약 작동 중이고 (`originId`가 그 on 행 id, 또는 `originId`가 목록에 없고 그 구간이 지금을 포함). 이력을 모르면(`activityKnown=false`) 한 번 다시 읽고, 그래도 모르면 켜져 있고 구간이 지금을 포함할 때 작동 중으로 본다.
   - 작동 중인 예약을 **끄거나 지울 때**: 끄기 명령 → 성공 → 예약 쓰기. 끄기 실패면 그 기기의 예약은 바꾸지 않는다.
   - 작동 중인 예약을 **덮어쓰거나 시각을 바꿀 때**: 새 예약 저장(실패면 여기서 끝, 기기·옛 예약 그대로) → 새 구간이 지금을 포함하면 **기기를 끄지 않는다**(켜진 채 이어지고 새 끄기 예약이 끈다). 포함하지 않으면 끄기 명령 → 성공 → 옛 예약 삭제. 끄기 실패면 옛 예약을 남기고 알린다. 온열 매트 단건은 기기 타이머가 늘어나지 않으므로 "오늘은 {시각}에 꺼지고 다음부터 새 시간으로 켜져요"를 알린다. 기기가 오프라인이면 "연결돼 있지 않아 지금은 기기를 끌 수 없어요. 예약만 중지할까요?" 모달.
-  - 꺼 둔 예약을 켤 때도 겹침 모달(B9). 분무는 끄기 명령이 없다.
-  - 개별 시트의 목록은 그 사육장에 걸린 모든 예약(일괄 포함). 일괄을 켜고 끄면 묶음 전체에 적용하고 `'{n}개 사육장에 함께 적용돼요'`(B4). 일괄 시트의 목록은 `isBatch`만.
+  - 겹침 창(문구 A5)은 [취소]/[예약 저장]이고 취소·창 밖 누르기는 전송 0건으로 편집기에 돌아온다. 꺼 둔 예약을 켤 때도 같은 창(B9). 분무는 끄기 명령이 없다.
+  - 개별 시트의 목록은 그 사육장에 걸린 모든 예약(일괄 포함). 일괄을 켜고 끄거나 고치면 묻지 않고 묶음 전체에 적용하고 `'{n}개 사육장에 함께 적용돼요'`(R20). 삭제 확인 창에는 `'{n}개 사육장에서 함께 삭제됩니다'`를 더한다. 일괄 시트에서 1대만 골라 저장하면 `'{이름} 예약으로 저장했어요'`(R21). 일괄 시트의 목록은 `isBatch`만.
   - 예약 기기 기본값: 개별 = 그 사육장, 일괄 = 전체(오프라인 포함. 예약은 서버가 가진다). 예약 기기 줄은 사육 모듈이 2대 이상일 때만 보인다.
   - 온열 매트 편집의 종료 선택지는 고른 기기 상한의 교집합. 비면 저장을 막고 이유를 보인다. 분무 9초는 `kMistSchedulesSupportLong`을 따른다.
   - 카드에는 지금 목록이 보이는 것을 유지한다: 마지막 실행 결과(`scheduleLastRunsForProvider(deviceId)`를 새로 만들고 기존 것은 껍데기. 일괄은 실패한 사육장 이름만)와 어긋난 켜짐 경고(`isMixed`).
@@ -479,7 +488,11 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - [ ] **Step 1: 실패하는 테스트** (REST 가짜 + 호출 순서 기록)
   - 구간을 A·B·C에 저장 → POST 6건, `batch_id`가 모두 같고 `pair_id`는 기기마다 다름. A 1대 → `batch_id` 키 없음.
   - B의 off 생성 실패 → B의 on 삭제, `saved == ['A','C']`, `failed.keys == ['B']`.
-  - C에 겹치는 옛 예약 → C에 대한 POST가 DELETE보다 먼저. C 생성 실패 → DELETE 0건.
+  - `overlappingDays`: 매일 10:00~14:00 vs 월 12:00~13:00 → `[1]`. 매일 22:00~04:00 vs 월 02:00~03:00 → `[7]`(일요일 밤에 시작한 것). 월·화 10:00~14:00 vs 매일 12:00~13:00 → `[1,2]`. 끝과 시작이 맞닿음 → `[]`.
+  - C의 옛 예약이 매일 10:00~14:00, 새 예약이 월 12:00~13:00 → C의 켜기·끄기 행 PATCH `days_of_week: [2..7]`, DELETE 0건. 새 예약이 매일이면 PATCH 0건, DELETE. 옛 예약이 매일 22:00~04:00이고 새 예약이 월 02:00~03:00 → 켜기 행 `[1..6]`, 끄기 행 `[2..7]`.
+  - 겹침 창에서 취소 → POST·PATCH·DELETE 0건, 편집기 값 그대로.
+  - 거실 시트에서 3대 묶음의 스위치 끄기 → PATCH가 3대 모두, 안내 `'3개 사육장에 함께 적용돼요'`. 일괄 시트에서 거실만 골라 저장 → `batch_id` 없음, 안내 `'거실 예약으로 저장했어요'`.
+  - C에 모든 요일이 겹치는 옛 예약 → C에 대한 POST가 DELETE보다 먼저. C 생성 실패 → DELETE 0건.
   - 겹친 옛 예약이 A·B·C 묶음이고 새 예약 대상이 C → 지운 행은 C 것뿐.
   - 작동 중 예약 끄기 → `fan_off` 다음 PATCH 순서. `fan_off`가 `busy` → PATCH 0건.
   - 작동 중이 아닌 예약 끄기 → 명령 0건.
@@ -516,8 +529,8 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 ### Task 8: 카드 홈
 
 **Files:**
-- Create: `lib/features/home/domain/home_card.dart`, `lib/features/home/data/home_card_order_store.dart`, `lib/features/home/presentation/home_card_providers.dart`, `integrated_home_view.dart`, `home_order_screen.dart`, `cage_home_screen.dart`, `widgets/home_card_view.dart`, `widgets/home_filter_chips.dart`, `widgets/bulk_dock_sheet.dart`, `widgets/cage_home_body.dart`
-- Modify: `home_screen.dart`(본문을 `CageHomeBody`로 옮기고 분기), `app_router.dart`(`/home` 아래 `cage`, 최상위 `/home/order`), `lib/features/notification/presentation/push_providers.dart`(로그아웃 정리만), `lib/features/notification/domain/local_notification_target.dart`(`routeAfterSelect`), `assets/l10n/ko.json`
+- Create: `lib/features/home/domain/home_card.dart`, `lib/features/home/data/home_card_order_store.dart`, `lib/features/home/presentation/home_card_providers.dart`, `integrated_home_view.dart`, `home_order_screen.dart`, `widgets/home_card_view.dart`, `widgets/home_filter_chips.dart`, `widgets/bulk_dock_sheet.dart`
+- Modify: `home_screen.dart`(카드 홈 분기), `app_router.dart`(최상위 `/home/order`), `lib/features/my_cage/presentation/device_detail_screen.dart`(D5가 (가)면 '모듈 화면 설정' 줄), `lib/features/notification/presentation/push_providers.dart`(로그아웃 정리만), `assets/l10n/ko.json`
 - Test: `test/features/home/home_card_providers_test.dart`, `integrated_home_view_test.dart`, `home_order_screen_test.dart`, `test/design/text_scale_overflow_test.dart`(추가)
 
 **Context:**
@@ -527,19 +540,18 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - `homeCardsProvider`(`FutureProvider<List<HomeCard>>`), `showsCardHomeProvider`(`Provider<bool>` = 스위치 && 사육 모듈 2대 이상 `kIntegratedHomeMaxModules` 이하), `homeFilterProvider`(`StateProvider<Set<String>>`, 빈 집합 = 전체)
   - `abstract class HomeCardOrderStore { List<String> load(String userId); Future<void> save(String userId, List<String> ids); Future<void> clearAll(); }` — Hive `app_settings`, 키 `home_card_order_<uid>`, `HiveHomeSelectionStore`와 같은 방식
   - `List<HomeCard> applyCardOrder(List<HomeCard> cards, List<String> saved)`
-  - `void openHomeCage(WidgetRef ref, GoRouter router, String deviceId)` — `selectedHomeDeviceIdProvider`를 먼저 바꾸고 `/home/cage`로 간다
-  - `String routeAfterSelect({required bool selected, bool cardHome = false})` — 팬 타이머 알림이고 기기 선택에 성공했고 카드 홈이면 `/home/cage`, 나머지는 지금과 같다
+  - `Future<void> openCageEnvDetail(WidgetRef ref, GoRouter router, String deviceId)` — `selectedHomeDeviceIdProvider`를 먼저 바꾸고 `/env-detail`을 push한다(온습도 상세는 `currentDeviceIdProvider`를 읽는다). 크레캠만 있는 카드는 카메라 상세로 간다(온습도가 없다)
   - `LcdNameSyncListener({required String deviceId, required Widget child})` — `HomeLcdRow` 안의 연결 복귀 listen을 옮긴 것. `HomeLcdRow`와 카드가 함께 쓴다(카드 홈에서도 대기 중인 이름 전송이 돌게)
 - Must know:
   - 노드: 홈 `2303:19441`(펼침)·`2303:19829`(접힘, 높이 69)·`2377:9021`(필터), 카드 `2305:5642`·`5610`·`5674`, 순서 `2303:18329`.
   - 기본 순서는 `homeDeviceSetsProvider` 순서 뒤에 크레캠만 있는 카드(등록순). `homeDeviceSetsProvider`는 사육 모듈 기준이라 크레캠만 있는 카드는 `enclosureSetsProvider`의 `camOnly`와 `camerasProvider`의 그룹 없는 카메라에서 더한다. 저장된 순서에 없는 새 카드는 맨 뒤, 사라진 id는 무시. `bulkTargetsProvider`·예약 화면 칩도 이 순서를 쓴다.
   - '전체' 칩은 왼쪽에 고정되고 나머지가 그 뒤로 스크롤된다. '전체'가 아닌 상태에서 '전체' → 전체, '전체'인 상태에서 '전체' → `/home/order`. 고른 칩을 모두 풀면 전체. 고른 카드가 사라지면 필터에서 뺀다.
   - 순서 화면은 `ReorderableListView`, [확인]과 뒤로가기 모두 저장.
-  - 영상(선택지 4A): 카드는 그 카메라의 최근 영상 사진(`ClipThumbnail`, 없으면 빈 영상 면) + 재생 버튼. 누른 카드 하나만 `WebRtcLiveView`를 그린다(`liveCardIdProvider`, `StateProvider.autoDispose<String?>`). 다른 카드 재생·칩 변경·카드가 화면 밖으로 나감·다른 화면으로 이동이면 null로 되돌려 위젯을 트리에서 뺀다. 확대 버튼은 지금처럼 확대 라이브. `KeepScreenOn`을 홈에 걸지 않는다.
-  - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 켜짐·잠금일 때만 아이콘 위 한 줄(A4). **누르는 순간의 상태가 여전히 켜짐·잠금일 때만** `handleHeaterTap`을 부른다. 그 사이 꺼졌으면 아무것도 하지 않는다(그 함수는 꺼진 상태에서 켜기를 묻는다).
-  - 일괄 도크 시트는 탭바 위에 선다(A1). 필터가 전체일 때만. 타일 글자는 전부 꺼짐 "전체 꺼짐", 전부 켜짐 "전체 켜짐", 나머지 "n/m 켜짐"(m = 그 기능이 있는 사육장, 온열 매트는 `bulkMatCapableProvider`. 연결이 끊긴 사육장도 m에 들고 켜짐으로 세지 않는다). m이 0이면 "비활성화" + 지금의 준비 중 안내. 목록 아래 여백에 시트 높이를 더한다.
+  - 영상(R8·R9): 카드는 최근 영상 사진(`ClipThumbnail`, 없으면 빈 영상 면)을 그리고, **가운데 카드 하나만** `WebRtcLiveView`를 그린다(`liveCardIdProvider`, `StateProvider.autoDispose<String?>`). 가운데 = 일괄 시트에 가리지 않은 영역의 중심에 가장 가까운, 카메라가 있는 카드. 스크롤이 끝나고(`ScrollEndNotification`) 1초 머문 뒤에 정한다. 다른 카드로 바뀌거나 화면을 떠나면 앞의 위젯을 트리에서 빼 연결을 바로 내린다(여러 개가 겹치지 않게). 첫 프레임 전에는 사진을 유지한다. `limited`·`failed`·오프라인이면 사진으로 두고 사유를 작게 보인다. 저절로 재시도하거나 모달을 띄우지 않는다(`WebRtcLiveView`에 모달을 막는 인자를 더한다). 카드를 누르면 그때 다시 시도하거나 409 모달을 띄운다. 확대 버튼은 지금처럼 확대 라이브. `KeepScreenOn`을 홈에 걸지 않는다.
+  - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 켜짐·잠금일 때만 아이콘 위 한 줄(A4, **미정 D3** — Task 8 착수 전에 답을 받는다). **누르는 순간의 상태가 여전히 켜짐·잠금일 때만** `handleHeaterTap`을 부른다. 그 사이 꺼졌으면 아무것도 하지 않는다(그 함수는 꺼진 상태에서 켜기를 묻는다).
+  - 일괄 도크 시트는 탭바 위에 선다(**미정 D1** — Task 8 착수 전에 답을 받는다). **칩 필터와 상관없이 항상 보이고(R7)**, 숫자와 실행 기기 기본값은 필터를 읽지 않는다. 타일 글자는 전부 꺼짐 "전체 꺼짐", 전부 켜짐 "전체 켜짐", 나머지 "n/m 켜짐"(m = 그 기능이 있는 사육장, 온열 매트는 `bulkMatCapableProvider`. 연결이 끊긴 사육장도 m에 들고 켜짐으로 세지 않는다). m이 0이면 "비활성화" + 지금의 준비 중 안내. 목록 아래 여백에 시트 높이를 더한다.
   - 온습도는 `envLiveViewProvider`의 규칙(연결이 끊겨도 값을 지우지 않는 등)을 따른다. 임의 값 금지.
-  - `CageHomeScreen`은 기기 id를 받지 않는다. **제목도 본문과 같은 `currentSetProvider`에서 읽는다.** 경로 id로 제목을 그리면, 카메라 탭에서 다른 카메라로 넘겨 선택이 바뀌었을 때 제목은 A인데 제어는 B로 간다. 헤더는 뒤로가기 + 사육장 이름. 1대 사용자의 홈은 같은 본문 + 지금 헤더로 화면이 달라지지 않는다.
+  - 온습도 상세 제목은 "온습도 상세"뿐이라 여러 사육장에서는 어느 사육장인지 보이지 않는다. 사육장 이름 표시는 기획자 답(D5)에 따른다. 1대 사용자의 홈은 지금 그대로다.
   - 선택만 바꾸는 기존 4곳(`camera_live_area.dart`·`push_providers.dart`·`push_lifecycle_observer.dart`·`notification_center_screen.dart`)은 **건드리지 않는다.** 화면을 옮기는 코드가 아니다.
 - Acceptance: 아래 테스트 + 카드 3종·칩·시트 수치 대조표.
 
@@ -547,16 +559,17 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 모듈 1대 + 카메라 3대 → 카드 홈 아님. 모듈 2대 → 카드 홈. 스위치 꺼짐 → 아님.
   - `applyCardOrder([a,b,c,d], ['c','x','a'])` → `c, a, b, d`.
   - 계정 A의 순서 저장 → 계정 B에서 기본 순서, 로그아웃 정리 뒤 A도 기본 순서. 계정이 바뀌면 `homeFilterProvider`가 빈 집합(Review Focus 4).
-  - 칩: 거실 → 카드 1장·일괄 시트 없음, 레오파드 추가 → 2장, 둘 다 해제 → 전체·시트 있음, '전체' 다시 → `/home/order`.
+  - 칩: 거실 → 카드 1장, 레오파드 추가 → 2장, 둘 다 해제 → 전체. 그동안 일괄 시트는 계속 있고 `'2/5 켜짐'`과 실행 기기 "전체 기기"가 그대로, '전체' 다시 → `/home/order`.
   - 5대 중 2대 켜짐 → `'2/5 켜짐'`, 0대 → `'전체 꺼짐'`, 허브 1대만 온열 매트 켜짐 → `'전체 켜짐'`.
-  - 처음엔 `WebRtcLiveView` 0개, A 재생 → 1개(A), B 재생 → 1개(B), 칩 변경 → 0개.
-  - A 화면을 연 채 `syncHomeSetToCamera`로 B 선택 → 제목 B, 환기팬 명령의 `device_id`도 B(Review Focus 4).
+  - 열고 1초 뒤 `WebRtcLiveView` 1개(가운데 카드 A), 스크롤 중 추가 연결 0건, B에서 멈추고 1초 뒤 → 1개(B)뿐. 1초 안에 지나친 카드는 offer 0건.
+  - A가 `limited`(다른 기기) → 사진 + "다른 기기에서 시청 중", 모달 0회. 카드를 누르면 모달 1회. `takeover` 자동 전송 0건.
   - 카메라 탭에서 카메라를 넘겨도 경로가 바뀌지 않음.
   - 카드 홈에서 기기가 오프라인→온라인 → 대기 중인 LCD 이름 전송 1회.
   - 모듈 31대 → 카드 홈 아님. 카드·도크만 떠 있을 때 `commands` 조회 0회.
   - 카드 환기팬 아이콘 → 시트 제목이 사육장 이름이고 명령의 `device_id`가 그 카드.
   - 히터 줄: 켜짐이면 보임, 누르기 직전 꺼짐으로 바뀌면 `heater_on` 0건.
-  - 팬 타이머 알림 탭 → 카드 홈이면 `/home/cage`, 아니면 `/home`. 온습도 이탈 푸시 → 지금처럼 `/env-detail`.
+  - B 카드 "이름 >" → `/env-detail`이고 B의 `device_id`로 조회한다. 크레캠만 있는 카드 → 카메라 상세.
+  - 팬 타이머 알림 탭 → 지금처럼 `/home`. 온습도 이탈 푸시 → 지금처럼 `/env-detail`.
   - 순서 화면에서 끌어 옮긴 뒤 뒤로가기 → 저장됨.
 - [ ] **Step 2:** 실행 → 실패. **Step 3:** 구현.
 - [ ] **Step 4:** PASS + 기존 `home_layout_test`·`home_header_bar_test`·`redesign_home_selection_test`·`router_tabs_test` 무수정 PASS.
