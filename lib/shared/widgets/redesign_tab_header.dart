@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -19,13 +21,16 @@ class RedesignTabHeader extends StatelessWidget {
       this.arrowKey,
       this.managementKey,
       this.accountKey,
+      this.backKey,
       this.onManageTap,
-      this.onAccountTap});
+      this.onAccountTap,
+      this.onBack,
+      this.title});
   final List<TabHeaderChoice> choices;
   final String? selectedId;
   final String emptyLabel;
   final ValueChanged<String> onSelected;
-  final Key? pillKey, arrowKey, managementKey, accountKey;
+  final Key? pillKey, arrowKey, managementKey, accountKey, backKey;
 
   /// 주면 관리 메뉴(실제 라우트 4개) 대신 같은 모양 버튼이 이 콜백만 부른다.
   /// 둘러보기(데모)가 실제 화면으로 새지 않게 쓴다(2026-12-17). null이면
@@ -34,6 +39,12 @@ class RedesignTabHeader extends StatelessWidget {
 
   /// 주면 `/profile` push 대신 이 콜백을 부른다. null이면 지금 그대로.
   final VoidCallback? onAccountTap;
+
+  /// 주면 왼쪽에 뒤로가기가 있고 이름 알약은 화면 가운데다(Figma 2526:19221).
+  final VoidCallback? onBack;
+
+  /// 주면 이름 알약 대신 화면 제목이 있다(카드 홈, Figma 2303:19441).
+  final String? title;
 
   /// 관리 메뉴(경로, 문구 키) — 네트워크 관리는 2026-11-19 Figma 1913:7111.
   static const _menuItems = [
@@ -59,10 +70,23 @@ class RedesignTabHeader extends StatelessWidget {
     return SizedBox(
         height: 44,
         child: Row(children: [
+          if (onBack != null)
+            SizedBox(
+                key: backKey,
+                width: 44,
+                height: 44,
+                child: IconButton(
+                    padding: EdgeInsets.zero,
+                    tooltip: 'management_back'.tr(),
+                    onPressed: onBack,
+                    icon: FigmaIcon.tinted(FigmaIcons.arrowPrevious,
+                        color: glass.textSecondary, size: 24))),
           Expanded(
-              child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: choices.isEmpty
+              child: _PillSlot(
+                  centered: onBack != null,
+                  child: title != null
+                      ? _Title(title!)
+                      : choices.isEmpty
                       ? const SizedBox.shrink()
                       : PopupMenuButton<String>(
                           tooltip:
@@ -164,7 +188,7 @@ class RedesignTabHeader extends StatelessWidget {
                                         size: 24),
                                   ])),
                         ))),
-          const SizedBox(width: 12),
+          if (onBack == null) const SizedBox(width: 12),
           SizedBox(
               key: managementKey,
               width: 44,
@@ -229,7 +253,7 @@ class RedesignTabHeader extends StatelessWidget {
                       ],
                   icon: FigmaIcon.tinted(FigmaIcons.management,
                       color: glass.textSecondary, size: 44))),
-          const SizedBox(width: 12),
+          SizedBox(width: onBack == null ? 12 : _CenteredPill.actionGap),
           SizedBox(
               key: accountKey,
               width: 44,
@@ -242,4 +266,74 @@ class RedesignTabHeader extends StatelessWidget {
                       color: glass.textSecondary, size: 24))),
         ]));
   }
+}
+
+/// 화면 제목 24/600. 글자를 키우면 머리 높이(44)에 맞게만 줄인다.
+class _Title extends StatelessWidget {
+  const _Title(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Semantics(
+            header: true,
+            child: Text(text,
+                style: TextStyle(
+                    fontFamily: 'Pretendard',
+                    fontSize: 24,
+                    height: 1.193359375,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.48,
+                    color: context.glass.textPrimary)),
+          ),
+        ),
+      );
+}
+
+/// 이름 알약의 자리 — 평소엔 왼쪽, 뒤로가기가 있으면 화면 가운데.
+class _PillSlot extends StatelessWidget {
+  const _PillSlot({required this.centered, required this.child});
+  final bool centered;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => centered
+      ? CustomSingleChildLayout(
+          delegate: const _CenteredPill(), child: child)
+      : Align(alignment: Alignment.centerLeft, child: child);
+}
+
+/// 뒤로가기(44)와 오른쪽 버튼 둘(44+8+44) 사이의 칸에서 알약을 **화면** 가운데에
+/// 둔다. 좁은 화면에서는 이름이 한두 글자로 줄지 않게 가운데를 조금 벗어난다.
+class _CenteredPill extends SingleChildLayoutDelegate {
+  const _CenteredPill();
+
+  static const actionGap = 8.0;
+  static const _maxWidth = 164.0;
+  static const _left = 8.0;
+  static const _right = 6.5;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen().copyWith(
+          maxWidth: math.min(
+              _maxWidth, math.max(0, constraints.maxWidth - _left - _right)));
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    // 오른쪽 버튼 쪽이 뒤로가기보다 (44+8)만큼 넓다.
+    final centered =
+        (size.width + 44 + actionGap - childSize.width) / 2;
+    return Offset(
+        math.max(
+            _left, math.min(centered, size.width - _right - childSize.width)),
+        (size.height - childSize.height) / 2);
+  }
+
+  @override
+  bool shouldRelayout(_CenteredPill oldDelegate) => false;
 }

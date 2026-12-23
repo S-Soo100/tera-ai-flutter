@@ -416,8 +416,22 @@ class WebRtcLiveController extends StateNotifier<WebRtcLiveState> {
 
   /// 자동 재연결(망·복귀·타이머·보임)을 멈춰 두는 상태 — 서버 시청 제한
   /// ([_limit], [retry]가 푼다) 또는 카메라 재시작 대기([_rebooting], 끝나면
-  /// [_onReboot]가 푼다). 진입점마다 둘을 따로 검사하지 않고 이것만 본다.
-  bool get _held => _limit != null || _rebooting;
+  /// [_onReboot]가 푼다), 카드 홈에서만 보는 실패([_quietFailed]). 진입점마다 따로
+  /// 검사하지 않고 이것만 본다.
+  bool get _held => _limit != null || _rebooting || _quietFailed;
+
+  /// 실패했는데 보는 뷰가 모두 조용한 뷰(카드 홈)다 — 저절로 다시 붙지 않는다.
+  /// 사용자가 누르거나([retry]) 떠났다 돌아오거나 보통 뷰가 열리면 풀린다.
+  bool get _quietFailed =>
+      state.phase == WebRtcLivePhase.failed &&
+      _visibleViewers.isNotEmpty &&
+      _quietViewers.containsAll(_visibleViewers);
+
+  /// 새로 시도하기 전에 [_quietFailed]를 푼다.
+  void _clearQuietFailure() {
+    if (!_quietFailed) return;
+    state = const WebRtcLiveState(phase: WebRtcLivePhase.connectingConfig);
+  }
 
   // ICE 후보: sessionId 확보 전 로컬 큐
   final List<RTCIceCandidate> _pendingCandidates = [];
@@ -460,27 +474,49 @@ class WebRtcLiveController extends StateNotifier<WebRtcLiveState> {
   // 탭에 있어도 홈·카메라 탭 라이브가 계속 영상을 받고, 실패면 60초마다
   // 재시도했으며, 시청 기록에 안 본 시간이 섞였다. 라이브 뷰가 보임을 알린다.
   final Set<Object> _visibleViewers = {};
+  final Set<Object> _quietViewers = {};
   bool _hasViewers = false; // 뷰가 한 번이라도 붙었나 — 전엔 보이는 것으로 본다
   Timer? _hiddenTimer;
 
   bool get _visible => !_hasViewers || _visibleViewers.isNotEmpty;
 
   /// 라이브 뷰가 붙거나 보임이 바뀌면 부른다(TickerMode — 다른 탭·위를 덮은
-  /// 화면이면 false).
-  void setViewerVisible(Object viewer, bool visible) {
+  /// 화면이면 false). [quiet]는 사용자가 고르지 않고 저절로 켜진 뷰(카드 홈)다.
+  void setViewerVisible(Object viewer, bool visible, {bool quiet = false}) {
     _hasViewers = true;
+    final wasQuietFailed = _quietFailed;
+    if (quiet) {
+      _quietViewers.add(viewer);
+    } else {
+      _quietViewers.remove(viewer);
+    }
     if (visible) {
       _visibleViewers.add(viewer);
     } else {
       _visibleViewers.remove(viewer);
     }
     _onVisibilityChanged();
+    // 사용자가 연 화면이 함께 본다 — 멈춰 둔 연결을 새로 시작한다.
+    if (wasQuietFailed && visible && !_quietFailed) {
+      _startRecoveryWindow();
+      _reconnectNow('viewer');
+    }
   }
 
   /// 라이브 뷰가 사라지면 부른다.
   void removeViewer(Object viewer) {
     _visibleViewers.remove(viewer);
+    _quietViewers.remove(viewer);
     _onVisibilityChanged();
+  }
+
+  /// 보는 뷰가 없으면 [kWebRtcHiddenGrace]를 기다리지 않고 지금 내린다. 카드 홈이
+  /// 다른 카메라를 켜기 전에 부른다 — 두 연결이 겹치지 않게.
+  void releaseIfHidden() {
+    if (_disposed || !_started || _visible) return;
+    _hiddenTimer?.cancel();
+    _hiddenTimer = null;
+    unawaited(_suspend('hidden'));
   }
 
   void _onVisibilityChanged() {
@@ -727,6 +763,7 @@ class WebRtcLiveController extends StateNotifier<WebRtcLiveState> {
     // 백그라운드 동안의 망 변화는 무시했다 — 지금 붙을 망을 기준선으로 삼는다.
     // 안 하면 복귀 뒤 같은 신호의 재알림을 "변경"으로 보고 새 시도를 취소한다.
     if (!_isNoNetwork(_lastNetwork)) _netApplied = _lastNetwork;
+    _clearQuietFailure();
     if (_held) {
       // 제한 안내는 돌아와도 그대로 — 다시 요청은 사용자가 누를 때만.
       // 재시작 중이면 끝날 때 붙는다.
@@ -756,6 +793,7 @@ class WebRtcLiveController extends StateNotifier<WebRtcLiveState> {
       return;
     }
     _clearLimit();
+    _clearQuietFailure();
     _view?.onManualRetry();
     // 사용자가 직접 누르면 DB가 오프라인이라고 해도 한 번은 실제로 시도한다
     // (is_online은 낡을 수 있다).

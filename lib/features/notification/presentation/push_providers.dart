@@ -7,6 +7,7 @@ import '../../../core/router/router_top_path.dart';
 import '../../../core/supabase/supabase_provider.dart';
 import '../../app_update/presentation/app_update_providers.dart';
 import '../../../shared/services/local_notifications.dart';
+import '../../home/data/home_card_order_store.dart';
 import '../../home/data/home_selection_store.dart';
 import '../../home/presentation/home_set_providers.dart';
 import '../../my_cage/data/device_wifi_name_store.dart';
@@ -72,7 +73,7 @@ final pushLifecycleControllerProvider =
     ),
     // 로그아웃 뒤 로컬 정리 — 예약 알림과 기기별 Wi-Fi 이름(집·사무실
     // 네트워크 이름이라 계정 데이터로 본다, CLAUDE.md 3층 계정 격리 ③),
-    // 기기별 LCD 문구·화면 꺼짐 예약 시간, 홈에서 마지막으로 본 사육장.
+    // 기기별 LCD 문구·화면 꺼짐 예약 시간, 홈에서 마지막으로 본 사육장과 카드 순서.
     clearLocalNotifications: () async {
       await core.cancelAll();
       await const HiveDeviceWifiNameStore().clearAll();
@@ -80,6 +81,7 @@ final pushLifecycleControllerProvider =
       await const HiveLcdQuietStore().clearAll();
       await const HiveLcdNameSyncStore().clearAll();
       await const HiveHomeSelectionStore().clearAll();
+      await const HiveHomeCardOrderStore().clearAll();
     },
     prepareOpen: (item) => selectNotificationDevice(item.targetDeviceId,
         myDeviceIds: ref.read(notificationDeviceIdsProvider),

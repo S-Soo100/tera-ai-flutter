@@ -25,12 +25,14 @@ class LocalTapRouter {
     required Future<Iterable<String>> Function() myDeviceIds,
     required void Function(String deviceId) select,
     required void Function(String route) open,
+    bool Function()? isCardHome,
     Duration timeout = const Duration(seconds: 5),
   })  : _currentUserId = currentUserId,
         _currentPath = currentPath,
         _myDeviceIds = myDeviceIds,
         _select = select,
         _open = open,
+        _isCardHome = isCardHome,
         _timeout = timeout;
 
   final String? Function() _currentUserId;
@@ -38,6 +40,9 @@ class LocalTapRouter {
   final Future<Iterable<String>> Function() _myDeviceIds;
   final void Function(String deviceId) _select;
   final void Function(String route) _open;
+
+  /// `/home`이 카드 홈인가. 기기를 고른 뒤에 묻는다 — 목록을 읽어야 알 수 있다.
+  final bool Function()? _isCardHome;
   final Duration _timeout;
 
   DeviceNotificationTarget? _pending;
@@ -79,7 +84,8 @@ class LocalTapRouter {
         },
         timeout: _timeout);
     if (!stillValid()) return;
-    _open(target.routeAfterSelect(selected: selected));
+    _open(target.routeAfterSelect(
+        selected: selected, cardHome: _isCardHome?.call() ?? false));
   }
 
   void dispose() {

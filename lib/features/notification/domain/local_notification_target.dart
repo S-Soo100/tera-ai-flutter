@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../core/router/tab_branches.dart';
+
 /// 로컬 알림 payload 읽기(2026-11-16 — 알림 눌러 해당 화면 이동).
 ///
 /// 이 폰이 건 로컬 알림은 세 종류다.
@@ -37,11 +39,14 @@ final class DeviceNotificationTarget extends LocalNotificationTarget {
   /// 기기 선택을 마친 뒤 갈 곳. 예약은 그 사육장이 홈에서 선택됐을 때만 예약
   /// 화면이다 — 예약 화면은 홈 선택 사육장을 보여 주므로, 선택하지 못했으면
   /// (내 기기 아님·목록 조회 실패) 엉뚱한 사육장 예약을 고치지 않게 홈으로.
-  /// 팬 타이머는 언제나 홈.
-  String routeAfterSelect({required bool selected}) =>
-      kind == DeviceNotificationKind.schedule && selected
-          ? '/home/routines'
-          : '/home';
+  /// 팬 타이머는 언제나 홈. `/home`이 카드 홈이면([cardHome]) 고른 사육장의 기존
+  /// 홈으로 — 카드 목록에서는 어느 사육장 알림인지 알 수 없다.
+  String routeAfterSelect({required bool selected, bool cardHome = false}) =>
+      switch (kind) {
+        _ when !selected => '/home',
+        DeviceNotificationKind.schedule => '/home/routines',
+        DeviceNotificationKind.fan => cardHome ? kHomeCagePath : '/home',
+      };
 
   @override
   bool operator ==(Object other) =>

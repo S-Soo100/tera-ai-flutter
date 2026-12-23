@@ -8,6 +8,8 @@ import '../config/feature_flags.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/app_update/presentation/app_update_providers.dart';
 import '../../features/app_update/presentation/update_required_screen.dart';
+import '../../features/home/presentation/home_card_providers.dart';
+import '../../features/home/presentation/home_order_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/my_pets/presentation/my_pets_screen.dart';
 import '../../features/my_cage/presentation/nightly_report_view.dart';
@@ -267,7 +269,8 @@ GoRouter buildAppRouter({
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return _ScaffoldWithBottomNav(navigationShell: navigationShell);
+          return _ScaffoldWithBottomNav(
+              navigationShell: navigationShell, path: state.uri.path);
         },
         branches: [
           // Tab 1: Home
@@ -275,7 +278,16 @@ GoRouter buildAppRouter({
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const HomeScreen(),
+                builder: (context, state) =>
+                    HomeScreen(covered: state.uri.path == kHomeCagePath),
+                routes: [
+                  // 카드 홈에서 연 사육장 하나의 기존 홈(통합제어). 셸 안이라 독이
+                  // 있고, 뒤로가기는 카드 홈이다.
+                  GoRoute(
+                    path: 'cage',
+                    builder: (context, state) => const CageHomeScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -676,6 +688,11 @@ GoRouter buildAppRouter({
               : const RoutineSettingsScreen(),
         ),
       ),
+      // 카드 홈의 순서 변경(Figma 2303:18329) — 셸 밖이라 독이 없다.
+      GoRoute(
+        path: kHomeOrderPath,
+        builder: (context, state) => const HomeOrderScreen(),
+      ),
       // 온습도 상세 (Figma §A.5·§A.6) — 홈 요약 카드 진입, 풀스크린 다이얼로그.
       // 비공개(kPublicPaths 미등록) — 온습도는 계정 종속 데이터다.
       GoRoute(
@@ -717,7 +734,11 @@ GoRouter buildAppRouter({
 class _ScaffoldWithBottomNav extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
-  const _ScaffoldWithBottomNav({required this.navigationShell});
+  /// 셸 안의 현재 경로.
+  final String path;
+
+  const _ScaffoldWithBottomNav(
+      {required this.navigationShell, required this.path});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -729,11 +750,14 @@ class _ScaffoldWithBottomNav extends ConsumerWidget {
     final selecting = onCameraTab &&
         ref.watch(clipSelectionProvider(ClipSelectionScope.feed)
             .select((s) => s.active));
+    // 카드 홈에는 탭바가 없다(R26). 다른 탭은 카드에서 연 기존 홈의 탭바로 간다.
+    final onCardHome = path == kHomeTabPaths.first &&
+        ref.watch(showsCardHomeProvider);
     return Scaffold(
       extendBody: true,
       body: navigationShell,
       // 바 자체가 SafeArea(bottom)를 안고 있다 — 여기서 또 감싸면 인셋이 두 번 든다.
-      bottomNavigationBar: selecting
+      bottomNavigationBar: selecting || onCardHome
           ? null
           : GlassDock(
               currentIndex: navigationShell.currentIndex,

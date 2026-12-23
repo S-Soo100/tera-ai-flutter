@@ -1,7 +1,6 @@
-import 'dart:async';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,19 +11,103 @@ import '../../../shared/widgets/glass_tab_shell.dart';
 import '../../../shared/widgets/figma_icon.dart';
 import '../../../shared/widgets/redesign_empty_state.dart';
 import '../../../shared/widgets/skeleton_loading.dart';
-import '../../my_cage/presentation/lcd_name_sync_providers.dart';
 import '../../my_cage/presentation/my_cage_providers.dart';
 import '../../my_cage/presentation/supabase_module_providers.dart';
+import '../../my_cage/domain/device.dart';
 import '../../my_cage/domain/lcd_screen_state.dart';
 import '../../my_cage/presentation/widgets/lcd_setting_tile.dart';
+import '../domain/enclosure_set.dart';
+import 'home_card_providers.dart';
 import 'home_set_providers.dart';
+import 'integrated_home_view.dart';
 import 'widgets/cage_control_grid.dart';
 import 'widgets/device_offline_notice.dart';
 import 'widgets/env_summary_card.dart';
 import 'widgets/home_header_bar.dart';
+import 'widgets/lcd_name_sync_listener.dart';
 import 'widgets/top_fixed_area.dart';
 
-/// 홈 탭 — Figma `vivanaut app` Home (668:833) **단일 스크롤**.
+/// 홈 탭(`/home`). 사육 모듈이 여러 대면 카드 홈([IntegratedHomeView]), 아니면
+/// [CageHomeView]다([showsCardHomeProvider]).
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key, this.covered = false});
+
+  static const scheduleRowKey = Key('home_schedule_row');
+
+  /// 위에 `/home/cage`가 떠 있다. 그 사이 1대로 줄면 두 화면이 같은 기존 홈이라,
+  /// 가려진 쪽은 그리지 않는다(라이브를 둘이 잡지 않게).
+  final bool covered;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(showsCardHomeProvider)
+          ? const IntegratedHomeView()
+          : covered
+              ? const SizedBox.shrink()
+              : const _FreshCage(child: CageHomeView());
+}
+
+/// 카드 홈에서 연 사육장 하나의 기존 홈(`/home/cage`, Figma 2526:19221). 뒤로가기는
+/// 항상 새 홈이다. 카드 홈이 아니게 되면(1대로 줄면) 뒤로가기 없는 기존 홈이고,
+/// 시스템 뒤로도 기존 홈처럼 앱을 나간다.
+class CageHomeScreen extends ConsumerWidget {
+  const CageHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cardHome = ref.watch(showsCardHomeProvider);
+    return PopScope(
+      canPop: cardHome,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) SystemNavigator.pop();
+      },
+      child: _FreshCage(
+        child: CageHomeView(
+            onBack: cardHome ? () => Navigator.of(context).pop() : null),
+      ),
+    );
+  }
+}
+
+/// 카드 홈에서 기존 홈으로 바뀌는 순간 [currentSetProvider]는 앞 사육장을 들고 있다.
+/// 그대로 그리면 그 사육장의 라이브가 잠깐 켜져 두 연결이 겹친다 — 새 사육장을 읽을
+/// 때까지만 뼈대를 보인다. 한 번 연 뒤에는 끼어들지 않는다.
+class _FreshCage extends ConsumerStatefulWidget {
+  const _FreshCage({required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<_FreshCage> createState() => _FreshCageState();
+}
+
+class _FreshCageState extends ConsumerState<_FreshCage> {
+  bool _fresh = false;
+
+  bool _isStale() {
+    final current = ref.watch(currentSetProvider);
+    final selected = ref.watch(selectedHomeDeviceIdProvider);
+    final ids = [
+      for (final s in ref.watch(homeDeviceSetsProvider).valueOrNull ??
+          const <EnclosureSet>[])
+        s.device?.id
+    ];
+    final id = current.valueOrNull?.device?.id;
+    return current.isLoading &&
+        id != null &&
+        (!ids.contains(id) || (id != selected && ids.contains(selected)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _fresh = _fresh || !_isStale();
+    return _fresh
+        ? widget.child
+        : const GlassTabShell(
+            child: SkeletonLoading(width: double.infinity, height: 280));
+  }
+}
+
+/// 사육장 하나의 홈 — Figma `vivanaut app` Home (668:833) **단일 스크롤**.
 ///
 /// PRD 재설계 1단계(2026-09-02, §4.1): 서브탭·타임라인·개체 프로필 분기 폐기.
 /// 위→아래(마진 12, 섹션 간격 12):
@@ -39,10 +122,11 @@ import 'widgets/top_fixed_area.dart';
 /// [DeviceOfflineNotice]는 **그리드 위**에 남긴다 — 오프라인 사유 고지는 안전
 /// 기능이다(회색 버튼만 두면 고장으로 읽힌다). 타이머 진행은 상단 칩 대신
 /// 제어 타일 부제 카운트다운으로 보인다(2026-09-16, Figma 1107:7995).
-class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+class CageHomeView extends ConsumerWidget {
+  const CageHomeView({super.key, this.onBack});
 
-  static const scheduleRowKey = Key('home_schedule_row');
+  /// 주면 머리 왼쪽에 뒤로가기가 있다.
+  final VoidCallback? onBack;
 
   /// Figma A.4 좌우 마진·섹션 간격.
   static const double _margin = 12;
@@ -55,11 +139,11 @@ class HomeScreen extends ConsumerWidget {
     return GlassTabShell(
       child: Column(
         children: [
-          const Padding(
+          Padding(
             // top 0 — Figma 668:833은 헤더가 status bar 바로 아래 선다
             // (Frame 56 y=62 = status bar 끝, 추가 여백 없음).
-            padding: EdgeInsets.fromLTRB(_margin, 0, _margin, _gap),
-            child: HomeHeaderBar(),
+            padding: const EdgeInsets.fromLTRB(_margin, 0, _margin, _gap),
+            child: HomeHeaderBar(onBack: onBack),
           ),
           Expanded(
             child: sets.when(
@@ -221,15 +305,11 @@ class HomeLcdRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final device = ref.watch(currentSetProvider).valueOrNull?.device;
     if (device == null) return const SizedBox.shrink();
-    // 보고 있는 기기가 꺼짐→켜짐으로 바뀌면 이 기기의 LCD 이름 맞추기 대기를
-    // 처리한다(2026-12-18 — 주기 확인 대신. 대기가 없으면 조회하지 않는다).
-    ref.listen<bool?>(
-        deviceLinkStatusProvider(device.id)
-            .select((s) => s.valueOrNull?.isOnline), (prev, next) {
-      if (prev == false && next == true) {
-        unawaited(ref.read(lcdNameSyncProvider).runOne(device.id));
-      }
-    });
+    return LcdNameSyncListener(
+        deviceId: device.id, child: _row(context, ref, device));
+  }
+
+  Widget _row(BuildContext context, WidgetRef ref, Device device) {
     // 실시간 능력(OTA 반영) → 목록 스냅샷.
     final support = ref.watch(deviceLinkStatusProvider(device.id)
             .select((s) => s.valueOrNull?.lcdSupport)) ??
