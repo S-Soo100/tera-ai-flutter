@@ -662,7 +662,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 ### Task 10: 출시
 
 **Files:**
-- Modify: `feature_flags.dart`, `bulk_control.dart`(`kBulkCommandSource` 기본값), 필요하면 `mist_duration.dart`(`kMistSchedulesSupportLong`), `pubspec.yaml`(minor), `CHANGELOG.md`, `.claude/rules/cage-control.md`, `docs/contracts/cage-control.md`, `CLAUDE.md`(제어 진입점 문장), `test/regression/redesign_baseline_guard_test.dart`(새 핵심 파일 추가), `docs/handoffs/README.md`
+- Modify: `feature_flags.dart`, `bulk_control.dart`(`kBulkCommandSource` 기본값), 필요하면 `mist_duration.dart`(`kMistSchedulesSupportLong`), `pubspec.yaml`(**`1.0.1`** + 직전 빌드+1, 2026-12-23 사용자 결정), `CHANGELOG.md`, `.claude/rules/cage-control.md`, `docs/contracts/cage-control.md`, `CLAUDE.md`(제어 진입점 문장), `test/regression/redesign_baseline_guard_test.dart`(새 핵심 파일 추가), `docs/handoffs/README.md`
 
 **Context:**
 - Depends on: Task 1~9, 서버 S1·S2·S3 운영 배포, 디자이너 회신 반영, 사용자 실기 확인
@@ -684,4 +684,4 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - [ ] **Step 5:** 한 번 배포된 뒤 옛 시트·예약 화면과 스위치를 지우는 정리는 별도 작업으로 제안한다.
 
 > **미리 해 둔 것(2026-12-23, 스위치는 꺼짐):** 스위치를 켠 상태의 `flutter test` 전체 통과(옛 화면 테스트는 `integratedControlProvider`를 false로 덮음), 규칙·계약 문서와 기준선 가드에 새 파일 추가, RESULTS.md에 확인표 틀.
-> **막힌 것:** 서버 요청서를 아직 보내지 않아 S1~S3이 없고, 실기 확인이 남았다. 그래서 Step 1·2·4는 하지 않았다.
+> **막힌 것:** 서버 S1~S3이 아직 없고(요청서는 2026-12-23 사용자가 직접 전달 중), 실기 확인이 남았다. 그래서 Step 1·2·4는 하지 않았다.
