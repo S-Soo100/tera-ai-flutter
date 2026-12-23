@@ -35,7 +35,7 @@
 2. **일괄 예약 저장** — (A, 추천) 기기별 REST에 `batch_id`만 얹는다. 일부 실패하면 성공한 사육장은 두고 실패한 사육장 이름을 보여 준다. 기기 하나의 on/off 짝은 지금의 되돌리기 규칙이 지킨다. (B) 서버에 트랜잭션 API를 요청하고 기다린다. 서버 일이 커지고, 일부만 저장된 상태도 기기별로는 온전해 위험하지 않다.
 3. **일괄 실행의 소속** — (A, 추천) `source_id` 묶음. 다른 폰에서도 같고, 개별로 다시 조작한 사육장은 최신 명령이 바뀌어 저절로 빠진다. (B) 이 폰에만 기억. 재설치·다른 폰에서 사라진다.
 4. **카드 영상** — **2026-12-23 사용자 결정: (B), 다른 폰이 보는 카메라는 사진만(스펙 R8·R9).** 아래 (B)의 두 문제는 Task 8의 자동 라이브 규칙으로 막는다. (A) 카드는 최근 영상 사진 + 재생 버튼. 누르면 그 카드만 그 자리에서 라이브가 되고, 다른 카드를 누르면 앞의 것은 사진으로 돌아간다. (B) 화면 가운데 카드가 저절로 라이브. 스크롤만 해도 연결이 카드마다 30초씩 남아 겹치고(`kWebRtcHiddenGrace`), 다른 폰이 보는 카메라에서 멈추면 '시청 기기 전환하기' 모달이 저절로 뜬다. (C) 모두 라이브. 데이터와 시청 제한 문제.
-5. **카드 "이름 >"** — (A, 추천) 지금 홈 본문을 그 사육장으로 연다(`/home/cage`). 온습도 상세·모듈 화면 설정으로 가는 길이 이것뿐이라 없앨 수 없다.
+5. **카드 "이름 >"** — **2026-12-23 사용자 결정: 그 사육장의 온습도 상세(`/env-detail`)를 연다(스펙 R18).** 지금 홈 본문을 따로 여는 화면(`/home/cage`)은 만들지 않는다. 예약은 일괄 제어 바의 "예약 설정 >"과 개별 시트의 예약 탭으로 간다. '모듈 화면 설정'은 지금 홈의 줄(`HomeLcdRow`)이 유일한 길이라, 2대 이상에서는 `device_detail_screen.dart`(기기 관리 → 모듈)에 같은 줄을 더하는 안을 둔다(**미정 D5**, Task 8 착수 전에 답을 받는다).
 6. **둘러보기(데모)** — (A, 추천) 출시 직전 task에서 데모 시트도 스테퍼로 바꾼다. (B) 옛 칩으로 둔다. 2026-12-17에 "실제 로그인된 것처럼"을 요청받았다.
 7. **일부만 켜져 있을 때의 일괄 스위치** — **2026-12-23 사용자 결정: 누를 때마다 묻는다(스펙 R5·R6).** 아래 (A)·(B)는 쓰지 않는다. (A) 고른 기기 중 하나라도 켜져 있으면 스위치는 켜짐이고 글자는 "2/5 켜짐"이다. 한 번 누르면 켜진 기기가 모두 꺼진다. 꺼진 나머지를 켜려면 실행 기기에서 '꺼짐' 묶음만 고른다(Figma의 "환기팬 꺼진 기기만"). 켜진 기기의 타이머를 덮어쓰는 일이 없다. (B) 모두 켜져야 켜짐. 한 번에 끌 수 없고, 누르면 돌던 타이머까지 덮인다.
 
@@ -66,7 +66,7 @@
 **사육장 5대(4대 연결, 1대 꺼짐)**
 5. 홈이 카드 목록이다. 위에 [전체 ⇅][크랑이네 사육장][레오파드 사육장]… 칩, 카드마다 최근 영상 사진·"이름 >"·온도·습도·아이콘 4개. 스크롤을 멈추면 화면 가운데 카드 하나만 사진이 라이브로 바뀐다. 가족이 다른 폰으로 보고 있는 카메라면 사진 위에 "다른 기기에서 시청 중"만 보이고 창은 뜨지 않는다. 연결 안 된 사육장은 이름이 흐리고 아이콘이 눌리지 않는다. 아래에 "일괄 제어" 시트가 탭바 위에 서 있다. 바를 아래로 밀면 제목 줄만 남는다.
 6. [거실] 칩을 누르면 '전체'가 풀리고 거실 카드만 보인다. [레오파드]도 누르면 둘 다 보인다. 아래 일괄 제어 시트는 그대로 있고 "2/5 켜짐" 숫자도 바뀌지 않는다. '전체'를 누르면 카드가 모두 돌아온다. '전체'인 채 한 번 더 누르면 순서 변경 화면이다. 끌어서 바꾸고 뒤로 가면 저장돼 있다.
-7. 카드의 환기팬 아이콘을 누르면 제목이 "크랑이네 사육장"인 개별 시트가 열린다. "이름 >"을 누르면 그 사육장의 지금 홈 화면이 열린다.
+7. 카드의 환기팬 아이콘을 누르면 제목이 "크랑이네 사육장"인 개별 시트가 열린다. "이름 >"을 누르면 그 사육장의 온습도 상세가 열린다.
 8. 일괄 제어에서 "환기팬 2/5 켜짐"을 누르면 "환기팬 일괄 제어" 시트다. 실행 기기 '전체 기기', 스위치는 켜짐에 "2/4 켜짐"이다. 시간을 2시간으로 하고 스위치를 누르면 [모두 끄기]/[모두 켜기]를 묻는다. [모두 켜기]를 누르면 꺼진 2대와 남은 시간이 30분이던 1대는 지금부터 2시간이 되고, '계속'으로 켜져 있던 1대는 그대로 둔다. 창 밖을 누르면 아무 일도 없다. 모두 꺼져 있었다면 묻지 않고 켜진다. 한 사육장에 1시간 뒤 시작하는 환기 예약이 있으면 "일괄 제어를 실행할까요? 일부 사육장의 기존 예약과…" 모달이 뜬다. [일괄 제어 실행]을 누르면 연결된 4대에 켜기가 나가고 잠시 로딩이 흐른 뒤 "켜짐 · 1h 59m 뒤 종료"가 된다.
 9. 한 대가 응답하지 않으면 "3대 켜짐 · 확인 필요: 레오파드 사육장(응답 늦음)"이 뜬다.
 10. 1시간 뒤 다시 연다. "켜짐 · 59m 58s 뒤 종료". 실행 기기를 눌러 4번 사육장의 체크를 풀고 뒤로 가면 4번만 꺼지고 나머지는 남은 시간 그대로 돈다. 다시 체크하고 뒤로 가면 4번이 남은 59분만 돈다. 마지막 한 대의 체크는 풀리지 않는다. 온열 매트를 이렇게 더할 때는 확인 모달이 먼저 뜬다.
@@ -127,7 +127,7 @@
 1. 일괄 실행 중 한 사육장을 개별 시트에서 껐다가 일괄 시트를 연다: 그 사육장은 구성원에서 빠져 있고, 일괄 끄기가 다시 가지 않는다. (Task 5)
 2. 시트를 연 채 기기가 오프라인이 됨: 대상에서 빠지고 "전체 기기"는 남은 기기를 뜻한다. 대상이 0대면 스위치가 잠긴다. (Task 5)
 3. 자정을 넘는 주간 예약(토 22:00~일 06:00)과 일요일 05:00 예약의 겹침. (Task 2)
-4. 사육장 A 화면을 연 채 카메라 탭에서 B로 넘기고 돌아옴: 제목과 제어 대상이 항상 같은 사육장이다. 계정을 바꾸면 카드 순서와 칩 선택이 남지 않는다. (Task 8)
+4. 지금 선택이 A인데 B 카드의 "이름 >"이나 아이콘을 누름: 온습도 상세와 제어 대상이 항상 누른 카드의 사육장이다. 계정을 바꾸면 카드 순서와 칩 선택이 남지 않는다. (Task 8)
 5. 글자 2.0배·폭 320에서 스테퍼 줄과 "켜짐 · 11h 50m 뒤 종료"가 넘치지 않는다. (Task 4·9)
 
 ---
@@ -148,7 +148,7 @@
 | `home/presentation/all_schedules_provider.dart` | 모든 사육장의 예약 |
 | `home/presentation/widgets/control/*.dart` | 새 시트. `control_parts.dart`·`control_stepper.dart`는 provider를 import하지 않는다(데모 공유) |
 | `home/presentation/integrated_schedule_screen.dart`, `schedule_target_screen.dart` | 전체 화면 예약 설정·예약 기기 선택 |
-| `home/presentation/integrated_home_view.dart`, `home_order_screen.dart`, `cage_home_screen.dart`, `widgets/home_card_view.dart`, `widgets/bulk_dock_sheet.dart` | 카드 홈 |
+| `home/presentation/integrated_home_view.dart`, `home_order_screen.dart`, `widgets/home_card_view.dart`, `widgets/bulk_dock_sheet.dart` | 카드 홈 |
 
 병합 묶음: Task 0은 코드 없음, **M-A** = Task 1~3, **M-B** = Task 4~7, **M-C** = Task 8~9, **출시** = Task 10.
 
@@ -523,8 +523,8 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 ### Task 8: 카드 홈
 
 **Files:**
-- Create: `lib/features/home/domain/home_card.dart`, `lib/features/home/data/home_card_order_store.dart`, `lib/features/home/presentation/home_card_providers.dart`, `integrated_home_view.dart`, `home_order_screen.dart`, `cage_home_screen.dart`, `widgets/home_card_view.dart`, `widgets/home_filter_chips.dart`, `widgets/bulk_dock_sheet.dart`, `widgets/cage_home_body.dart`
-- Modify: `home_screen.dart`(본문을 `CageHomeBody`로 옮기고 분기), `app_router.dart`(`/home` 아래 `cage`, 최상위 `/home/order`), `lib/features/notification/presentation/push_providers.dart`(로그아웃 정리만), `lib/features/notification/domain/local_notification_target.dart`(`routeAfterSelect`), `assets/l10n/ko.json`
+- Create: `lib/features/home/domain/home_card.dart`, `lib/features/home/data/home_card_order_store.dart`, `lib/features/home/presentation/home_card_providers.dart`, `integrated_home_view.dart`, `home_order_screen.dart`, `widgets/home_card_view.dart`, `widgets/home_filter_chips.dart`, `widgets/bulk_dock_sheet.dart`
+- Modify: `home_screen.dart`(카드 홈 분기), `app_router.dart`(최상위 `/home/order`), `lib/features/my_cage/presentation/device_detail_screen.dart`(D5가 (가)면 '모듈 화면 설정' 줄), `lib/features/notification/presentation/push_providers.dart`(로그아웃 정리만), `assets/l10n/ko.json`
 - Test: `test/features/home/home_card_providers_test.dart`, `integrated_home_view_test.dart`, `home_order_screen_test.dart`, `test/design/text_scale_overflow_test.dart`(추가)
 
 **Context:**
@@ -534,8 +534,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - `homeCardsProvider`(`FutureProvider<List<HomeCard>>`), `showsCardHomeProvider`(`Provider<bool>` = 스위치 && 사육 모듈 2대 이상 `kIntegratedHomeMaxModules` 이하), `homeFilterProvider`(`StateProvider<Set<String>>`, 빈 집합 = 전체)
   - `abstract class HomeCardOrderStore { List<String> load(String userId); Future<void> save(String userId, List<String> ids); Future<void> clearAll(); }` — Hive `app_settings`, 키 `home_card_order_<uid>`, `HiveHomeSelectionStore`와 같은 방식
   - `List<HomeCard> applyCardOrder(List<HomeCard> cards, List<String> saved)`
-  - `void openHomeCage(WidgetRef ref, GoRouter router, String deviceId)` — `selectedHomeDeviceIdProvider`를 먼저 바꾸고 `/home/cage`로 간다
-  - `String routeAfterSelect({required bool selected, bool cardHome = false})` — 팬 타이머 알림이고 기기 선택에 성공했고 카드 홈이면 `/home/cage`, 나머지는 지금과 같다
+  - `Future<void> openCageEnvDetail(WidgetRef ref, GoRouter router, String deviceId)` — `selectedHomeDeviceIdProvider`를 먼저 바꾸고 `/env-detail`을 push한다(온습도 상세는 `currentDeviceIdProvider`를 읽는다). 크레캠만 있는 카드는 카메라 상세로 간다(온습도가 없다)
   - `LcdNameSyncListener({required String deviceId, required Widget child})` — `HomeLcdRow` 안의 연결 복귀 listen을 옮긴 것. `HomeLcdRow`와 카드가 함께 쓴다(카드 홈에서도 대기 중인 이름 전송이 돌게)
 - Must know:
   - 노드: 홈 `2303:19441`(펼침)·`2303:19829`(접힘, 높이 69)·`2377:9021`(필터), 카드 `2305:5642`·`5610`·`5674`, 순서 `2303:18329`.
@@ -546,7 +545,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 켜짐·잠금일 때만 아이콘 위 한 줄(A4, **미정 D3** — Task 8 착수 전에 답을 받는다). **누르는 순간의 상태가 여전히 켜짐·잠금일 때만** `handleHeaterTap`을 부른다. 그 사이 꺼졌으면 아무것도 하지 않는다(그 함수는 꺼진 상태에서 켜기를 묻는다).
   - 일괄 도크 시트는 탭바 위에 선다(**미정 D1** — Task 8 착수 전에 답을 받는다). **칩 필터와 상관없이 항상 보이고(R7)**, 숫자와 실행 기기 기본값은 필터를 읽지 않는다. 타일 글자는 전부 꺼짐 "전체 꺼짐", 전부 켜짐 "전체 켜짐", 나머지 "n/m 켜짐"(m = 그 기능이 있는 사육장, 온열 매트는 `bulkMatCapableProvider`. 연결이 끊긴 사육장도 m에 들고 켜짐으로 세지 않는다). m이 0이면 "비활성화" + 지금의 준비 중 안내. 목록 아래 여백에 시트 높이를 더한다.
   - 온습도는 `envLiveViewProvider`의 규칙(연결이 끊겨도 값을 지우지 않는 등)을 따른다. 임의 값 금지.
-  - `CageHomeScreen`은 기기 id를 받지 않는다. **제목도 본문과 같은 `currentSetProvider`에서 읽는다.** 경로 id로 제목을 그리면, 카메라 탭에서 다른 카메라로 넘겨 선택이 바뀌었을 때 제목은 A인데 제어는 B로 간다. 헤더는 뒤로가기 + 사육장 이름. 1대 사용자의 홈은 같은 본문 + 지금 헤더로 화면이 달라지지 않는다.
+  - 온습도 상세 제목은 "온습도 상세"뿐이라 여러 사육장에서는 어느 사육장인지 보이지 않는다. 사육장 이름 표시는 기획자 답(D5)에 따른다. 1대 사용자의 홈은 지금 그대로다.
   - 선택만 바꾸는 기존 4곳(`camera_live_area.dart`·`push_providers.dart`·`push_lifecycle_observer.dart`·`notification_center_screen.dart`)은 **건드리지 않는다.** 화면을 옮기는 코드가 아니다.
 - Acceptance: 아래 테스트 + 카드 3종·칩·시트 수치 대조표.
 
@@ -558,13 +557,13 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 5대 중 2대 켜짐 → `'2/5 켜짐'`, 0대 → `'전체 꺼짐'`, 허브 1대만 온열 매트 켜짐 → `'전체 켜짐'`.
   - 열고 1초 뒤 `WebRtcLiveView` 1개(가운데 카드 A), 스크롤 중 추가 연결 0건, B에서 멈추고 1초 뒤 → 1개(B)뿐. 1초 안에 지나친 카드는 offer 0건.
   - A가 `limited`(다른 기기) → 사진 + "다른 기기에서 시청 중", 모달 0회. 카드를 누르면 모달 1회. `takeover` 자동 전송 0건.
-  - A 화면을 연 채 `syncHomeSetToCamera`로 B 선택 → 제목 B, 환기팬 명령의 `device_id`도 B(Review Focus 4).
   - 카메라 탭에서 카메라를 넘겨도 경로가 바뀌지 않음.
   - 카드 홈에서 기기가 오프라인→온라인 → 대기 중인 LCD 이름 전송 1회.
   - 모듈 31대 → 카드 홈 아님. 카드·도크만 떠 있을 때 `commands` 조회 0회.
   - 카드 환기팬 아이콘 → 시트 제목이 사육장 이름이고 명령의 `device_id`가 그 카드.
   - 히터 줄: 켜짐이면 보임, 누르기 직전 꺼짐으로 바뀌면 `heater_on` 0건.
-  - 팬 타이머 알림 탭 → 카드 홈이면 `/home/cage`, 아니면 `/home`. 온습도 이탈 푸시 → 지금처럼 `/env-detail`.
+  - B 카드 "이름 >" → `/env-detail`이고 B의 `device_id`로 조회한다. 크레캠만 있는 카드 → 카메라 상세.
+  - 팬 타이머 알림 탭 → 지금처럼 `/home`. 온습도 이탈 푸시 → 지금처럼 `/env-detail`.
   - 순서 화면에서 끌어 옮긴 뒤 뒤로가기 → 저장됨.
 - [ ] **Step 2:** 실행 → 실패. **Step 3:** 구현.
 - [ ] **Step 4:** PASS + 기존 `home_layout_test`·`home_header_bar_test`·`redesign_home_selection_test`·`router_tabs_test` 무수정 PASS.
