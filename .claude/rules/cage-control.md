@@ -24,6 +24,7 @@ paths:
 
 ## 확인 대기 (`control_pending.dart`)
 - 명령은 `sendCageCommand(…, device:, expectOn:)`로 보낸다. 켜진 채 시간·밝기만 바꾸는 명령은 `expectOn: null`(ACK로 확인).
+- 일괄 타이머가 도는 LED의 밝기만 바꿀 때는 새 실행으로 보내지 않는다. 그 실행의 `source_id`(`DeviceRunState.bulkRunId`)와 남은 시간을 함께 싣는다. 안 그러면 그 사육장만 일괄 실행에서 빠지고 서버의 예약 건너뛰기도 풀린다(2026-12-24 서버 합의).
 - 대기 중에는 스위치·타일을 목표 상태 + shimmer로 그리고 **그 사육장의 제어 전체를 잠근다**(사용자 결정). 다른 제어 대기 중인 타일은 흐리게.
 - 거절(`busy`/`error`)·미전달(`no_ack`/`expired`/`lost`)은 즉시 안내하고 원위치한다. ACK는 됐는데 상태 보고만 늦으면 조용히 해제한다.
 - 8초 무ACK는 "실행되지 않았다"가 아니라 "응답이 늦어요"(`ControlOutcome.unconfirmed`)다.

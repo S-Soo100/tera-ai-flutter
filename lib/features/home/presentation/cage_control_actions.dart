@@ -160,10 +160,14 @@ Future<bool> sendCageCommand(
   required ScheduleDevice device,
   bool? expectOn,
   Map<String, dynamic>? payload,
+  String? sourceId,
 }) =>
     sendCageCommandWith(ProviderScope.containerOf(context, listen: false),
         ControlFeedback.of(context), deviceId, action,
-        device: device, expectOn: expectOn, payload: payload);
+        device: device,
+        expectOn: expectOn,
+        payload: payload,
+        sourceId: sourceId);
 
 /// [sendCageCommand]의 컨테이너 버전 — 확인은 시트가 닫힌 뒤에도 이어져야
 /// 해서 context 대신 컨테이너·루트 Overlay 안내를 잡는다.
@@ -175,9 +179,10 @@ Future<bool> sendCageCommandWith(
   required ScheduleDevice device,
   bool? expectOn,
   Map<String, dynamic>? payload,
+  String? sourceId,
 }) async {
   final r = await dispatchCageCommand(container, deviceId, action,
-      device: device, expectOn: expectOn, payload: payload);
+      device: device, expectOn: expectOn, payload: payload, sourceId: sourceId);
   showControlOutcome(feedback, r.outcome);
   if (r.command case final command?) await _afterConfirm(container, command);
   return r.outcome == ControlOutcome.ok;

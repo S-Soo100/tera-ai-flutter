@@ -60,8 +60,11 @@ TelemetryReading reading({
     );
 
 class FakeSender extends ModuleCommandSender {
-  FakeSender(this.log);
+  FakeSender(this.log, [this.sourceIds]);
   final List<(CommandAction, Map<String, dynamic>?)> log;
+
+  /// 명령마다 실린 `source_id`(일괄 실행 id). 보지 않는 테스트는 null.
+  final List<String?>? sourceIds;
   @override
   Future<DeviceCommand> send(String deviceId, CommandAction action,
       {Map<String, dynamic>? payload,
@@ -69,6 +72,7 @@ class FakeSender extends ModuleCommandSender {
       String? source,
       String? sourceId}) async {
     log.add((action, payload));
+    sourceIds?.add(sourceId);
     // 실제 왕복처럼 한 틱 기다린다 — 연타 잠금 테스트가 이 사이를 본다.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     return DeviceCommand(
@@ -107,6 +111,7 @@ List<Override> controlOverrides({
   List<Schedule> schedules = const [],
   List<RunningTimer> timers = const [],
   required List<(CommandAction, Map<String, dynamic>?)> sent,
+  List<String?>? sourceIds,
   Stream<TelemetryReading?>? telemetryStream,
   CommandStatusFetcher? statusFetcher,
   // 기존 테스트는 냉각팬이 살아 있던 동작을 검증한다 — 꺼 둔 상태는 false로.
@@ -123,7 +128,8 @@ List<Override> controlOverrides({
 }) =>
     [
       autoEnvReleasedProvider.overrideWithValue(autoEnvReleased),
-      autoEnvOverride ?? autoEnvStateProvider.overrideWith((ref, id) => autoEnv),
+      autoEnvOverride ??
+          autoEnvStateProvider.overrideWith((ref, id) => autoEnv),
       deviceSettingsRepositoryProvider
           .overrideWithValue(settingsRepo ?? FakeDeviceSettingsRepo()),
       coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
@@ -150,7 +156,8 @@ List<Override> controlOverrides({
       runningTimersProvider.overrideWith((ref) async => timers),
       scheduleRepositoryProvider
           .overrideWithValue(FakeScheduleRepo([...schedules])),
-      moduleCommandSenderProvider.overrideWith(() => FakeSender(sent)),
+      moduleCommandSenderProvider
+          .overrideWith(() => FakeSender(sent, sourceIds)),
       // 토큰 자동 갱신 타이머를 끈 더미 클라이언트 — ACK 감시 조회는 400으로
       // 끝나 catch된다(테스트 HttpClient).
       supabaseClientProvider.overrideWithValue(SupabaseClient(
@@ -186,6 +193,7 @@ class FakeDeviceSettingsRepo implements DeviceSettingsRepository {
   DeviceSettings current;
   final Duration patchDelay;
   final bool ignoresAutoFields;
+
   /// 테스트 중 바꿀 수 있다 — 실패 뒤 다시 불러오기(리뷰 5).
   bool getError;
   final Completer<void>? getGate;
