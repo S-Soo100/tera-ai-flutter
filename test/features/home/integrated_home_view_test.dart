@@ -55,7 +55,8 @@ class _Sync extends FakeLcdNameSync {
 }
 
 String _status(WidgetTester tester, ScheduleDevice d) => tester
-    .widgetList<Text>(find.descendant(of: _tile(d), matching: find.byType(Text)))
+    .widgetList<Text>(
+        find.descendant(of: _tile(d), matching: find.byType(Text)))
     .last
     .data!;
 
@@ -138,7 +139,7 @@ void main() {
       final temp = _textRect(tester, _box('a'), '32.1℃');
       expect(temp.left, 28);
       expect(temp.top - box.top, closeTo(39, .5));
-      expect(_textRect(tester, _box('a'), '60%').left, 200.5);
+      expect(_textRect(tester, _box('a'), '60.0%').left, 200.5);
       for (final (d, center) in [
         (ScheduleDevice.fan, 57.75),
         (ScheduleDevice.mist, 149.75),
@@ -182,8 +183,7 @@ void main() {
     });
   });
 
-  scheduleTest('화살표는 그림에서 잰 #949090, 사진을 읽는 동안 영상 자리는 어두운 면이다',
-      (tester) async {
+  scheduleTest('화살표는 그림에서 잰 #949090, 사진을 읽는 동안 영상 자리는 어두운 면이다', (tester) async {
     final h = CardHome()..paired['a'] = cardCamera('cam-a', day: 1);
     // 파일이 아직 풀리지 않은 사진 — 테스트에서는 끝까지 그려지지 않는다.
     h.photos['cam-a'] = MotionClip(
@@ -294,13 +294,14 @@ void main() {
     scheduleTest('선택은 검은 바탕 흰 글자 600, 나머지는 흰 바탕 500', (tester) async {
       await pumpCardHome(tester, world());
       await _tap(tester, _chip('a'));
-      Material material(Finder f) => tester.widget(
-          f.evaluate().single.widget is Material
+      Material material(Finder f) =>
+          tester.widget(f.evaluate().single.widget is Material
               ? f
               : find.descendant(of: f, matching: find.byType(Material)).first);
       expect(material(_chip('a')).color, VivaColors.labelPrimary);
       expect(material(_chip('b')).color, Colors.white);
-      expect(_textColor(tester, _chip('a'), kCardNames['a']!), VivaColors.fillBack);
+      expect(_textColor(tester, _chip('a'), kCardNames['a']!),
+          VivaColors.fillBack);
       TextStyle style(String id) => tester
           .widget<Text>(find.descendant(
               of: _chip(id), matching: find.text(kCardNames[id]!)))
@@ -326,17 +327,19 @@ void main() {
           VivaColors.labelTertiary);
       expect(_textColor(tester, _box('b'), kCardNames['b']!),
           VivaColors.labelQuaternary);
-      expect(_textColor(tester, _box('b'), '31℃'), VivaColors.fillIcon);
+      expect(_textColor(tester, _box('b'), '31.0℃'), VivaColors.fillIcon);
       expect(_textRect(tester, _box('b'), '55.5%').left, 200.5);
-      expect(find.descendant(of: _box('b'), matching: find.text('오프라인 · 09:05 기준')),
+      expect(
+          find.descendant(
+              of: _box('b'), matching: find.text('오프라인 · 09:05 기준')),
           findsOneWidget);
     });
 
     scheduleTest('온도 글자를 눌러도 그 사육장의 기존 홈이 열린다', (tester) async {
       final h = CardHome();
       await pumpCardHome(tester, h);
-      await _tap(tester,
-          find.descendant(of: _box('b'), matching: find.text('32.1℃')));
+      await _tap(
+          tester, find.descendant(of: _box('b'), matching: find.text('32.1℃')));
       expect(h.path, '/home/cage');
       expect(h.container.read(selectedHomeDeviceIdProvider), 'b');
     });
@@ -359,12 +362,14 @@ void main() {
     scheduleTest('아이콘 색과 낭독기 이름은 상태를 따른다', (tester) async {
       final semantics = tester.ensureSemantics();
       final h = CardHome()
-        ..w.bulk.state['a'] = reading(
-            fan: _on, fan2: _on, led: ActuatorState.off, relay: _on);
+        ..w.bulk.state['a'] =
+            reading(fan: _on, fan2: _on, led: ActuatorState.off, relay: _on);
       await pumpCardHome(tester, h);
       expect(_glyph(tester, _icon('a', ScheduleDevice.fan)), FigmaIcons.fanOn);
-      expect(_glyph(tester, _icon('a', ScheduleDevice.mist)), FigmaIcons.mistOn);
-      expect(_glyph(tester, _icon('a', ScheduleDevice.cool)), FigmaIcons.heatOn);
+      expect(
+          _glyph(tester, _icon('a', ScheduleDevice.mist)), FigmaIcons.mistOn);
+      expect(
+          _glyph(tester, _icon('a', ScheduleDevice.cool)), FigmaIcons.heatOn);
       expect(_glyph(tester, _icon('a', ScheduleDevice.led)), FigmaIcons.ledOff);
       expect(_glyph(tester, _icon('b', ScheduleDevice.fan)), FigmaIcons.fanOff);
       Finder inCard(String id, String label) => find.descendant(
@@ -398,7 +403,8 @@ void main() {
           .read(controlPendingProvider('a').notifier)
           .begin(ScheduleDevice.fan, true);
       await tester.pump();
-      expect(find.descendant(
+      expect(
+          find.descendant(
               of: _icon('a', ScheduleDevice.fan),
               matching: find.byType(ControlLoadingOverlay)),
           findsOneWidget);
@@ -558,8 +564,7 @@ void main() {
       await pumpCardHome(tester, h);
       await _tap(tester, find.byKey(BulkDockSheet.scheduleKey));
       expect(h.path, '/home/routines');
-      expect(
-          h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      expect(h.router.routerDelegate.currentConfiguration.last.matchedLocation,
           contains('/home/routines'));
       expect(find.text('일괄 예약'), findsWidgets);
     });
@@ -596,7 +601,8 @@ void main() {
           }
         }
         await _tap(tester, _toggle);
-        await tester.drag(find.byType(HomeCardView).first, const Offset(0, -3000));
+        await tester.drag(
+            find.byType(HomeCardView).first, const Offset(0, -3000));
         await waitFor(tester, 600);
         expect(tester.takeException(), isNull);
         expect(tester.getRect(_card('d')).bottom,

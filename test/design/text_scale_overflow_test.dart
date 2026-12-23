@@ -14,6 +14,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:vivanaut/features/my_cage/presentation/camera_live_fullscreen_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/sys_health_controllers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vivanaut/core/config/feature_flags.dart';
 import 'package:vivanaut/core/theme/app_text_scaler.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
 import 'package:vivanaut/features/auth/data/login_prefs_repository.dart';
@@ -37,6 +38,8 @@ import 'package:vivanaut/features/home/presentation/schedule_target_screen.dart'
 import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_schedule_tab.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_sheet.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_stepper.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control_feedback.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/device_picker_page.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/schedule_group_card.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
@@ -110,6 +113,7 @@ import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart'
 import 'package:vivanaut/features/demo/presentation/demo_home_tab.dart';
 import 'package:vivanaut/features/demo/presentation/demo_shell.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_control_grid.dart';
+import 'package:vivanaut/features/demo/presentation/widgets/demo_control_sheet.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_env_summary_card.dart';
 import 'package:vivanaut/features/demo/presentation/widgets/demo_post_card.dart';
 import 'package:vivanaut/features/home/presentation/widgets/env_day_chart.dart';
@@ -176,9 +180,17 @@ final _draft = ComposeDraft(FavoriteClip(
     favoritedAt: DateTime(2026, 9, 30),
     ownerId: 'u'));
 
+/// Figma 화면 크기.
+const _figmaSize = Size(393, 852);
+
+/// 지원하는 가장 작은 화면.
+const _smallSize = Size(320, 640);
+
 Future<void> _pump(WidgetTester tester, double system, Widget home,
-    {List<Override> overrides = const [], bool settle = true}) async {
-  tester.view.physicalSize = const Size(393, 852);
+    {List<Override> overrides = const [],
+    bool settle = true,
+    Size size = _figmaSize}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
@@ -216,15 +228,18 @@ final _demoNow = DateTime(2026, 12, 17, 15, 10);
 
 /// 둘러보기를 실제 데모 라우트([buildDemoTestRouter] → `buildDemoRoute()`)로
 /// [location]에서 띄운다. 조립·배율·인셋은 [_pump]와 같다.
-Future<void> _pumpDemo(
-    WidgetTester tester, double system, String location) async {
-  tester.view.physicalSize = const Size(393, 852);
+Future<void> _pumpDemo(WidgetTester tester, double system, String location,
+    {bool integrated = false, Size size = _figmaSize}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final GoRouter router = buildDemoTestRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(ProviderScope(
-      overrides: [demoClockProvider.overrideWithValue(() => _demoNow)],
+      overrides: [
+        demoClockProvider.overrideWithValue(() => _demoNow),
+        integratedControlProvider.overrideWithValue(integrated),
+      ],
       child: EasyLocalization(
           supportedLocales: const [Locale('ko')],
           startLocale: const Locale('ko'),
@@ -465,218 +480,7 @@ void main() {
         });
       }
 
-      // 통합제어 일괄 시트와 {실행 기기 선택}(계획 2026-12-22 Task 5).
-      for (final device in [
-        ScheduleDevice.fan,
-        ScheduleDevice.led,
-        ScheduleDevice.cool,
-        ScheduleDevice.mist,
-      ]) {
-        testWidgets('${device.name} 일괄 제어 시트·실행 기기 선택', (tester) async {
-          final w = BulkWorld(['a', 'b', 'c', 'd'])
-            ..autoEnv = true
-            ..names['a'] = '아주아주 긴 사육장 이름'
-            ..link['d'] = ModuleLink.offline;
-          if (device != ScheduleDevice.mist) {
-            for (final id in ['a', 'b']) {
-              w.timer(id, device, const Duration(hours: 12),
-                  const Duration(hours: 11, minutes: 50),
-                  run: 'r1');
-            }
-          }
-          await _pump(
-              tester,
-              system,
-              Scaffold(
-                  body: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: BulkControlSheet(device: device))),
-              overrides: w.overrides);
-          if (device == ScheduleDevice.mist) return;
-          expect(find.byType(ControlNavRow), findsOneWidget);
-          await tester.ensureVisible(find.byType(ControlNavRow));
-          await tester.tap(find.byType(ControlNavRow));
-          await tester.pump(const Duration(milliseconds: 100));
-          expect(find.byType(DevicePickerPage), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox());
-        });
-      }
-
-      // 통합제어 예약(계획 2026-12-22 Task 6).
-      testWidgets('예약 기기 선택', (tester) async {
-        await _pump(
-            tester,
-            system,
-            ScheduleTargetScreen(
-                options: const [
-                  ScheduleTargetOption(id: 'a', name: '아주아주 긴 사육장 이름입니다'),
-                  ScheduleTargetOption(id: 'b', name: '거실', unread: true),
-                  ScheduleTargetOption(id: 'c', name: '안방', overlaps: [
-                    '16:35~17:30 · 화 수 목 금 토 일',
-                    '20:00~21:00 · 매일'
-                  ]),
-                ],
-                selected: const {'a', 'c'},
-                onChanged: (_) {}));
-        expect(find.byType(DevicePickerRow), findsNWidgets(3));
-      });
-
-      for (final bulk in [true, false]) {
-        testWidgets('${bulk ? '일괄' : '개별'} 제어 시트 예약 탭·편집', (tester) async {
-          final w = ScheduleWorld()
-            ..bulk.names['a'] = '아주아주 긴 사육장 이름'
-            ..server.unreadable.add('c');
-          w.server
-            ..addSpan('a', '16:35', '21:30', days: [1, 2, 3, 4, 5, 6])
-            ..addSpan('b', '16:35', '21:30', days: [1, 2, 3, 4, 5, 6]);
-          await _pump(
-              tester,
-              system,
-              Scaffold(
-                  body: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: bulk
-                          ? const BulkControlSheet(
-                              device: ScheduleDevice.fan,
-                              initialTab: DeviceControlTab.scheduled)
-                          : const ControlSheet(
-                              scope: SingleScope('a', title: '아주아주 긴 사육장 이름'),
-                              device: ScheduleDevice.fan,
-                              initialTab: DeviceControlTab.scheduled))),
-              overrides: w.overrides);
-          await tester.pump(const Duration(milliseconds: 100));
-          expect(find.byType(ScheduleGroupCard), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await tester.tap(find.byKey(ScheduleGroupCard.titleKey));
-          await tester.pump(const Duration(milliseconds: 100));
-          expect(find.byType(ScheduleEditorBody), findsOneWidget);
-          await tester.ensureVisible(find.byKey(ControlScheduleTab.deleteKey));
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox());
-        });
-      }
-
-      // 통합제어 예약 전체 화면(계획 2026-12-22 Task 7).
-      for (final bulk in [true, false]) {
-        testWidgets('기기 예약 설정(${bulk ? '일괄' : '사육장'}) 목록·삭제 모드·편집',
-            (tester) async {
-          final w = ScheduleWorld()
-            ..bulk.names['a'] = '아주아주 긴 사육장 이름'
-            ..server.unreadable.add('c');
-          for (final id in ['a', 'b']) {
-            w.server
-              ..addSpan(id, '16:35', '21:30', days: [1, 2, 3, 4, 5, 6])
-              ..addSpan(id, '08:00', '20:30', device: 'cool', tag: 'm$id');
-          }
-          await _pump(tester, system,
-              IntegratedScheduleScreen(bulk: bulk, deviceId: bulk ? null : 'a'),
-              overrides: w.overrides);
-          await tester.pump(const Duration(milliseconds: 100));
-          expect(find.byType(ScheduleGroupCard), findsNWidgets(2));
-          expect(tester.takeException(), isNull);
-          await tester
-              .tap(find.byKey(IntegratedScheduleScreen.deleteModeKey));
-          await tester.pump();
-          await tester.tap(find.byKey(ScheduleGroupCard.titleKey).first);
-          await tester.pump();
-          expect(find.byKey(IntegratedScheduleScreen.deleteSelectedKey),
-              findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await tester.binding.handlePopRoute();
-          await tester.pump();
-          await tester.tap(find.byKey(ScheduleGroupCard.titleKey).first);
-          await tester.pumpAndSettle();
-          expect(find.byType(ScheduleEditScreen), findsOneWidget);
-          await tester.ensureVisible(find.byKey(ScheduleEditorBody.targetsKey));
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox());
-        });
-      }
-
-      testWidgets('카드 홈 — 기기 순서 변경', (tester) async {
-        await _pump(tester, system, const HomeOrderScreen(), overrides: [
-          homeCardOrderProvider.overrideWith(() => FixedOrder(const [])),
-          homeCardsProvider.overrideWithValue(const AsyncData([
-            HomeCard(
-                id: 'a',
-                kind: HomeCardKind.integrated,
-                name: '아주아주 긴 사육장 이름입니다 정말로 길어요'),
-            HomeCard(id: 'b', kind: HomeCardKind.cageOnly, name: '거실'),
-            HomeCard(id: 'c', kind: HomeCardKind.camOnly, name: '안방'),
-          ])),
-        ]);
-        expect(find.byType(ReorderableDragStartListener), findsNWidgets(3));
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('카드 홈 — 카드 3종·일괄 제어 시트 펼침', (tester) async {
-        final h = CardHome();
-        final at = DateTime.utc(2026, 12, 23);
-        h.paired['a'] = cardCamera('cam-a', day: 1);
-        h.alone.add(cardCamera('cam',
-            day: 2, name: '아주아주 긴 카메라 이름입니다 정말로 길어요'));
-        // 글자가 가장 많은 상태 — 오래된 값 안내, 다른 기기에서 시청 중.
-        h.env['a'] = CardHome.envOf(32.1, 60,
-            freshness: EnvFreshness.offline,
-            age: const Duration(hours: 5),
-            at: at);
-        h.live.refuse['cam-a'] = const LiveInUseException();
-        await pumpCardHome(tester, h, scale: system, bottom: 34);
-        await waitFor(tester, 2500);
-        expect(find.byType(HomeCardView), findsNWidgets(6));
-        expect(find.byType(OutlinedButton), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox());
-      });
-
-      testWidgets('일괄 예약 카드·예약 편집', (tester) async {
-        List<Schedule> span(String id) => [
-              fixtureSchedule(
-                  id: '$id-on', action: ScheduleAction.fanOn, pairId: id),
-              fixtureSchedule(
-                  id: '$id-off',
-                  action: ScheduleAction.fanOff,
-                  hour: 15,
-                  minute: 30,
-                  enabled: false,
-                  pairId: id),
-            ];
-        const names = {'a': '아주아주 긴 사육장 이름', 'b': '레오파드 사육장'};
-        await _pump(
-            tester,
-            system,
-            Scaffold(
-                body: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(children: [
-                      ScheduleGroupCard.bulk(
-                          row: groupSchedules({'a': span('a'), 'b': span('b')})
-                              .single,
-                          names: names,
-                          isAll: false,
-                          runs: {
-                            'a-on': ScheduleLastRun(
-                                issuedAt: DateTime(2026, 12, 1),
-                                status: 'no_ack',
-                                result: null)
-                          },
-                          onToggle: (_) {},
-                          onTap: () {}),
-                      ScheduleEditorBody(
-                          device: ScheduleDevice.cool,
-                          matSpan: true,
-                          layout: ScheduleEditorLayout.sheet,
-                          targets: ScheduleEditorTargets(
-                              names: names.values.toList(),
-                              isAll: true,
-                              onTap: () {}),
-                          onChanged: (_) {}),
-                    ]))));
-        await tester.tap(find.byKey(ScheduleGroupCard.detailsKey));
-        await tester.pumpAndSettle();
-        expect(find.byType(ScheduleTargetNames), findsNWidgets(2));
-      });
+      _integratedControlTests(system, _figmaSize);
 
       testWidgets('확인 모달·오프라인 안내', (tester) async {
         await _pump(
@@ -1139,6 +943,9 @@ void main() {
       });
     });
   }
+
+  group(
+      '작은 화면 320×640 글자 2.0배', () => _integratedControlTests(2.0, _smallSize));
 }
 
 class _StreamingRenderer extends RTCVideoRenderer {
@@ -1164,4 +971,287 @@ class _MemNotifPrefs implements NotificationPreferencesRepository {
   NotificationPrefs load() => prefs;
   @override
   Future<void> save(NotificationPrefs p) async => prefs = p;
+}
+
+/// 통합제어의 새 화면 전부.
+void _integratedControlTests(double system, Size size) {
+  // 통합제어 일괄 시트와 {실행 기기 선택}(계획 2026-12-22 Task 5).
+  for (final device in [
+    ScheduleDevice.fan,
+    ScheduleDevice.led,
+    ScheduleDevice.cool,
+    ScheduleDevice.mist,
+  ]) {
+    testWidgets('${device.name} 일괄 제어 시트·실행 기기 선택', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c', 'd'])
+        ..autoEnv = true
+        ..names['a'] = '아주아주 긴 사육장 이름'
+        ..link['d'] = ModuleLink.offline;
+      if (device != ScheduleDevice.mist) {
+        for (final id in ['a', 'b']) {
+          w.timer(id, device, const Duration(hours: 12),
+              const Duration(hours: 11, minutes: 50),
+              run: 'r1');
+        }
+      }
+      await _pump(
+          tester,
+          system,
+          Scaffold(
+              body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: BulkControlSheet(device: device))),
+          size: size,
+          overrides: w.overrides);
+      if (device == ScheduleDevice.mist) return;
+      expect(find.byType(ControlNavRow), findsOneWidget);
+      await tester.ensureVisible(find.byType(ControlNavRow));
+      await tester.tap(find.byType(ControlNavRow));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(DevicePickerPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final device in [
+    ScheduleDevice.fan,
+    ScheduleDevice.led,
+    ScheduleDevice.cool,
+    ScheduleDevice.mist,
+  ]) {
+    testWidgets('${device.name} 개별 제어 시트', (tester) async {
+      final w = BulkWorld(['a'])..autoEnv = true;
+      if (device != ScheduleDevice.mist) {
+        w.timer('a', device, const Duration(hours: 12),
+            const Duration(hours: 11, minutes: 50));
+      }
+      await _pump(
+          tester,
+          system,
+          Scaffold(
+              body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ControlSheet(
+                      scope: const SingleScope('a', title: '아주아주 긴 사육장 이름입니다'),
+                      device: device))),
+          size: size,
+          overrides: w.overrides);
+      expect(find.byType(ControlStepper), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  // 둘러보기의 새 시트 — 켠 채(남은 시간·안내 두 줄)와 예약 편집기.
+  for (final (name, tile) in const [
+    ('환기팬', DemoControlGrid.ventFanKey),
+    ('분무', DemoControlGrid.mistKey),
+    ('온열매트', DemoControlGrid.heatMatKey),
+    ('LED', DemoControlGrid.ledKey),
+  ]) {
+    testWidgets('둘러보기 새 제어 시트 — $name', (tester) async {
+      await _pumpDemo(tester, system, '/demo', integrated: true, size: size);
+      await tester.ensureVisible(find.byKey(tile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(tile));
+      await tester.pumpAndSettle();
+      expect(find.byType(DemoControlSheet), findsOneWidget);
+      final power = find.byKey(DeviceSheetKeys.powerSwitch);
+      if (power.evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(ControlStepper.prevKey));
+        await tester.pump();
+        await tester.ensureVisible(power);
+        await tester.tap(power);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+      ControlFeedback.hideCurrent();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.ensureVisible(find.byKey(DeviceSheetKeys.scheduledTab));
+      await tester.tap(find.byKey(DeviceSheetKeys.scheduledTab));
+      await tester.pump();
+      await tester.tap(find.byKey(DemoControlSheet.addScheduleKey));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(ScheduleEditorBody), findsOneWidget);
+      await tester.ensureVisible(find.byKey(DemoControlSheet.saveScheduleKey));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  // 통합제어 예약(계획 2026-12-22 Task 6).
+  testWidgets('예약 기기 선택', (tester) async {
+    await _pump(
+        tester,
+        system,
+        ScheduleTargetScreen(options: const [
+          ScheduleTargetOption(id: 'a', name: '아주아주 긴 사육장 이름입니다'),
+          ScheduleTargetOption(id: 'b', name: '거실', unread: true),
+          ScheduleTargetOption(
+              id: 'c',
+              name: '안방',
+              overlaps: ['16:35~17:30 · 화 수 목 금 토 일', '20:00~21:00 · 매일']),
+        ], selected: const {
+          'a',
+          'c'
+        }, onChanged: (_) {}),
+        size: size);
+    expect(find.byType(DevicePickerRow), findsNWidgets(3));
+  });
+
+  for (final bulk in [true, false]) {
+    testWidgets('${bulk ? '일괄' : '개별'} 제어 시트 예약 탭·편집', (tester) async {
+      final w = ScheduleWorld()
+        ..bulk.names['a'] = '아주아주 긴 사육장 이름'
+        ..server.unreadable.add('c');
+      w.server
+        ..addSpan('a', '16:35', '21:30', days: [1, 2, 3, 4, 5, 6])
+        ..addSpan('b', '16:35', '21:30', days: [1, 2, 3, 4, 5, 6]);
+      await _pump(
+          tester,
+          system,
+          Scaffold(
+              body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: bulk
+                      ? const BulkControlSheet(
+                          device: ScheduleDevice.fan,
+                          initialTab: DeviceControlTab.scheduled)
+                      : const ControlSheet(
+                          scope: SingleScope('a', title: '아주아주 긴 사육장 이름'),
+                          device: ScheduleDevice.fan,
+                          initialTab: DeviceControlTab.scheduled))),
+          size: size,
+          overrides: w.overrides);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(ScheduleGroupCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(ScheduleGroupCard.titleKey));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(ScheduleEditorBody), findsOneWidget);
+      await tester.ensureVisible(find.byKey(ControlScheduleTab.deleteKey));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  // 통합제어 예약 전체 화면(계획 2026-12-22 Task 7).
+  for (final bulk in [true, false]) {
+    testWidgets('기기 예약 설정(${bulk ? '일괄' : '사육장'}) 목록·삭제 모드·편집', (tester) async {
+      final w = ScheduleWorld()
+        ..bulk.names['a'] = '아주아주 긴 사육장 이름'
+        ..server.unreadable.add('c');
+      for (final id in ['a', 'b']) {
+        w.server
+          ..addSpan(id, '16:35', '21:30', days: [1, 2, 3, 4, 5, 6])
+          ..addSpan(id, '08:00', '20:30', device: 'cool', tag: 'm$id');
+      }
+      await _pump(tester, system,
+          IntegratedScheduleScreen(bulk: bulk, deviceId: bulk ? null : 'a'),
+          size: size, overrides: w.overrides);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(ScheduleGroupCard), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(IntegratedScheduleScreen.deleteModeKey));
+      await tester.pump();
+      await tester.tap(find.byKey(ScheduleGroupCard.titleKey).first);
+      await tester.pump();
+      expect(find.byKey(IntegratedScheduleScreen.deleteSelectedKey),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.tap(find.byKey(ScheduleGroupCard.titleKey).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ScheduleEditScreen), findsOneWidget);
+      await tester.ensureVisible(find.byKey(ScheduleEditorBody.targetsKey));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('카드 홈 — 기기 순서 변경', (tester) async {
+    await _pump(tester, system, const HomeOrderScreen(),
+        size: size,
+        overrides: [
+          homeCardOrderProvider.overrideWith(() => FixedOrder(const [])),
+          homeCardsProvider.overrideWithValue(const AsyncData([
+            HomeCard(
+                id: 'a',
+                kind: HomeCardKind.integrated,
+                name: '아주아주 긴 사육장 이름입니다 정말로 길어요'),
+            HomeCard(id: 'b', kind: HomeCardKind.cageOnly, name: '거실'),
+            HomeCard(id: 'c', kind: HomeCardKind.camOnly, name: '안방'),
+          ])),
+        ]);
+    expect(find.byType(ReorderableDragStartListener), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('카드 홈 — 카드 3종·일괄 제어 시트 펼침', (tester) async {
+    final h = CardHome();
+    final at = DateTime.utc(2026, 12, 23);
+    h.paired['a'] = cardCamera('cam-a', day: 1);
+    h.alone.add(cardCamera('cam', day: 2, name: '아주아주 긴 카메라 이름입니다 정말로 길어요'));
+    // 글자가 가장 많은 상태 — 오래된 값 안내, 다른 기기에서 시청 중.
+    h.env['a'] = CardHome.envOf(32.1, 60,
+        freshness: EnvFreshness.offline, age: const Duration(hours: 5), at: at);
+    h.live.refuse['cam-a'] = const LiveInUseException();
+    await pumpCardHome(tester, h, size: size, scale: system, bottom: 34);
+    await waitFor(tester, 2500);
+    expect(find.byType(HomeCardView), findsNWidgets(6));
+    expect(find.byType(OutlinedButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('일괄 예약 카드·예약 편집', (tester) async {
+    List<Schedule> span(String id) => [
+          fixtureSchedule(
+              id: '$id-on', action: ScheduleAction.fanOn, pairId: id),
+          fixtureSchedule(
+              id: '$id-off',
+              action: ScheduleAction.fanOff,
+              hour: 15,
+              minute: 30,
+              enabled: false,
+              pairId: id),
+        ];
+    const names = {'a': '아주아주 긴 사육장 이름', 'b': '레오파드 사육장'};
+    await _pump(
+        tester,
+        system,
+        Scaffold(
+            body: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(children: [
+                  ScheduleGroupCard.bulk(
+                      row: groupSchedules({'a': span('a'), 'b': span('b')})
+                          .single,
+                      names: names,
+                      isAll: false,
+                      runs: {
+                        'a-on': ScheduleLastRun(
+                            issuedAt: DateTime(2026, 12, 1),
+                            status: 'no_ack',
+                            result: null)
+                      },
+                      onToggle: (_) {},
+                      onTap: () {}),
+                  ScheduleEditorBody(
+                      device: ScheduleDevice.cool,
+                      matSpan: true,
+                      layout: ScheduleEditorLayout.sheet,
+                      targets: ScheduleEditorTargets(
+                          names: names.values.toList(),
+                          isAll: true,
+                          onTap: () {}),
+                      onChanged: (_) {}),
+                ]))),
+        size: size);
+    await tester.tap(find.byKey(ScheduleGroupCard.detailsKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleTargetNames), findsNWidgets(2));
+  });
 }

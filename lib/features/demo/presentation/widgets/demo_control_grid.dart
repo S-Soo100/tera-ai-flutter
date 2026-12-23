@@ -83,9 +83,7 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
   /// 꺼질 시각이 있고 보이면 1초 tick을 켜고, 아니면 끈다.
   void _syncTick() {
     final s = ref.read(demoStateProvider);
-    final counting = _visible &&
-        ((s.on.contains(DemoActuator.fan) && s.fanOffAt != null) ||
-            (s.on.contains(DemoActuator.heatMat) && s.heatMatOffAt != null));
+    final counting = _visible && s.on.any((a) => s.offAtOf(a) != null);
     if (counting) {
       _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;

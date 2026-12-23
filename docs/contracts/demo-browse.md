@@ -47,6 +47,7 @@
   - `videos/*.mp4` — 9개
   - `images/*_thumb.jpg`
 - 실제 앱과 함께 쓰는 겉모양 부품: 제어 시트의 겉모양을 provider가 없는 `home/presentation/widgets/device_sheet_parts.dart`·`schedule_switch.dart`로 분리해 실제 앱과 데모가 같이 쓴다. 실제 화면의 동작은 바꾸지 않았다.
+- 제어 시트는 두 벌이다. 통합제어 스위치(`integratedControlProvider`)가 꺼져 있으면 `demo_device_sheet.dart`, 켜져 있으면 `demo_control_sheet.dart`(새 디자인). 새 시트는 provider가 없는 `home/presentation/widgets/control/control_parts.dart`·`control_stepper.dart`를 실제 앱과 함께 쓴다. 타이머가 도는 동안 시간은 잠긴다. 예약 저장은 가입 안내를 띄운다. 스위치를 켠 버전이 배포되면 옛 시트를 지운다.
 
 ## 서버 쓰기 0을 보장하는 장치
 

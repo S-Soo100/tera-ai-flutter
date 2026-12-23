@@ -64,6 +64,8 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // 지금 화면의 시트를 본다. 새 시트는 control/ 아래 테스트가 본다.
+        integratedControlProvider.overrideWithValue(false),
         if (timerNotifs != null)
           fanTimerNotificationServiceProvider.overrideWithValue(timerNotifs),
         coolFanEnabledProvider.overrideWithValue(coolFanEnabled),
@@ -153,8 +155,7 @@ void main() {
     expect(notifs.cancelled, [(_deviceId, FanActuator.cooling)]);
   });
 
-  testWidgets('막 켠 히터(15초 안)는 꺼짐 보고가 늦은 것일 수 있어 알림을 내리지 않는다',
-      (tester) async {
+  testWidgets('막 켠 히터(15초 안)는 꺼짐 보고가 늦은 것일 수 있어 알림을 내리지 않는다', (tester) async {
     final notifs = _RecordingNotifs();
     await _pump(tester,
         reading: _reading(fan2: ActuatorState.off),
@@ -271,8 +272,7 @@ void main() {
     expect(find.text('home_timer_running'), findsNothing);
   });
 
-  testWidgets('좁은 폭(384)에서도 타이머 부제가 "…"로 잘리지 않고 타일 안에 들어간다',
-      (tester) async {
+  testWidgets('좁은 폭(384)에서도 타이머 부제가 "…"로 잘리지 않고 타일 안에 들어간다', (tester) async {
     // 2026-11-05 QA(Galaxy S21+, 약 384dp): "켜짐 · 9m 46s 뒤 꺼짐"이 잘렸다.
     tester.view.physicalSize = const Size(384, 800);
     tester.view.devicePixelRatio = 1;
@@ -289,15 +289,15 @@ void main() {
     final status = find.text('home_tile_on_with_fmt');
     expect(tester.renderObject<RenderParagraph>(status).didExceedMaxLines,
         isFalse);
-    final tile = find
-        .ancestor(of: status, matching: find.byType(InkWell))
-        .first;
+    final tile =
+        find.ancestor(of: status, matching: find.byType(InkWell)).first;
     expect(tester.getRect(status).right,
         lessThanOrEqualTo(tester.getRect(tile).right));
   });
 
   test('formatCountdownShort — 1h 20m / 30m 56s / 7s', () {
-    expect(formatCountdownShort(const Duration(hours: 1, minutes: 20, seconds: 3)),
+    expect(
+        formatCountdownShort(const Duration(hours: 1, minutes: 20, seconds: 3)),
         '1h 20m');
     expect(formatCountdownShort(const Duration(minutes: 30, seconds: 56)),
         '30m 56s');

@@ -59,6 +59,16 @@ paths:
 - 예약 목록 줄마다 마지막 실행 결과를 보인다(`scheduleLastRunsProvider`).
 - 예약 쓰기와 되돌리기 규칙은 `ScheduleWriter` 한 벌이다. 통합제어 화면(스위치 `INTEGRATED_CONTROL`)은 `schedule_flow.dart`를 거친다. 순서는 새 예약 → 기기 끄기 → 옛 예약 빼기이고, **끄지 못한 기기의 옛 예약은 남긴다**(도는 회차를 끝낼 끄기 예약이 거기 있다).
 
+## 통합제어 (스위치 `INTEGRATED_CONTROL`, 기본 꺼짐)
+결정·경위: `docs/contracts/cage-control.md`의 같은 이름 절. 스위치가 꺼진 앱은 옛 홈·시트·예약 화면 그대로다.
+- 스위치는 `integratedControlProvider`로만 읽는다. 켜는 조건은 `docs/design-audits/2026-12-22-integrated-control/RESULTS.md`의 출시 확인표가 모두 '확인'일 때다. `kBulkCommandSource`는 서버가 `bulk`를 받기 전에 바꾸지 않는다(명령이 전부 거절된다).
+- 새 진입점(카드 아이콘, 일괄 시트)도 전송은 `cage_control_actions.dart`를 거친다. 여러 대는 `bulk_control.dart`가 기기마다 한 건씩 보낸다. 다시 보내기는 사용자가 마지막으로 원한 것을 뒤집지 않는다.
+- 타이머가 도는 동안과 예약 작동 중에는 시간을 잠근다. 온열 매트는 켜져 있으면 늘 잠근다. 끄기는 언제나 허용한다.
+- 한 번의 일괄 실행은 `commands.source_id`(앱이 만든 uuid)로 묶는다. 시트의 구성원·남은 시간은 이 이력에서 읽고 폰에 저장하지 않는다.
+- 예약은 사육장마다 따로다. 한 사육장 화면에서 바꾸면 그 사육장 행에만 쓴다. 저장·켜기 전에 목록을 서버에서 새로 읽는다.
+- 새 화면에 릴레이 히터 줄·잠금 표시·"히터" 글자를 넣지 않는다.
+- 카드 홈은 사육 모듈이 2대 이상 30대 이하일 때만이고 하단 탭바가 없다. 라이브는 가운데 카드 하나만 켠다.
+
 ## 화면
 - 못 하는 이유를 화면에서 밝힌다(정지형 가드·히터 타이머 각주, `DeviceOfflineNotice`). 회색 버튼만 두지 않는다.
 - `lcd_bitmap`/`lcd_clear`는 차트 마커·제어 기록에서 의도적으로 제외한다(액추에이터 동작이 아님).

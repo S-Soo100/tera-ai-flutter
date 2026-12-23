@@ -66,3 +66,14 @@
 
 - "팬 타이머" 문단의 "`RunningTimerChip` 클래스는 `running_timer_chip.dart`에 남아 있으나"는 더 이상 맞지 않는다. 0.186.3에서 클래스와 전용 문구(`home_timer_running`)·포맷 함수(`formatRemaining`)를 지웠다. 그 파일에는 `runningTimersProvider`만 남아 있다.
 - (0.186.4) 구 사육장 탭(`/smart-cage`, `SmartCageScreen`·`ActuatorControls`)을 지웠다. 앱 안에서 여는 곳이 없었고, `cage_control_actions.dart`를 거치지 않고 `relay_on/off`를 지속시간 없이 보내던 옛 진입점이었다. 위 문단들의 "사육장 탭 `actuator_controls`" 언급은 더 이상 해당하지 않는다. 제어 진입점은 홈 `CageControlGrid` 하나다.
+
+## 통합제어 (2026-12-23, 스위치 `INTEGRATED_CONTROL` 기본 꺼짐)
+
+여러 사육장을 카드로 보는 새 홈, 일괄 제어 시트, 새 개별 시트, 새 예약 화면이다. **코드는 main에 있지만 스위치가 꺼져 있어 사용자에게 보이지 않는다.** 결정 R1~R27은 `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`, Figma 대조와 출시 확인표는 `docs/design-audits/2026-12-22-integrated-control/RESULTS.md`.
+
+- **출시 조건:** 서버 S1(일괄 실행과 겹치는 예약 건너뛰기)·S2(`commands.source`에 `bulk` 허용)·S3(LED 자동 끄기)의 운영 배포와 실기 확인. 서버 요청서(`docs/handoffs/2026-12-22-integrated-control-server-request.md`)는 아직 보내지 않았다. 그때까지 일괄 명령은 `source='manual'` + `source_id`로 나간다.
+- **전송:** 서버에 일괄 명령 API가 없어 앱이 기기마다 한 건씩 동시에 보낸다(`bulk_control.dart`). 실패하면 2초 간격으로 최대 2번, 답이 없던 기기는 1번만 다시 보낸다. 다시 보내기 전에 이력을 읽어 다른 폰·예약이 그 기능을 건드렸으면 보내지 않는다.
+- **시간:** 도는 팬에 다른 시간의 `fan_on`을 보내면 기기가 `busy`로 거절한다(Task 0 실측). 시간을 바꾸려면 껐다가 새 시간으로 켠다. 10분 단위가 아닌 시간(남은 시간만큼 추가)은 환기팬 97초로 확인했고 온열 매트는 확인하지 못했다.
+- **LED 시간:** 자동 끄기는 서버 S3이 한다. S3 배포 전에는 앱이 `duration_ms`를 보내도 LED가 꺼지지 않으므로, 스위치를 먼저 켜면 안 된다.
+- **예약:** 여러 사육장에 건 예약도 사육장마다 따로인 행이고 내용이 같으면 한 줄로 모아 보인다. 겹치면 옛 예약에서 겹치는 요일만 뺀다. 온열 매트는 새 화면에서 시작·종료 한 쌍(`fan2_on`/`fan2_off`)으로 저장한다.
+- **진입점:** 스위치를 켜면 홈 `CageControlGrid`에 더해 카드의 아이콘과 일괄 제어 시트가 생긴다. 모두 `cage_control_actions.dart`를 거치고, 히터 켜기 진입점은 여전히 없다.
