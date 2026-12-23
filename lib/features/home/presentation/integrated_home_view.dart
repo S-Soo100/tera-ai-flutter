@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/router/router_top_path.dart';
 import '../../../core/router/tab_branches.dart';
 import '../../../core/theme/glass_palette.dart';
 import '../../../shared/widgets/redesign_tab_header.dart';
@@ -14,6 +15,7 @@ import '../../my_cage/presentation/my_cage_providers.dart';
 import '../../my_cage/presentation/webrtc_live_controller.dart';
 import '../domain/home_card.dart';
 import 'home_card_providers.dart';
+import 'home_set_providers.dart';
 import 'widgets/bulk_dock_sheet.dart';
 import 'widgets/home_card_view.dart';
 import 'widgets/home_filter_chips.dart';
@@ -45,6 +47,7 @@ class _IntegratedHomeViewState extends ConsumerState<IntegratedHomeView> {
 
   /// dispose에서는 ref를 못 쓴다 — 거기서도 연결을 내려야 한다.
   late ProviderContainer _container;
+  GoRouter? _router;
 
   Timer? _timer;
   bool _shown = false;
@@ -78,6 +81,11 @@ class _IntegratedHomeViewState extends ConsumerState<IntegratedHomeView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _container = ProviderScope.containerOf(context, listen: false);
+    final router = GoRouter.maybeOf(context);
+    if (!identical(router, _router)) {
+      _router?.routerDelegate.removeListener(_onRoute);
+      _router = router?..routerDelegate.addListener(_onRoute);
+    }
     // 다른 화면이 위를 덮으면 꺼진다. 시트와 모달은 덮은 것이 아니다.
     final shown = TickerMode.of(context);
     if (shown == _shown) return;
@@ -98,6 +106,7 @@ class _IntegratedHomeViewState extends ConsumerState<IntegratedHomeView> {
 
   @override
   void dispose() {
+    _router?.routerDelegate.removeListener(_onRoute);
     _timer?.cancel();
     // 1대로 줄어 기존 홈으로 바뀌면 그쪽 라이브가 바로 켜진다.
     final live = _controllerOf(_wantedCamera);
@@ -272,6 +281,18 @@ class _IntegratedHomeViewState extends ConsumerState<IntegratedHomeView> {
   void _leaveFor(String? cameraId) {
     _timer?.cancel();
     if (_wantedCamera != cameraId) _setLive(null);
+  }
+
+  /// 알림처럼 이 화면을 거치지 않고 사육장 화면을 연 때도 앞 라이브를 먼저 내린다.
+  /// 화면이 다 덮인 뒤([didChangeDependencies])면 그 사이 두 개가 연결된다.
+  void _onRoute() {
+    if (!mounted || !_shown || routerTopPath(_router!) != kHomeCagePath) return;
+    final selected = ref.read(selectedHomeDeviceIdProvider);
+    _leaveFor((ref.read(homeCardsProvider).valueOrNull ?? const <HomeCard>[])
+        .where((c) => c.device?.id == selected)
+        .firstOrNull
+        ?.camera
+        ?.id);
   }
 
   void _open(HomeCard card) {

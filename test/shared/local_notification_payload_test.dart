@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/features/home/data/schedule_notification_sync.dart';
 import 'package:vivanaut/features/home/domain/all_schedules.dart';
 import 'package:vivanaut/features/home/domain/schedule.dart';
+import 'package:vivanaut/features/home/domain/schedule_notification_plan.dart';
 import 'package:vivanaut/shared/domain/fan_timer_notification_plan.dart';
 import 'package:vivanaut/shared/services/fan_timer_notification_service.dart';
 
@@ -48,7 +49,8 @@ void main() {
       .toList();
   List<Object?> cancelledIds() => calls
       .where((c) => c.method == 'cancel')
-      .map((c) => (c.arguments as Map<Object?, Object?>)['id'])
+      // 아이폰은 id만 보낸다.
+      .map((c) => switch (c.arguments) { {'id': final id} => id, final id => id })
       .toList();
 
   test('fan timer started from this phone carries fan:<device>', () async {
@@ -148,6 +150,56 @@ void main() {
       // 읽은 예약의 옛 id만 확실히 새 알림으로 바뀐 것이다.
       expect(cancelledIds(), [notificationIdFor('sched:s1:0')]);
       expect(scheduledIds(), [shared]);
+    });
+
+    group('iOS 대기 한도(64개)', () {
+      /// 켜기 예약 14개 × 주 5일 = 70건.
+      AllSchedules many() => AllSchedules(byDevice: {
+            _device: [
+              for (var h = 0; h < 14; h++)
+                Schedule(
+                    id: 's$h',
+                    deviceId: _device,
+                    action: ScheduleAction.fanOn,
+                    payload: null,
+                    kind: ScheduleKind.weekly,
+                    hour: h,
+                    minute: 0,
+                    daysOfWeek: const [1, 2, 3, 4, 5],
+                    enabled: true,
+                    nextRunAt: null,
+                    lastRunAt: null)
+            ],
+          }, failed: const {});
+
+      test('안드로이드는 모두 건다', () async {
+        await ScheduleNotificationSync().syncAll(many());
+        expect(scheduledIds(), hasLength(70));
+        expect(await ScheduleNotificationSync().isFull(), isFalse);
+      });
+
+      test('아이폰은 한도만큼만 걸고 밀린 것은 내린다', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        IOSFlutterLocalNotificationsPlugin.registerWith();
+        final sync = ScheduleNotificationSync();
+        await sync.syncAll(many());
+        final ids = scheduledIds();
+        expect(ids, hasLength(kIosScheduleNotificationLimit));
+        expect(await sync.isFull(), isFalse);
+        final all = {
+          for (final s in sharedNotificationSpecs(many())) s.spec.id
+        };
+        final dropped = all.difference(ids.toSet()).first;
+        pending = [
+          for (final id in ids) alarm(id! as int, 'sched:$_device'),
+          alarm(9, 'fan:$_device'),
+        ];
+        expect(await sync.isFull(), isTrue);
+        pending.add(alarm(dropped, 'sched:$_device'));
+        calls.clear();
+        await sync.syncAll(many());
+        expect(cancelledIds(), [dropped]);
+      });
     });
 
     test('겹친 요청은 차례로 돌고 마지막 목록만 남긴다', () async {

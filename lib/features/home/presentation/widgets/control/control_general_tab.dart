@@ -35,10 +35,6 @@ import 'control_stepper.dart';
 /// 보내면 기기가 연타를 `busy`로 거절한다.
 const kControlAdjustDelay = Duration(milliseconds: 1500);
 
-/// 남은 시간이 이보다 짧으면 LED 밝기를 보내지 않는다 — 명령이 닿기 전에
-/// 끝나면 밝기 변경이 꺼진 LED를 다시 켠다.
-const kLedAdjustMinRemaining = Duration(seconds: 10);
-
 /// 고른 작동 시간. 안쪽 null은 '계속'이고, 이 레코드가 null이면 "고른 것이
 /// 없음/모름"이다.
 typedef _Time = ({FanTimerDuration? value});
@@ -195,7 +191,10 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
   }
 
   /// 고른 시간으로 켠다(켜져 있으면 다시 건다). 기기가 받아들였는지 돌려준다.
-  Future<bool> _sendOn(FanTimerDuration? time, {required bool wasOn}) =>
+  ///
+  /// [restart]는 타이머가 도는 환기팬이다 — 껐다가 켠다.
+  Future<bool> _sendOn(FanTimerDuration? time,
+          {required bool wasOn, bool restart = false}) =>
       _locked(() async {
         // await 뒤에는 시트가 닫혀 ref를 못 쓸 수 있어 먼저 잡는다.
         final store = ref.read(fanChoiceStoreProvider);
@@ -203,7 +202,7 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
         final sending = _isLed
             ? _sendLed(time == null ? null : Duration(minutes: time.minutes))
             : startFan(context, ref, _id, time,
-                actuator: _actuator, wasOn: wasOn);
+                actuator: _actuator, wasOn: wasOn, restart: restart);
         final ok = await sending;
         // 기기가 받아들인 값만 기억한다.
         if (ok && remember) await store.save(_storeKey, time);
@@ -286,9 +285,14 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
         _brightnessBefore == null) {
       return setState(() {});
     }
+    // 자동 환기가 건 타이머가 아직 돌면 기기가 시간 있는 켜기를 거절한다. '계속'은
+    // 끄지 않고도 바뀐다.
+    final restart = widget.device == ScheduleDevice.fan &&
+        picked.value != null &&
+        (run.activity?.endsAt?.isAfter(now) ?? false);
     setState(() => _applying = true);
     try {
-      final ok = await _sendOn(picked.value, wasOn: true);
+      final ok = await _sendOn(picked.value, wasOn: true, restart: restart);
       if (!mounted) return;
       if (!ok) return _revertAdjust();
       _sent = picked;
@@ -336,7 +340,7 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
     if (_adjust != null) return _scheduleAdjust();
     final left = _choices.isEmpty ? null : run.remaining(now);
     final timed = left != null && left > Duration.zero;
-    if (timed && left < kLedAdjustMinRemaining) {
+    if (left != null && run.endingSoon(now)) {
       ControlFeedback.of(context).show('control_led_ending_soon'.tr());
       return setState(_revertBrightness);
     }

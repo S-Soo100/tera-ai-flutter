@@ -72,10 +72,9 @@ class _FanTimerResyncObserverState
       // 쓰므로, 내린 것이 있으면 남은 기기 몫을 다시 건다.
       final container = ProviderScope.containerOf(context, listen: false);
       final released = ref.read(integratedControlProvider);
-      final removed = await ref
-          .read(scheduleNotificationSyncProvider)
-          .pruneExcept({for (final d in devices) d.id});
-      if (removed && released) {
+      final sync = ref.read(scheduleNotificationSyncProvider);
+      final removed = await sync.pruneExcept({for (final d in devices) d.id});
+      if (released && (removed || await sync.isFull())) {
         await loadAllSchedules(container, refresh: true);
       }
     } catch (e) {

@@ -1129,6 +1129,35 @@ void main() {
       await drainBulk(tester);
     });
 
+    testWidgets('방금 끝난 타이머 — 밝기를 보내지 않고 되돌린다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      for (final id in w.ids) {
+        w.timer(id, _led, _h, const Duration(seconds: -5), run: 'r1');
+      }
+      await openBulk(tester, w, _led);
+      expect(_power(tester).on, isTrue);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(40);
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(40);
+      await _finish(tester);
+      expect(w.sent, isEmpty);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 60);
+      await drainBulk(tester);
+    });
+
+    testWidgets('켜진 기기의 밝기가 보이면 꺼진 기기도 그 밝기로 켠다', (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..state['a'] = reading(led: ActuatorState.off, ledBrightness: 100)
+        ..turnedOn('a', _led);
+      await openBulk(tester, w, _led);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 100);
+      await _tap(tester, _switch);
+      await _finish(tester);
+      expect(w.actions, ['b:led_on']);
+      expect(w.sent.single.payload?['brightness'], 100);
+      await drainBulk(tester);
+    });
+
     testWidgets('꺼져 있으면 밝기는 고르기만 하고 켤 때 싣는다', (tester) async {
       final w = BulkWorld(['a', 'b'])..caps['b'] = {'led_timer_max_ms': 3600000};
       await openBulk(tester, w, _led);

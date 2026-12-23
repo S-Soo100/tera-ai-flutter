@@ -302,6 +302,23 @@ void main() {
       onlyOne(h);
     });
 
+    for (final (id, offered) in [
+      ('c', ['cam-a', 'cam-c']),
+      ('a', ['cam-a']),
+    ]) {
+      scheduleTest('알림이 $id 사육장을 열어도 두 개가 겹치지 않는다', (tester) async {
+        final h = await watching(tester);
+        // 알림을 누르면 화면을 거치지 않고 이렇게 옮긴다(LocalTapRouter).
+        h.container.read(selectedHomeDeviceIdProvider.notifier).state = id;
+        h.router.go('/home/cage');
+        await waitFor(tester, 3000);
+        expect(h.path, '/home/cage');
+        expect(h.live.offered, offered);
+        expect(h.live.openCameras, [offered.last]);
+        onlyOne(h);
+      });
+    }
+
     scheduleTest('카메라 없는 사육장의 기존 홈으로 가면 내린다', (tester) async {
       final h = await watching(tester);
       await slide(tester, -250);

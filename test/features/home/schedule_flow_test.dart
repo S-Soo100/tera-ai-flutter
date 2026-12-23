@@ -95,6 +95,28 @@ void main() {
       });
     }
 
+    scheduleTest('다른 폰에서 지운 예약을 똑같이 다시 만들면 정말 만든다', (tester) async {
+      final w = ScheduleWorld()..server.addSpan('a', '12:00', '14:00');
+      final run = _Run(w);
+      await run.start(tester, (context) {
+        w.server.rows['a']!.clear(); // 화면이 목록을 읽은 뒤 다른 폰이 지웠다.
+        return _save(spanDraft('12:00', '14:00'), ['a'])(context);
+      });
+      expect(run.result, isTrue);
+      expect(w.log, ['POST a fan_on', 'POST a fan_off']);
+      expect(w.server.rows['a'], hasLength(2));
+    });
+
+    scheduleTest('다른 폰에서 만든 예약과 겹치면 묻는다', (tester) async {
+      final w = ScheduleWorld();
+      await _Run(w).start(tester, (context) {
+        w.server.addSpan('a', '10:00', '14:00');
+        return _save(spanDraft('12:00', '13:00'), ['a'])(context);
+      });
+      expect(find.text(_saveTitle), findsOneWidget);
+      expect(w.log, isEmpty);
+    });
+
     scheduleTest('겹침 — 줄어드는 것과 사라지는 것이 섞이면 둘 다 말한다', (tester) async {
       final w = ScheduleWorld();
       w.server

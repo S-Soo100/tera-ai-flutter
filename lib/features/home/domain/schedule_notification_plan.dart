@@ -117,6 +117,26 @@ List<({String deviceId, ScheduleNotificationSpec spec})>
   ];
 }
 
+/// 다음에 울릴 순서로 [limit]개. 넘지 않으면 그대로다. 같은 시각이면 앞선 것이
+/// 남는다.
+List<({String deviceId, ScheduleNotificationSpec spec})> nearestSpecs(
+    List<({String deviceId, ScheduleNotificationSpec spec})> specs,
+    DateTime now,
+    int limit) {
+  if (specs.length <= limit) return specs;
+  final order = [
+    for (final (i, s) in specs.indexed)
+      (
+        at: nextOccurrence(now, s.spec.hour, s.spec.minute, s.spec.weekday),
+        index: i
+      )
+  ]..sort((a, b) {
+      final byTime = a.at.compareTo(b.at);
+      return byTime != 0 ? byTime : a.index - b.index;
+    });
+  return [for (final o in order.take(limit)) specs[o.index]];
+}
+
 /// [now] 이후 첫 발화 시각. 반복 알림의 시작점으로 쓴다 — 플러그인이 과거
 /// 시각 예약을 거부하므로 항상 미래여야 한다. 같은 시각은 다음 회차로 민다.
 DateTime nextOccurrence(DateTime now, int hour, int minute, int? weekday) {

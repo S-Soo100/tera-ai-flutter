@@ -42,6 +42,8 @@ class _NoSync implements ScheduleNotificationSync {
   Future<void> sync(String deviceId, List<Schedule> schedules) async {}
   @override
   Future<bool> pruneExcept(Set<String> deviceIds) async => false;
+  @override
+  Future<bool> isFull() async => false;
 }
 
 class ScheduleWorld {
