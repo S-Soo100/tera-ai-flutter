@@ -377,6 +377,9 @@ typedef _MistReport = ({
 
   /// 거절·무응답·전송 실패·다른 제어 대기 중. 중지·지연이면 null.
   ControlOutcome? failure,
+
+  /// 마지막으로 나간 명령. 하나도 못 보냈으면 null.
+  DeviceCommand? command,
 });
 
 /// 분무의 잠금·전송·확인. **안내는 하지 않는다**([sendMistWith]·[sendMistQuiet]).
@@ -394,7 +397,12 @@ Future<_MistReport> _runMist(
   final pending = container.read(controlPendingProvider(deviceId).notifier);
   // 다른 제어의 확인을 기다리는 중이면 보내지 않는다.
   if (container.read(controlPendingProvider(deviceId)) != null) {
-    return (done: 0, parts: parts, failure: ControlOutcome.locked);
+    return (
+      done: 0,
+      parts: parts,
+      failure: ControlOutcome.locked,
+      command: null
+    );
   }
   final lockNotifier = container.read(mistLockProvider(deviceId).notifier);
   MistLock? lock;
@@ -426,6 +434,7 @@ Future<_MistReport> _runMist(
 
   var done = 0;
   ControlOutcome? failure;
+  DeviceCommand? last;
   DateTime? lastIssuedAt;
   var planned = clock.now();
   for (var i = 0; i < parts; i++) {
@@ -455,6 +464,7 @@ Future<_MistReport> _runMist(
       failure = ControlOutcome.notSent;
       break;
     }
+    last = command;
     // mist 자체도 유실될 수 있다 — 분사가 안 됐는데 "분사했어요"로 끝나면
     // 사육 환경(습도)에 대한 거짓 확신이 된다. 그래서 기기 ACK를 받고 센다.
     final outcome = await pending.confirm(command);
@@ -479,7 +489,7 @@ Future<_MistReport> _runMist(
       unlock();
     }
   }
-  return (done: done, parts: parts, failure: failure);
+  return (done: done, parts: parts, failure: failure, command: last);
 }
 
 /// [mistOnce]의 컨테이너 버전 — [_runMist]를 하고 안내를 띄운다.
@@ -492,7 +502,7 @@ Future<void> sendMistWith(
   String deviceId,
   MistDuration duration,
 ) async {
-  final (:done, :parts, :failure) =
+  final (:done, :parts, :failure, command: _) =
       await _runMist(container, deviceId, duration);
   if (done == parts) {
     // Figma 1106:6646 토스트 "분무가 실행되었습니다".
@@ -522,14 +532,20 @@ Future<void> sendMistWith(
 
 /// 안내 없이 분무하고 결과만 돌려준다. 잠금·전송·확인 규칙은 [sendMistWith]와
 /// 같다. 이어 보내다 멈췄으면(되돌림 경로) 다 뿌리지 못한 것이라 성공이 아니다.
-Future<ControlOutcome> sendMistQuiet(
+///
+/// `command`는 **뿌린 것이 하나도 없을 때의** 그 명령이다 — 일괄 분무가 다시
+/// 보내도 되는지 판단하는 근거라, 일부라도 뿌렸으면 null이다.
+Future<({ControlOutcome outcome, DeviceCommand? command})> sendMistQuiet(
   ProviderContainer container,
   String deviceId,
   MistDuration duration,
 ) async {
   final r = await _runMist(container, deviceId, duration);
-  if (r.done == r.parts) return ControlOutcome.ok;
-  return r.failure ?? ControlOutcome.notSent;
+  if (r.done == r.parts) return (outcome: ControlOutcome.ok, command: null);
+  return (
+    outcome: r.failure ?? ControlOutcome.notSent,
+    command: r.done == 0 ? r.command : null,
+  );
 }
 
 /// 분무 대기 창(실행 취소 가능) — 기기별. 시트 CTA가 비활성 근거로 읽는다.

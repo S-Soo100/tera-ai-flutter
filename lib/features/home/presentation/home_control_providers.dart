@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase/supabase_provider.dart';
+import '../../my_cage/domain/actuator_state.dart';
 import '../../my_cage/domain/device.dart';
 import '../../my_cage/domain/species_comfort.dart';
 import '../../my_cage/domain/telemetry_bucket.dart';
@@ -12,8 +16,12 @@ import '../../../shared/domain/chart_window.dart';
 import '../../../shared/domain/env_chart_data.dart';
 import '../../../shared/domain/env_extremes.dart';
 import '../../../core/config/feature_flags.dart';
+import 'device_run_providers.dart';
 import 'home_set_providers.dart';
 import '../data/command_history_repository.dart';
+import '../domain/actuator_activity.dart';
+import '../domain/bulk_targets.dart';
+import '../domain/schedule_device.dart';
 
 /// 현재 세트 제어기 id. 없으면 null(캠 단품 등).
 final currentDeviceIdProvider =
@@ -191,3 +199,109 @@ final fan2TimerMaxMsProvider = Provider<int?>((ref) {
   final id = ref.watch(currentDeviceIdProvider).valueOrNull;
   return id == null ? null : ref.watch(fan2TimerMaxMsForProvider(id));
 });
+
+/// [deviceId]의 온열 매트를 **일괄로** 다룰 수 있는가 — 시간 상한을 보고한 허브만.
+/// 이전 허브는 고를 수 있는 시간이 달라 개별 시트에서 제어한다.
+///
+/// 일괄 제어 바의 분모·일괄 시트·일괄 예약의 '전체'가 모두 이 정의를 쓴다.
+final bulkMatCapableProvider = Provider.autoDispose.family<bool, String>(
+    (ref, deviceId) =>
+        ref.watch(heaterAvailableForProvider(deviceId)) &&
+        ref.watch(fan2TimerMaxMsForProvider(deviceId)) != null);
+
+/// 일괄 시트의 실행 기기 — 이 기능이 있는 사육장 전부, 홈 순서.
+///
+/// 명령 이력을 읽으므로 **일괄 시트가 열려 있는 동안만** 구독한다. 대상마다
+/// 연결·텔레메트리를 함께 붙들고 있어 `BulkControl`이 그 값을 읽을 수 있다.
+final bulkTargetsProvider = Provider.autoDispose
+    .family<List<BulkTarget>, ScheduleDevice>((ref, device) {
+  // 릴레이 히터는 새 화면에 없다(R25).
+  if (device == ScheduleDevice.heater) return const [];
+  final sets = ref.watch(homeDeviceSetsProvider).valueOrNull ?? const [];
+  final now = clock.now();
+  DateTime? nextEnd;
+  final targets = <BulkTarget>[];
+  for (final set in sets) {
+    final id = set.device?.id;
+    if (id == null) continue;
+    if (device == ScheduleDevice.cool &&
+        !ref.watch(bulkMatCapableProvider(id))) {
+      continue;
+    }
+    final target = device == ScheduleDevice.mist
+        ? _mistTarget(ref, id, set.homeLabel)
+        : _powerTarget(ref, id, set.homeLabel, device, now);
+    if (target == null) continue;
+    targets.add(target);
+    final end = target.endsAt;
+    if (end != null &&
+        end.isAfter(now) &&
+        (nextEnd == null || end.isBefore(nextEnd))) {
+      nextEnd = end;
+    }
+  }
+  // 끝 시각이 지나는 것은 새 보고가 아니라 아무도 알려 주지 않는다. 그대로 두면
+  // 끝난 실행과 예약이 계속 도는 것으로 남는다.
+  if (nextEnd != null) {
+    final timer = Timer(nextEnd.difference(now) + const Duration(seconds: 1),
+        ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return targets;
+});
+
+/// 지금 제어할 수 없는 연결이면 그 묶음, 연결돼 있으면 null.
+TargetGroup? _unlinkedGroup(Ref ref, String deviceId, {required bool linked}) {
+  final link = ref.watch(moduleLinkProvider(deviceId));
+  if (linked) return null;
+  return link == ModuleLink.unknown
+      ? TargetGroup.checking
+      : TargetGroup.offline;
+}
+
+/// 환기팬·온열 매트·LED. 그 기능이 없는 기기면 null.
+BulkTarget? _powerTarget(Ref ref, String id, String name,
+    ScheduleDevice device, DateTime now) {
+  final run =
+      ref.watch(deviceRunStateProvider((deviceId: id, device: device)));
+  // 온열 매트가 있는지는 허브 보고로 이미 걸렀다. 여기서 미보고는 '모름'이다.
+  if (run.state == ActuatorState.unavailable && device != ScheduleDevice.cool) {
+    return null;
+  }
+  final activity = run.activity;
+  final started = run.isOn && activity != null && activity.turnedOn;
+  // 이력을 모르면 끝 시각과 '자동'은 말하지 않는다. 실행 id는 마지막으로 안
+  // 것을 지킨다 — 재조회가 한 번 실패했다고 실행이 풀리면, 끄려고 누른 스위치가
+  // '모두 켜기'가 된다.
+  final known = started && run.activityKnown;
+  return BulkTarget(
+    deviceId: id,
+    name: name,
+    group: _unlinkedGroup(ref, id, linked: run.linked) ??
+        switch (run.state) {
+          ActuatorState.off => TargetGroup.off,
+          ActuatorState.on => run.isScheduleRunning(now)
+              ? TargetGroup.scheduled
+              : TargetGroup.on,
+          _ => TargetGroup.checking,
+        },
+    endsAt: known ? activity.endsAt : null,
+    runId: run.bulkRunId(now),
+    startedAt: started ? activity.issuedAt : null,
+    auto: known && activity.origin == ActivityOrigin.auto,
+  );
+}
+
+/// 분무는 순간 동작이라 켜짐·예약 작동 중이 없고, 명령 이력도 읽지 않는다.
+BulkTarget? _mistTarget(Ref ref, String id, String name) {
+  final state = ref.watch(
+      telemetryStreamProvider(id).select((t) => t.valueOrNull?.relay));
+  if (state == ActuatorState.unavailable) return null;
+  final linked = ref.watch(moduleOnlineProvider(id));
+  return BulkTarget(
+    deviceId: id,
+    name: name,
+    group: _unlinkedGroup(ref, id, linked: linked) ??
+        (state == null ? TargetGroup.checking : TargetGroup.off),
+  );
+}
