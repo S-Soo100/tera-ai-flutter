@@ -8,7 +8,7 @@
 
 **Tech Stack:** Flutter, Riverpod, GoRouter, Hive, easy_localization, Supabase(Realtime·`commands` 직결), terra-server REST(예약·설정).
 
-**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R17이 최우선, 미정 3건은 확인 목록 D 표). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S3 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
+**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R25가 최우선, 미정 D1·D4·D5는 확인 목록 D 표). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S3 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
 
 ## 가정
 
@@ -566,7 +566,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - '전체' 칩은 왼쪽에 고정되고 나머지가 그 뒤로 스크롤된다. '전체'가 아닌 상태에서 '전체' → 전체, '전체'인 상태에서 '전체' → `/home/order`. 고른 칩을 모두 풀면 전체. 고른 카드가 사라지면 필터에서 뺀다.
   - 순서 화면은 `ReorderableListView`, [확인]과 뒤로가기 모두 저장.
   - 영상(R8·R9): 카드는 최근 영상 사진(`ClipThumbnail`, 없으면 빈 영상 면)을 그리고, **가운데 카드 하나만** `WebRtcLiveView`를 그린다(`liveCardIdProvider`, `StateProvider.autoDispose<String?>`). 가운데 = 일괄 시트에 가리지 않은 영역의 중심에 가장 가까운, 카메라가 있는 카드. 스크롤이 끝나고(`ScrollEndNotification`) 1초 머문 뒤에 정한다. 다른 카드로 바뀌거나 화면을 떠나면 앞의 위젯을 트리에서 빼 연결을 바로 내린다(여러 개가 겹치지 않게). 첫 프레임 전에는 사진을 유지한다. `failed`·오프라인이면 사진으로 두고 사유를 작게 보인다. 저절로 재시도하거나 모달을 띄우지 않는다(`WebRtcLiveView`에 모달을 막는 인자를 더한다). **다른 기기 시청 중(`limited`)이면 흐린 사진(`ImageFiltered`, 사진이 없으면 빈 영상 면) + "다른 기기에서 시청 중" + [여기서 시청하기]를 카드가 직접 그린다.** 버튼은 모달 없이 `takeover()`를 부른다(지금 `_LimitedView`의 버튼과 같은 길). 시청 중인지는 연결을 시도해야 알 수 있어 가운데에 온 카드에만 나타난다. 15분 뒤 쉬는 시간의 제한은 버튼 없이 지금 문구를 쓴다. `failed`는 카드를 누르면 다시 시도한다. 확대 버튼은 지금처럼 확대 라이브. `KeepScreenOn`을 홈에 걸지 않는다.
-  - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 켜짐·잠금일 때만 아이콘 위 한 줄(A4, **미정 D3** — Task 8 착수 전에 답을 받는다). **누르는 순간의 상태가 여전히 켜짐·잠금일 때만** `handleHeaterTap`을 부른다. 그 사이 꺼졌으면 아무것도 하지 않는다(그 함수는 꺼진 상태에서 켜기를 묻는다).
+  - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 표시하지 않고 `handleHeaterTap`도 부르지 않는다(R25). 새 화면에 "히터"·"히터팬" 글자가 나오지 않는다. 옛 홈의 히터 타일과 그 문구는 옛 화면을 지울 때 함께 지운다(Task 10 Step 5).
   - 일괄 도크 시트는 탭바 위에 선다(**미정 D1** — Task 8 착수 전에 답을 받는다). **칩 필터와 상관없이 항상 보이고(R7)**, 숫자와 실행 기기 기본값은 필터를 읽지 않는다. 타일 글자는 전부 꺼짐 "전체 꺼짐", 전부 켜짐 "전체 켜짐", 나머지 "n/m 켜짐"(m = 그 기능이 있는 사육장, 온열 매트는 `bulkMatCapableProvider`. 연결이 끊긴 사육장도 m에 들고 켜짐으로 세지 않는다). m이 0이면 "비활성화" + 지금의 준비 중 안내. 목록 아래 여백에 시트 높이를 더한다.
   - 온습도는 `envLiveViewProvider`의 규칙(연결이 끊겨도 값을 지우지 않는 등)을 따른다. 임의 값 금지.
   - 온습도 상세 제목은 "온습도 상세"뿐이라 여러 사육장에서는 어느 사육장인지 보이지 않는다. 사육장 이름 표시는 기획자 답(D5)에 따른다. 1대 사용자의 홈은 지금 그대로다.
@@ -585,7 +585,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 카드 홈에서 기기가 오프라인→온라인 → 대기 중인 LCD 이름 전송 1회.
   - 모듈 31대 → 카드 홈 아님. 카드·도크만 떠 있을 때 `commands` 조회 0회.
   - 카드 환기팬 아이콘 → 시트 제목이 사육장 이름이고 명령의 `device_id`가 그 카드.
-  - 히터 줄: 켜짐이면 보임, 누르기 직전 꺼짐으로 바뀌면 `heater_on` 0건.
+  - 릴레이 히터가 켜짐·잠금으로 보고돼도 카드에 `'히터'`가 든 글자가 없고 `heater_on`·`heater_off` 0건.
   - B 카드 "이름 >" → `/env-detail`이고 B의 `device_id`로 조회한다. 크레캠만 있는 카드 → 카메라 상세.
   - 팬 타이머 알림 탭 → 지금처럼 `/home`. 온습도 이탈 푸시 → 지금처럼 `/env-detail`.
   - 순서 화면에서 끌어 옮긴 뒤 뒤로가기 → 저장됨.
