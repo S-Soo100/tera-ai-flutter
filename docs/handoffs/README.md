@@ -16,7 +16,7 @@
 | 하이라이트 | [정책 v2 요청](2026-09-19-petcam-lab-highlight-policy-v2-request.md) | 구 승인 스냅샷 정책을 대체. 배포 확인 기록과 남은 요청 보존 |
 | 마이페이지 | [서버 요청](2026-09-16-mypage-server-requests.md) | 서버 의존 항목의 완료 근거가 확인되지 않아 보존 |
 | 자동 환기·분무 | [서버·펌웨어 요청](2026-11-05-auto-vent-mist-request.md), [앱 계획](../superpowers/plans/2026-11-05-auto-env-app.md) | 서버 회신(계약 확정) → 앱 Task 1~4 main 병합(0.174.0+479, 토글 숨김). §7 회신 받음(§8 — 습도 1시간 연속으로 서버 변경, 합치기 창 8분 반영). 남은 것: 테스트 기기 UUID 전달, 예약 실행 중 앱 판정(D2), 서버 전체 켬 → Task 5 출시 |
-| 통합제어(일괄 제어·예약) | [서버 요청 초안](2026-12-22-integrated-control-server-request.md), [기획자·디자이너 확인 목록 초안](2026-12-22-integrated-control-designer-questions.md), [노션 공유용 글](2026-12-23-integrated-control-notion-share.md) | **둘 다 보내기 전.** 확인 목록은 사용자가 나중에 기획자에게 직접 묻고, 서버 요청은 사용자 확인 대기. 앱은 Task 1~3까지 병합(스위치 꺼짐), 2026-12-23 기획자 답(D4·D5)을 받아 Task 4부터 다시 시작. Task 4(새 개별 시트의 일반 탭)까지 만들었다. **남은 질문은 D7(출시 전)뿐**. 공유 글은 사용자가 노션에 직접 올린다 |
+| 통합제어(일괄 제어·예약) | [서버 요청 초안](2026-12-22-integrated-control-server-request.md), [기획자·디자이너 확인 목록 초안](2026-12-22-integrated-control-designer-questions.md), [노션 공유용 글](2026-12-23-integrated-control-notion-share.md) | **둘 다 보내기 전.** 확인 목록은 사용자가 나중에 기획자에게 직접 묻고, 서버 요청은 사용자 확인 대기. 앱은 Task 1~3까지 병합(스위치 꺼짐), 2026-12-23 기획자 답(D4·D5)을 받아 Task 4부터 다시 시작. Task 4(새 개별 시트의 일반 탭)까지 병합하고 실기 전제 시험(Task 0)을 마쳤다. 다음은 Task 5(일괄 시트). **남은 질문은 D7(출시 전)뿐**. 공유 글은 사용자가 노션에 직접 올린다 |
 | LCD 문구 | [서버 요청](2026-10-06-lcd-text-server-request.md) | 회신 반영(0.154.0, 서버 값 우선)·서버 배포 완료(10/7). 실기기 검증 대기 |
 | 카메라 회전 | [9/9 후속 통보](../handoff-update-camera-rotate180-2026-09-09.md) | 재부팅 후 적용 계약과 라이브 멈춤 수정의 실기기 미확인 기록 포함. 최신 토글 노출 정책은 [카메라 회전 계약](../contracts/camera-rotate.md) 우선 |
 
