@@ -8,6 +8,7 @@ import '../../../my_cage/presentation/widgets/management_widgets.dart';
 import '../../domain/mist_duration.dart';
 import '../../domain/schedule.dart';
 import '../../domain/schedule_device.dart';
+import 'control/control_parts.dart';
 import 'led_brightness_row.dart';
 import 'schedule_device_badge.dart';
 
@@ -212,10 +213,57 @@ class ScheduleClock {
   }
 }
 
+/// 편집 본문의 간격. 요소와 색은 모두 같다.
+enum ScheduleEditorLayout {
+  /// 지금 화면·둘러보기(Figma 1106:7234).
+  classic(labelGap: 4, sectionGap: 24, pickerWidth: 108),
+
+  /// 통합제어 시트의 예약 탭(Figma 2481:14933·16790).
+  sheet(labelGap: 0, sectionGap: 16, pickerWidth: 108),
+
+  /// 통합제어 전체 화면 '기기 예약 설정'(Figma 2379:11597).
+  screen(labelGap: 4, sectionGap: 20, pickerWidth: 120);
+
+  const ScheduleEditorLayout({
+    required this.labelGap,
+    required this.sectionGap,
+    required this.pickerWidth,
+  });
+
+  /// 시작·종료 라벨과 휠 사이.
+  final double labelGap;
+
+  /// 시작·종료·반복·예약 기기 사이.
+  final double sectionGap;
+
+  /// 시·분 칸의 최대 폭.
+  final double pickerWidth;
+}
+
+/// '예약 기기' 줄에 그릴 값.
+@immutable
+class ScheduleEditorTargets {
+  const ScheduleEditorTargets(
+      {required this.names, required this.isAll, required this.onTap});
+
+  /// 고른 사육장 이름(줄이지 않은 것). 1대면 이름만, 여러 대면 "전체"/"3개" 아래에
+  /// 줄인 이름을 늘어놓는다.
+  final List<String> names;
+
+  /// 이 기능을 쓸 수 있는 사육장을 모두 골랐다.
+  final bool isAll;
+
+  /// 기기 선택 화면으로 간다. null이면 눌리지 않는다.
+  final VoidCallback? onTap;
+}
+
 /// 예약 편집 폼 본문(시작·종료·밝기·종료 칩·반복). 값이 바뀔 때마다
 /// [onChanged]로 현재 초안을 알린다 — 저장 불가 상태(냉각팬 종료 미선택)면
 /// null. 첫 프레임 뒤에도 한 번 알린다. 저장 버튼은 호출자가 그린다(전체
 /// 화면은 플로팅, 제어 시트는 폼 아래 인라인).
+///
+/// [matSpan]·[layout]·[targets]·[draft]는 통합제어 화면이 쓴다. 넘기지 않으면
+/// 지금 화면·둘러보기와 같다.
 class ScheduleEditorBody extends StatefulWidget {
   const ScheduleEditorBody(
       {super.key,
@@ -223,11 +271,32 @@ class ScheduleEditorBody extends StatefulWidget {
       this.initial,
       this.initialPair,
       this.coolDurations,
+      this.draft,
+      this.matSpan = false,
+      this.layout = ScheduleEditorLayout.classic,
+      this.targets,
       required this.onChanged});
+
+  static const targetsKey = Key('schedule_editor_targets');
 
   final ScheduleDevice? device;
   final Schedule? initial;
   final SchedulePair? initialPair;
+
+  /// 고치던 값 — [onChanged]로 받아 둔 마지막 초안. 있으면 저장된 예약
+  /// ([initial]·[initialPair])의 시각·요일·밝기보다 먼저다. 다른 화면을 다녀와
+  /// 본문을 새로 그려도 값이 남는다. 처음 그릴 때만 읽는다.
+  final ScheduleDraft? draft;
+
+  /// 온열 매트를 환기팬처럼 시작·종료 시각으로 고르고 `fan2_on`(시간 없음) +
+  /// `fan2_off` 한 쌍을 만든다(R24). 시간을 실은 옛 단건은 그 시간이 끝나는 때를
+  /// 종료로 채운다.
+  final bool matSpan;
+
+  final ScheduleEditorLayout layout;
+
+  /// '예약 기기' 줄. null이면 그리지 않는다.
+  final ScheduleEditorTargets? targets;
 
   /// 히터(fan2) 종료 선택지(분, [ScheduleDevice.coolDurationsFor]). 기기 상한을
   /// 아는 쪽(시트·예약 화면)이 넘긴다. null이면 옛 허브 기준(1·2시간) — 모든
@@ -272,6 +341,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
     super.initState();
     final pair = widget.initialPair;
     final base = widget.initial ?? pair?.on;
+    final draft = widget.draft;
     _device = widget.device ?? ScheduleDevice.of(_action);
     // 냉각팬 duration 예약(fan2_on + payload.duration_ms 한 건)은 시점이 아니라
     // duration 편집기로 연다(2026-09-16 미리 구현 — pair 대신 payload).
@@ -280,7 +350,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
     final singleCool = widget.initial?.action == ScheduleAction.fan2On &&
         singleDurationMs != null &&
         singleDurationMs > 0;
-    _kind = pair != null
+    final kind = pair != null
         ? (_device?.kind == ScheduleEditorKind.duration
             ? ScheduleEditorKind.duration
             : ScheduleEditorKind.span)
@@ -289,18 +359,31 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
                 ? ScheduleEditorKind.duration
                 : ScheduleEditorKind.point)
             : widget.device!.kind;
-    final savedBrightness =
-        ((pair?.on ?? widget.initial)?.payload?['brightness'] as num?)
-            ?.toDouble();
+    _kind = widget.matSpan && kind == ScheduleEditorKind.duration
+        ? ScheduleEditorKind.span
+        : kind;
+    final payload = draft == null ? base?.payload : draft.payload;
+    final savedBrightness = (payload?['brightness'] as num?)?.toDouble();
     if (savedBrightness != null) {
       _brightness =
           ((savedBrightness / 10).round() * 10).clamp(20, 100).toDouble();
     }
     // Figma 예시(오후 12:00 → 오후 2:00)를 새 예약의 출발값으로 쓴다.
-    _start = ScheduleClock(base?.hour ?? 12, base?.minute ?? 0);
-    _end = ScheduleClock(pair?.off.hour ?? 14, pair?.off.minute ?? 0);
+    _start = ScheduleClock(
+        draft?.hour ?? base?.hour ?? 12, draft?.minute ?? base?.minute ?? 0);
+    if (draft == null && singleCool && _kind == ScheduleEditorKind.span) {
+      final end =
+          (base!.hour * 60 + base.minute + singleDurationMs ~/ 60000) %
+              (24 * 60);
+      _end = ScheduleClock(end ~/ 60, end % 60);
+    } else {
+      _end = ScheduleClock(draft?.endHour ?? pair?.off.hour ?? 14,
+          draft?.endMinute ?? pair?.off.minute ?? 0);
+    }
     if (_kind == ScheduleEditorKind.duration) {
-      if (singleCool) {
+      if (draft != null) {
+        _coolMinutes = _minutesOf(draft);
+      } else if (singleCool) {
         final minutes = singleDurationMs ~/ 60000;
         _coolMinutes =
             _coolDurations.contains(minutes) ? minutes : null;
@@ -317,17 +400,27 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
       }
     }
     if (_isMistPoint) {
-      final saved = (widget.initial?.payload?['duration_ms'] as num?)?.toInt();
+      final saved = (payload?['duration_ms'] as num?)?.toInt();
       final kept = MistDuration.tryFromMilliseconds(saved);
-      _mistChoice = widget.initial == null
+      _mistChoice = widget.initial == null && draft == null
           ? MistDuration.defaultValue
           // 예약에 못 쓰는 값(6·9초)은 고른 것으로 두지 않는다 — 저장이 막힌다.
           : (kept != null && kept.schedulable ? kept : null);
     }
-    _days = {...?base?.daysOfWeek};
+    _days = {...?(draft?.daysOfWeek ?? base?.daysOfWeek)};
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onChanged(_draft());
     });
+  }
+
+  /// 종료 칩으로 만든 초안의 길이(분) — 단건은 `duration_ms`, 한 쌍은 두 시각의 차.
+  static int? _minutesOf(ScheduleDraft draft) {
+    final ms = (draft.payload?['duration_ms'] as num?)?.toInt();
+    if (ms != null) return ms ~/ 60000;
+    final (endHour, endMinute) = (draft.endHour, draft.endMinute);
+    if (endHour == null || endMinute == null) return null;
+    return (endHour * 60 + endMinute - draft.hour * 60 - draft.minute) %
+        (24 * 60);
   }
 
   bool get _valid =>
@@ -400,16 +493,20 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
   @override
   Widget build(BuildContext context) {
     final accent = _accent(context);
+    final layout = widget.layout;
+    final sectionGap = SizedBox(height: layout.sectionGap);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       ScheduleSection(
           label: 'routine_start'.tr(),
+          gap: layout.labelGap,
           child: ScheduleTimeRow(
               prefix: 'routine_start',
               clock: _start,
               accent: accent,
+              pickerWidth: layout.pickerWidth,
               onChanged: () => _update(() {}))),
       if (_isMistPoint) ...[
-        const SizedBox(height: 24),
+        sectionGap,
         // 냉각팬 종료 칩과 같은 행(높이 44, 간격 6, y310) — 두 편집기가 같은
         // 자리에 칩과 반복을 둔다. 칩은 3개라 셋으로 나눈다.
         // 제목은 제어 시트와 같은 키("분무 시간", Figma 1783:12070) — 예약
@@ -441,18 +538,20 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
         ],
       ],
       if (_kind == ScheduleEditorKind.span) ...[
-        const SizedBox(height: 24),
+        sectionGap,
         ScheduleSection(
             label: 'routine_end'.tr(),
+            gap: layout.labelGap,
             child: ScheduleTimeRow(
                 prefix: 'routine_end',
                 clock: _end,
                 accent: accent,
+                pickerWidth: layout.pickerWidth,
                 onChanged: () => _update(() {}))),
       ],
       if (_kind == ScheduleEditorKind.span &&
           _device == ScheduleDevice.led) ...[
-        const SizedBox(height: 24),
+        sectionGap,
         // Figma 1107:8758 — 밝기 y447.5, 행 y474.5.
         ScheduleSection(
             label: 'home_led_brightness'.tr(),
@@ -465,7 +564,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
                 onChanged: (v) => _update(() => _brightness = v))),
       ],
       if (_kind == ScheduleEditorKind.duration) ...[
-        const SizedBox(height: 24),
+        sectionGap,
         ScheduleSection(
             label: 'routine_end'.tr(),
             gap: 8,
@@ -487,7 +586,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
               ],
             ])),
       ],
-      const SizedBox(height: 24),
+      sectionGap,
       ScheduleSection(
           label: 'routine_field_repeat'.tr(),
           gap: 8,
@@ -504,7 +603,69 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
                           _days.contains(d) ? _days.remove(d) : _days.add(d)))),
             ],
           ])),
+      if (widget.targets case final targets?) ...[
+        sectionGap,
+        _TargetsCard(targets, key: ScheduleEditorBody.targetsKey),
+      ],
     ]);
+  }
+}
+
+/// '예약 기기' 카드 — 44 줄, 여러 대면 아래에 이름 줄(위아래 12)이 붙는다
+/// (Figma 2481:14933 / 1대 2481:16790).
+class _TargetsCard extends StatelessWidget {
+  const _TargetsCard(this.targets, {super.key});
+  final ScheduleEditorTargets targets;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = context.glass;
+    final names = targets.names;
+    final locked = targets.onTap == null;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: !locked,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: targets.onTap,
+          child: ControlListCard(children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(children: [
+                  Text('schedule_targets_label'.tr(),
+                      style: managementStyle(context, weight: FontWeight.w600)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                        names.length == 1
+                            ? names.single
+                            : scheduleTargetCount(names.length,
+                                isAll: targets.isAll),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: managementStyle(context,
+                            color: glass.textTertiary)),
+                  ),
+                  const SizedBox(width: 4),
+                  ScheduleChevron(
+                      color: locked ? glass.textTertiary : glass.textSecondary),
+                ]),
+              ),
+            ),
+            if (names.length > 1)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: ScheduleTargetNames(names),
+              ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
@@ -539,11 +700,15 @@ class ScheduleTimeRow extends StatelessWidget {
       required this.prefix,
       required this.clock,
       required this.accent,
-      required this.onChanged});
+      required this.onChanged,
+      this.pickerWidth = 108});
   final String prefix;
   final ScheduleClock clock;
   final Color accent;
   final VoidCallback onChanged;
+
+  /// 시·분 칸의 최대 폭.
+  final double pickerWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -587,6 +752,7 @@ class ScheduleTimeRow extends StatelessWidget {
           const SizedBox(width: 20),
           Flexible(
               child: _Picker(
+                  maxWidth: pickerWidth,
                   prefix: '${prefix}_hour',
                   text: '${clock.hour12}',
                   onStep: (d) {
@@ -603,6 +769,7 @@ class ScheduleTimeRow extends StatelessWidget {
                           color: glass.textSecondary)))),
           Flexible(
               child: _Picker(
+                  maxWidth: pickerWidth,
                   prefix: '${prefix}_minute',
                   text: clock.minute.toString().padLeft(2, '0'),
                   onStep: (d) {
@@ -614,10 +781,14 @@ class ScheduleTimeRow extends StatelessWidget {
 }
 
 /// 위 화살표 24 + 값 상자 108×70(#E3E3E3, r8, 24/600) + 아래 화살표 24.
-/// 폭은 최대 108 — 좁은 줄에선 받은 폭만큼만 쓴다([ScheduleTimeRow]).
+/// 폭은 최대 [maxWidth] — 좁은 줄에선 받은 폭만큼만 쓴다([ScheduleTimeRow]).
 class _Picker extends StatelessWidget {
   const _Picker(
-      {required this.prefix, required this.text, required this.onStep});
+      {required this.maxWidth,
+      required this.prefix,
+      required this.text,
+      required this.onStep});
+  final double maxWidth;
   final String prefix;
   final String text;
   final ValueChanged<int> onStep;
@@ -640,7 +811,7 @@ class _Picker extends StatelessWidget {
                     height: 7,
                     color: glass.textSecondary))));
     return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 108),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           arrow('${prefix}_up', true),
           Container(

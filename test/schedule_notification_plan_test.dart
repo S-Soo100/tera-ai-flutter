@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vivanaut/features/home/domain/all_schedules.dart';
 import 'package:vivanaut/features/home/domain/schedule.dart';
 import 'package:vivanaut/features/home/domain/schedule_notification_plan.dart';
 import 'package:vivanaut/shared/domain/fan_timer_notification_plan.dart';
@@ -73,6 +74,89 @@ void main() {
       final b = scheduleNotificationSpecs([_sched()]).first.id;
       expect(a, b);
       expect(a, notificationIdFor('sched:s1:0'));
+    });
+  });
+
+  group('sharedNotificationSpecs — 여러 사육장이어도 한 번만', () {
+    const guard = ScheduleGuard(
+        type: GuardType.humidityAbove, value: 80, enabled: true);
+    List<({String deviceId, ScheduleNotificationSpec spec})> run(
+            Map<String, List<Schedule>> byDevice) =>
+        sharedNotificationSpecs(
+            AllSchedules(byDevice: byDevice, failed: const {}));
+
+    test('3대에 같은 구간 → 켜기·끄기 1개씩, 첫 기기 몫', () {
+      final out = run({
+        for (final id in ['A', 'B', 'C'])
+          id: [
+            _sched(id: '$id-on', action: ScheduleAction.fanOn, hour: 10),
+            _sched(id: '$id-off', action: ScheduleAction.fanOff, hour: 14),
+          ],
+      });
+      expect(out.map((e) => e.spec.id), [
+        notificationIdFor('same:fan_on:10:15:0'),
+        notificationIdFor('same:fan_off:14:15:0'),
+      ]);
+      expect(out.map((e) => e.deviceId), ['A', 'A']);
+      expect(out.first.spec.actionDisplayKey, 'routine_action_fan_on');
+    });
+
+    test('요일 지정은 요일마다 하나다', () {
+      final out = run({
+        'A': [_sched(kind: ScheduleKind.weekly, days: const [1, 3])],
+        'B': [_sched(kind: ScheduleKind.weekly, days: const [3, 5])],
+      });
+      expect(out.map((e) => (e.spec.weekday, e.deviceId)),
+          [(1, 'A'), (3, 'A'), (5, 'B')]);
+      expect(out[1].spec.id, notificationIdFor('same:mist:09:15:3'));
+    });
+
+    test("같은 시각에 '매일'이 있으면 요일 지정 알림은 만들지 않는다", () {
+      final out = run({
+        'A': [_sched(kind: ScheduleKind.weekly, days: const [1])],
+        'B': [_sched()],
+      });
+      expect(out.map((e) => (e.spec.weekday, e.deviceId)), [(null, 'B')]);
+    });
+
+    test('요일 7개를 모두 고른 것은 매일이다', () {
+      final out = run({
+        'A': [_sched(kind: ScheduleKind.weekly, days: const [1, 2, 3, 4, 5, 6, 7])],
+        'B': [_sched()],
+      });
+      expect(out.single.spec.weekday, isNull);
+      expect(out.single.deviceId, 'A');
+    });
+
+    test('조건 문구는 모인 예약이 모두 조건부일 때만', () {
+      expect(
+          run({
+            'A': [_sched(guard: guard)],
+            'B': [_sched(guard: guard)],
+          }).single.spec.guarded,
+          isTrue);
+      expect(
+          run({
+            'A': [_sched(guard: guard)],
+            'B': [_sched()],
+          }).single.spec.guarded,
+          isFalse);
+      // 매일 울리는 알림이라, 월요일에만 확실한 예약이 있어도 조건부로 둔다.
+      expect(
+          run({
+            'A': [_sched(guard: guard)],
+            'B': [_sched(kind: ScheduleKind.weekly, days: const [1])],
+          }).single.spec.guarded,
+          isTrue);
+    });
+
+    test('꺼진 예약·요일 없는 요일 지정은 만들지 않는다', () {
+      expect(
+          run({
+            'A': [_sched(enabled: false)],
+            'B': [_sched(kind: ScheduleKind.weekly, days: const [])],
+          }),
+          isEmpty);
     });
   });
 

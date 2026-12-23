@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/feature_flags.dart';
 import '../../../core/supabase/supabase_provider.dart';
 import '../../../shared/services/fan_timer_notification_service.dart';
 import '../../my_cage/presentation/supabase_module_providers.dart';
 import '../data/fan_timer_notification_resync.dart';
+import 'all_schedules_provider.dart';
 import 'schedule_providers.dart';
 
 final fanTimerNotificationResyncProvider =
@@ -66,10 +68,16 @@ class _FanTimerResyncObserverState
           .read(fanTimerNotificationResyncProvider)
           .run(devices.map((d) => d.id));
       if (!mounted) return;
-      // 지운 기기의 예약 알림도 같이 정리한다.
-      await ref
+      // 지운 기기의 예약 알림도 같이 정리한다. 통합제어 알림은 여러 기기가 함께
+      // 쓰므로, 내린 것이 있으면 남은 기기 몫을 다시 건다.
+      final container = ProviderScope.containerOf(context, listen: false);
+      final released = ref.read(integratedControlProvider);
+      final removed = await ref
           .read(scheduleNotificationSyncProvider)
           .pruneExcept({for (final d in devices) d.id});
+      if (removed && released) {
+        await loadAllSchedules(container, refresh: true);
+      }
     } catch (e) {
       // 알림 정합은 부가 기능 — 네트워크 오류로 앱 기동을 방해하지 않는다.
       debugPrint('[fan-timer-notif] resync skipped: $e');

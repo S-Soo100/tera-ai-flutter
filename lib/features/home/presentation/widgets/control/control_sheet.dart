@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/config/feature_flags.dart';
-import '../../../../../core/theme/glass_palette.dart';
-import '../../../../my_cage/presentation/widgets/management_widgets.dart';
 import '../../../domain/schedule_device.dart';
 import '../../home_control_providers.dart';
 import '../device_control_sheet.dart' show openDeviceControlSheet;
@@ -14,6 +12,7 @@ import '../device_sheet_parts.dart';
 import 'bulk_general_tab.dart';
 import 'control_general_tab.dart';
 import 'control_parts.dart';
+import 'control_schedule_tab.dart';
 import 'device_picker_page.dart';
 
 export '../device_sheet_parts.dart' show DeviceControlTab;
@@ -79,9 +78,6 @@ Future<void> openControlSheet(
 }
 
 /// 새 개별 제어 시트(Figma `2481:16027` "개별 시트 모든 케이스").
-///
-/// 예약 탭은 계획 Task 6에서 채운다 — 지금 시트의 예약 탭은 그 시트의 상태
-/// 클래스 안에 있고 홈이 보고 있는 사육장의 예약만 읽어 여기서 쓸 수 없다.
 class ControlSheet extends ConsumerStatefulWidget {
   const ControlSheet({
     super.key,
@@ -99,7 +95,24 @@ class ControlSheet extends ConsumerStatefulWidget {
 }
 
 class _ControlSheetState extends ConsumerState<ControlSheet> {
+  final _schedules = GlobalKey<ControlScheduleTabState>();
   late DeviceControlTab _tab = widget.initialTab;
+
+  /// 예약 탭을 한 번이라도 열었다. 그 뒤로는 일반 탭에서도 상태를 지킨다 —
+  /// 고치던 값과 저장 중인 편집기가 사라지지 않게.
+  late bool _visited = _tab == DeviceControlTab.scheduled;
+
+  void _onTab(DeviceControlTab t) {
+    // 예약 탭을 다시 누르면 편집기에서 목록으로 간다.
+    if (t == _tab) {
+      _schedules.currentState?.closeEditor();
+      return;
+    }
+    setState(() {
+      _tab = t;
+      if (t == DeviceControlTab.scheduled) _visited = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,32 +127,24 @@ class _ControlSheetState extends ConsumerState<ControlSheet> {
         children: [
           ControlSheetHeader(title: widget.scope.title),
           if (!offOnly) ...[
-            DeviceSheetSegment(
-                tab: _tab, onChanged: (t) => setState(() => _tab = t)),
+            DeviceSheetSegment(tab: _tab, onChanged: _onTab),
             const SizedBox(height: kControlGap),
           ],
           if (offOnly || _tab == DeviceControlTab.immediate)
-            ControlGeneralTab(deviceId: id, device: widget.device)
-          else
-            const _SchedulePlaceholder(),
+            ControlGeneralTab(deviceId: id, device: widget.device),
+          if (_visited && !offOnly)
+            Offstage(
+              offstage: _tab != DeviceControlTab.scheduled,
+              child: ControlScheduleTab(
+                  key: _schedules,
+                  deviceId: id,
+                  device: widget.device,
+                  active: _tab == DeviceControlTab.scheduled),
+            ),
         ],
       ),
     );
   }
-}
-
-/// 예약 탭 자리(계획 Task 6).
-class _SchedulePlaceholder extends StatelessWidget {
-  const _SchedulePlaceholder();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text('placeholder_preparing'.tr(),
-            textAlign: TextAlign.center,
-            style: managementStyle(context,
-                size: 14, color: context.glass.textTertiary)),
-      );
 }
 
 /// 일괄 제어 시트(Figma `2377:10450` "일괄 시트 모든 케이스").
@@ -163,11 +168,35 @@ class BulkControlSheet extends StatefulWidget {
 class _BulkControlSheetState extends State<BulkControlSheet> {
   /// 시트 틀의 모양이 바뀌어도(선택 화면의 고정 머리) 탭의 상태를 지킨다.
   final _general = GlobalKey<BulkGeneralTabState>();
+  final _schedules = GlobalKey<ControlScheduleTabState>();
   late DeviceControlTab _tab = widget.initialTab;
+
+  /// 예약 탭을 한 번이라도 열었다([_ControlSheetState._visited]와 같다).
+  late bool _visited = _tab == DeviceControlTab.scheduled;
   bool _picking = false;
 
   /// 선택 화면을 끌어내린 거리.
   double _drag = 0;
+
+  void _onTab(DeviceControlTab t) {
+    if (t == _tab) {
+      _schedules.currentState?.closeEditor();
+      return;
+    }
+    setState(() {
+      _tab = t;
+      if (t == DeviceControlTab.scheduled) _visited = true;
+    });
+  }
+
+  /// 편집기에서는 목록으로, 그 밖에는 시트를 닫는다.
+  void _onBack() {
+    if (_tab == DeviceControlTab.scheduled &&
+        (_schedules.currentState?.closeEditor() ?? false)) {
+      return;
+    }
+    Navigator.of(context).pop();
+  }
 
   void _onDragEnd(double velocity) {
     final close = _drag > 80 || velocity > 700;
@@ -207,13 +236,17 @@ class _BulkControlSheetState extends State<BulkControlSheet> {
         children: [
           ControlSheetHeader(
               title: 'bulk_title'.tr(args: [bulkDeviceName(widget.device)]),
-              onBack: () => Navigator.of(context).pop()),
-          DeviceSheetSegment(
-              tab: _tab, onChanged: (t) => setState(() => _tab = t)),
+              onBack: _onBack),
+          DeviceSheetSegment(tab: _tab, onChanged: _onTab),
           const SizedBox(height: kControlGap),
           // 예약 탭을 보고 와도 고른 기기와 시간이 남는다.
           Offstage(offstage: !immediate, child: general),
-          if (!immediate) const _SchedulePlaceholder(),
+          if (_visited)
+            Offstage(
+              offstage: immediate,
+              child: ControlScheduleTab(
+                  key: _schedules, device: widget.device, active: !immediate),
+            ),
         ],
       ),
     );

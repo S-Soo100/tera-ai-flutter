@@ -24,6 +24,7 @@ class PickerGroup {
     this.badge,
     this.hint,
     this.selectable = true,
+    this.selectAll = true,
   });
 
   /// 테스트·상태용 이름.
@@ -39,9 +40,13 @@ class PickerGroup {
 
   /// false면 체크 상자를 그리지 않는다.
   final bool selectable;
+
+  /// 제목 옆에 "전체 선택"을 둔다.
+  final bool selectAll;
 }
 
-/// {실행 기기 선택} 목록(`2481:6181`·`2481:7308`). 고른 결과는 부르는 쪽이 갖는다.
+/// {실행 기기 선택}(`2481:6181`·`2481:7308`)·{예약 기기 선택}(`2379:11931`) 목록.
+/// 고른 결과는 부르는 쪽이 갖는다.
 ///
 /// 한 대 이상은 남긴다 — 마지막 체크는 눌러도 풀리지 않고, "전체 취소"로 모두
 /// 풀리게 되면 그 묶음의 첫 기기를 남긴다.
@@ -128,7 +133,7 @@ class DevicePickerPage extends StatelessWidget {
     final glass = context.glass;
     final style = managementStyle(context,
         weight: FontWeight.w600, color: glass.textTertiary);
-    if (!g.selectable) {
+    if (!g.selectable || !g.selectAll) {
       return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(g.title, style: style));
@@ -140,7 +145,7 @@ class DevicePickerPage extends StatelessWidget {
     final clear = ids.isNotEmpty && ids.every(selected.contains);
     final enabled = ids.isNotEmpty && onChanged != null;
     return Row(children: [
-      const SizedBox(width: 8),
+      SizedBox(width: g.badge == null ? 12 : 8),
       if (g.badge case final badge?) ...[
         FigmaIcon.metric(badge, size: 28),
         const SizedBox(width: 8),

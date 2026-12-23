@@ -4,10 +4,9 @@ import 'package:vivanaut/features/home/domain/schedule_batch.dart';
 
 import 'schedule_fixtures.dart';
 
-/// 환기팬 구간 한 쌍. 기기마다 pair_id가 다르다(서버 요청 S1).
+/// 환기팬 구간 한 쌍. 기기마다 pair_id가 다르다.
 List<Schedule> _span(
   String device, {
-  String? batchId = 'b1',
   int start = 10,
   int end = 14,
   bool enabled = true,
@@ -18,29 +17,26 @@ List<Schedule> _span(
 }) =>
     [
       fixtureSchedule(
-              id: '$device$tag-on',
-              action: ScheduleAction.fanOn,
-              hour: start,
-              kind: kind,
-              days: days,
-              enabled: enabled,
-              pairId: 'pair-$device$tag')
-          .copyWith(batchId: batchId),
+          id: '$device$tag-on',
+          action: ScheduleAction.fanOn,
+          hour: start,
+          kind: kind,
+          days: days,
+          enabled: enabled,
+          pairId: 'pair-$device$tag'),
       fixtureSchedule(
-              id: '$device$tag-off',
-              action: ScheduleAction.fanOff,
-              hour: end,
-              kind: kind,
-              days: days,
-              enabled: offEnabled ?? enabled,
-              pairId: 'pair-$device$tag')
-          .copyWith(batchId: batchId),
+          id: '$device$tag-off',
+          action: ScheduleAction.fanOff,
+          hour: end,
+          kind: kind,
+          days: days,
+          enabled: offEnabled ?? enabled,
+          pairId: 'pair-$device$tag'),
     ];
 
 Schedule _single(
   String id,
   ScheduleAction action, {
-  String? batchId = 'b1',
   int hour = 9,
   int? durationMs,
 }) =>
@@ -51,49 +47,15 @@ Schedule _single(
       kind: ScheduleKind.daily,
       days: const [],
       payload: durationMs == null ? null : {'duration_ms': durationMs},
-    ).copyWith(batchId: batchId);
+    );
 
 void main() {
-  group('Schedule.batchId', () {
-    test('batch_id를 읽고 copyWith가 지킨다', () {
-      final s = Schedule.fromJson(const {
-        'id': 's',
-        'device_id': 'd',
-        'action': 'fan_on',
-        'kind': 'daily',
-        'time_of_day': '08:00:00',
-        'batch_id': 'b1',
-      });
-      expect(s.batchId, 'b1');
-      expect(s.copyWith(enabled: false).batchId, 'b1');
-      expect(s.copyWith(batchId: 'b2').batchId, 'b2');
-    });
-
-    test('batch_id가 없으면 null', () {
-      expect(Schedule.fromJson(const {'id': 's', 'action': 'fan_on'}).batchId,
-          isNull);
-    });
-
-    test('createBody는 있을 때만 batch_id를 싣는다', () {
-      Map<String, dynamic> body(String? batchId) => Schedule.createBody(
-          action: ScheduleAction.fanOn,
-          kind: ScheduleKind.daily,
-          hour: 8,
-          minute: 0,
-          daysOfWeek: const [],
-          batchId: batchId);
-      expect(body('b1')['batch_id'], 'b1');
-      expect(body(null).containsKey('batch_id'), isFalse);
-    });
-  });
-
   group('groupSchedules', () {
-    test('같은 batch_id의 세 기기 구간은 한 줄이다', () {
+    test('따로 만들었어도 내용이 같은 세 기기 구간은 한 줄이다', () {
       final rows =
           groupSchedules({'A': _span('A'), 'B': _span('B'), 'C': _span('C')});
       expect(rows, hasLength(1));
       final row = rows.single;
-      expect(row.batchId, 'b1');
       expect(row.byDevice.keys, ['A', 'B', 'C']);
       expect(row.byDevice.values, everyElement(isA<SchedulePair>()));
       expect(row.isBatch, isTrue);
@@ -102,18 +64,24 @@ void main() {
       expect(row.representative, same(row.byDevice['A']));
     });
 
-    test('같은 batch_id가 1대뿐이면 일괄이 아니다', () {
+    test('1대뿐이면 일괄이 아니다', () {
       final row = groupSchedules({'A': _span('A'), 'B': const []}).single;
       expect(row.isBatch, isFalse);
       expect(row.byDevice.keys, ['A']);
     });
 
-    test('B만 꺼지면 켜짐이고 섞임이다', () {
-      final row =
-          groupSchedules({'A': _span('A'), 'B': _span('B', enabled: false)})
-              .single;
-      expect(row.enabled, isTrue);
-      expect(row.isMixed, isTrue);
+    test('B만 꺼지면 다른 줄이고 섞임이 아니다', () {
+      final rows = groupSchedules({
+        'A': _span('A'),
+        'B': _span('B', enabled: false),
+        'C': _span('C'),
+      });
+      expect(rows.map((r) => r.byDevice.keys.toList()), [
+        ['A', 'C'],
+        ['B'],
+      ]);
+      expect(rows.map((r) => (r.enabled, r.isMixed, r.isBatch)),
+          [(true, false, true), (false, false, false)]);
     });
 
     test('모두 꺼지면 꺼짐이고 섞임이 아니다', () {
@@ -134,17 +102,17 @@ void main() {
       expect(both.isMixed, isTrue);
       final alone = groupSchedules({'A': _span('A', offEnabled: false)}).single;
       expect(alone.isMixed, isTrue);
+      // 어긋난 방향이 다르거나 어긋나지 않은 기기와는 한 줄이 아니다.
+      expect(
+          groupSchedules({
+            'A': _span('A', offEnabled: false),
+            'B': _span('B'),
+            'C': _span('C', enabled: false, offEnabled: true),
+          }),
+          hasLength(3));
     });
 
-    test('batch_id가 없으면 같은 시각이라도 기기마다 한 줄이다', () {
-      final rows = groupSchedules(
-          {'A': _span('A', batchId: null), 'B': _span('B', batchId: null)});
-      expect(rows, hasLength(2));
-      expect(rows.map((r) => r.byDevice.keys.single), ['A', 'B']);
-      expect(rows.every((r) => !r.isBatch && r.batchId == null), isTrue);
-    });
-
-    test('같은 batch_id라도 종료 시각이 다르면 다른 줄이다', () {
+    test('종료 시각이 다르면 다른 줄이다', () {
       final rows = groupSchedules(
           {'A': _span('A'), 'B': _span('B'), 'C': _span('C', end: 16)});
       expect(rows.map((r) => r.byDevice.keys.toList()), [
@@ -154,7 +122,7 @@ void main() {
       expect(rows.map((r) => r.isBatch), [true, false]);
     });
 
-    test('같은 batch_id라도 시작 시각이나 요일이 다르면 다른 줄이다', () {
+    test('시작 시각이나 요일이 다르면 다른 줄이다', () {
       expect(groupSchedules({'A': _span('A'), 'B': _span('B', start: 11)}),
           hasLength(2));
       expect(
@@ -216,7 +184,6 @@ void main() {
             'action': 'led_on',
             'kind': 'daily',
             'time_of_day': '09:00:00',
-            'batch_id': 'b1',
             if (brightness != null) 'payload': {'brightness': brightness},
             if (limit != null)
               'guard': {
@@ -255,7 +222,7 @@ void main() {
           hasLength(2));
     });
 
-    test('한 기기에 같은 묶음의 같은 예약이 두 번 있어도 잃지 않는다', () {
+    test('한 기기에 똑같은 예약이 두 번 있어도 잃지 않는다', () {
       final rows = groupSchedules({
         'A': [..._span('A'), ..._span('A', tag: '2')],
         'B': _span('B'),
@@ -269,12 +236,12 @@ void main() {
     test('시작 시각순이고 같은 시각은 들어온 순서를 지킨다', () {
       final rows = groupSchedules({
         'A': [
-          ..._span('A', batchId: null, start: 20, end: 22),
-          _single('a8', ScheduleAction.mist, batchId: null, hour: 8),
+          ..._span('A', start: 20, end: 22),
+          _single('a8', ScheduleAction.mist, hour: 8),
         ],
         'B': [
-          _single('b8', ScheduleAction.mist, batchId: null, hour: 8),
-          _single('b7', ScheduleAction.ledOn, batchId: null, hour: 7),
+          _single('b8', ScheduleAction.mist, hour: 8, durationMs: 5000),
+          _single('b7', ScheduleAction.ledOn, hour: 7),
         ],
       });
       String idOf(Object row) =>

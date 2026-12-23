@@ -21,6 +21,7 @@ import 'package:vivanaut/features/home/presentation/control_pending.dart';
 import 'package:vivanaut/features/home/presentation/device_run_providers.dart';
 import 'package:vivanaut/features/home/presentation/widgets/auto_env_toggle.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_schedule_tab.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_sheet.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_stepper.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/device_picker_page.dart';
@@ -114,7 +115,7 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
     });
 
-    testWidgets('제목은 기능마다 다르고 예약 탭은 자리만 있다', (tester) async {
+    testWidgets('제목은 기능마다 다르고 예약 탭과 오갈 수 있다', (tester) async {
       for (final (device, title) in [
         (_fan, '환기팬 일괄 제어'),
         (_led, 'LED 일괄 제어'),
@@ -124,9 +125,10 @@ void main() {
         await openBulk(tester, BulkWorld(['a', 'b']), device);
         expect(find.text(title), findsOneWidget);
         await _tap(tester, find.byKey(DeviceSheetKeys.scheduledTab));
-        expect(find.text('준비 중입니다'), findsOneWidget);
+        expect(find.byType(ControlScheduleTab), findsOneWidget);
+        expect(find.byType(ControlPowerRow), findsNothing);
         await _tap(tester, find.byKey(DeviceSheetKeys.immediateTab));
-        expect(find.text('준비 중입니다'), findsNothing);
+        expect(find.byType(ControlScheduleTab), findsNothing);
         await tester.pumpWidget(const SizedBox());
       }
       await drainBulk(tester);

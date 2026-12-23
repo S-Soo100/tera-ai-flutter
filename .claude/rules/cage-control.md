@@ -57,6 +57,7 @@ paths:
 - 구간 예약은 같은 `pair_id`로 on/off 2건(`addSpan`). 토글·수정도 두 행을 함께 바꾼다(`setPairEnabled`/`updateSpanTiming`). off가 실패하면 on을 원래 값으로 되돌린다. 삭제 뒤엔 목록을 다시 조회한다.
 - 반쪽 켜짐(on만 enabled)은 **켜짐+경고**로 그린다. OFF로 숨기면 안 꺼지는 히터를 감춘다.
 - 예약 목록 줄마다 마지막 실행 결과를 보인다(`scheduleLastRunsProvider`).
+- 예약 쓰기와 되돌리기 규칙은 `ScheduleWriter` 한 벌이다. 통합제어 화면(스위치 `INTEGRATED_CONTROL`)은 `schedule_flow.dart`를 거친다. 순서는 새 예약 → 기기 끄기 → 옛 예약 빼기이고, **끄지 못한 기기의 옛 예약은 남긴다**(도는 회차를 끝낼 끄기 예약이 거기 있다).
 
 ## 화면
 - 못 하는 이유를 화면에서 밝힌다(정지형 가드·히터 타이머 각주, `DeviceOfflineNotice`). 회색 버튼만 두지 않는다.

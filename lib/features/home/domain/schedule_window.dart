@@ -87,18 +87,22 @@ class ScheduleWindow {
   /// 같은 기능이고 시간이 겹치는가. 끝과 시작이 맞닿기만 한 것은 겹침이 아니다.
   /// 시점 예약은 그 1분을 쓰는 것으로 본다 — 시점끼리는 같은 분일 때, 구간과는
   /// 구간 안(끝 제외)일 때 겹친다.
-  bool overlaps(ScheduleWindow other) {
-    if (device != other.device) return false;
+  bool overlaps(ScheduleWindow other) => overlappingDays(other).isNotEmpty;
+
+  /// 이 구간이 시작하는 요일 중 [other]와 겹치는 것(1=월, 오름차순). 자정을 넘긴
+  /// 회차도 **시작한 요일**로 센다. 겹치지 않거나 기능이 다르면 빈 목록.
+  List<int> overlappingDays(ScheduleWindow other) {
+    if (device != other.device) return const [];
     final length = lengthMinutes ?? 1;
     final otherLength = other.lengthMinutes ?? 1;
-    for (final a in _weekStarts) {
-      for (final b in other._weekStarts) {
-        // Dart의 %는 음수에도 0 이상을 준다 — 원 위의 시계 방향 거리다.
-        if ((b - a) % _weekMinutes < length) return true;
-        if ((a - b) % _weekMinutes < otherLength) return true;
-      }
-    }
-    return false;
+    // Dart의 %는 음수에도 0 이상을 준다 — 원 위의 시계 방향 거리다.
+    bool hits(int a) => other.days.map(other._startOn).any((b) =>
+        (b - a) % _weekMinutes < length ||
+        (a - b) % _weekMinutes < otherLength);
+    return [
+      for (final d in days)
+        if (hits(_startOn(d))) d
+    ];
   }
 
   /// [local] 시각에 이 구간이 돌고 있는가(시작 포함, 끝 제외). 시점 예약은
@@ -106,14 +110,34 @@ class ScheduleWindow {
   bool contains(DateTime local) {
     final length = lengthMinutes;
     if (length == null) return false;
-    final at =
-        (local.weekday - 1) * _dayMinutes + local.hour * 60 + local.minute;
-    return _weekStarts.any((s) => (at - s) % _weekMinutes < length);
+    return days.any((d) => _sinceStart(d, local) < length);
   }
 
-  Iterable<int> get _weekStarts =>
-      (kind == ScheduleKind.daily ? const [1, 2, 3, 4, 5, 6, 7] : daysOfWeek)
-          .map((d) => (d - 1) * _dayMinutes + startMinute);
+  /// [local] 이전에 가장 최근 시작한 회차의 요일. 도는 요일이 없으면 null.
+  int? lastStartDay(DateTime local) {
+    int? best;
+    for (final d in days) {
+      if (best == null || _sinceStart(d, local) < _sinceStart(best, local)) {
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  /// 시작하는 요일(1=월 … 7=일, 오름차순). '매일'은 7개 모두.
+  List<int> get days => kind == ScheduleKind.daily
+      ? const [1, 2, 3, 4, 5, 6, 7]
+      : ({...daysOfWeek}.toList()..sort());
+
+  int _startOn(int day) => (day - 1) * _dayMinutes + startMinute;
+
+  /// [day]에 시작한 가장 최근 회차가 시작한 지 몇 분 됐는가.
+  int _sinceStart(int day, DateTime local) =>
+      ((local.weekday - 1) * _dayMinutes +
+          local.hour * 60 +
+          local.minute -
+          _startOn(day)) %
+      _weekMinutes;
 }
 
 /// 켜진 예약 중 다음 실행이 `[from, to)`인 [device]의 예약. 끄기 예약도 실행되는

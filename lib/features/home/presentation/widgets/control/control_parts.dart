@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/theme/glass_palette.dart';
 import '../../../../../shared/widgets/figma_icon.dart';
 import '../../../../my_cage/presentation/widgets/management_widgets.dart';
+import '../../../domain/cage_labels.dart';
 import '../control_loading_overlay.dart';
 import '../device_sheet_parts.dart';
 import '../led_brightness_row.dart' show PillThumbShape;
@@ -422,5 +423,51 @@ class ControlHint extends StatelessWidget {
         child: Text(text,
             style: managementStyle(context,
                 size: 14, color: context.glass.textTertiary)),
+      );
+}
+
+/// 여러 사육장을 한 낱말로 — 다 들어 있으면 "전체", 아니면 "3개".
+String scheduleTargetCount(int count, {required bool isAll}) => isAll
+    ? 'schedule_targets_all'.tr()
+    : 'schedule_targets_count'.tr(args: ['$count']);
+
+/// 이름 목록 글 — 16/500 줄높이 21 #626262(`2379:11880`·`2481:14933`).
+class ScheduleTargetNames extends StatelessWidget {
+  const ScheduleTargetNames(this.names, {super.key});
+
+  final Iterable<String> names;
+
+  @override
+  Widget build(BuildContext context) => Text(targetNames(names),
+      style: managementStyle(context, color: context.glass.bodySecondary)
+          .copyWith(height: 21 / 16));
+}
+
+/// 18 칸 안의 `arrow_forward_ios`. 원본 그림은 8×14.7인데 앱의 화살표 파일은
+/// 24 칸에 8.8×16이라 22로 그려야 같다(PNG 실측).
+class ScheduleChevron extends StatelessWidget {
+  const ScheduleChevron({super.key, required this.color, this.quarterTurns = 0});
+
+  final Color color;
+
+  /// 0 오른쪽, 1 아래, 3 위.
+  final int quarterTurns;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 18,
+        child: OverflowBox(
+          maxWidth: 22,
+          maxHeight: 22,
+          child: RotatedBox(
+            quarterTurns: quarterTurns,
+            // 파일 안에서 그림이 오른쪽으로 0.9 치우쳐 있다.
+            child: Transform.translate(
+              offset: const Offset(-.9, 0),
+              child: FigmaIcon.tinted(FigmaIcons.arrowNext,
+                  size: 22, color: color),
+            ),
+          ),
+        ),
       );
 }
