@@ -217,6 +217,20 @@ void main() {
       expect(find.text('3/4 12:00 실행 실패(기기 응답 없음)'), findsOneWidget);
     });
 
+    testWidgets('스위치는 어느 예약인지와 함께, 누를 수 있다고 읽힌다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, card(_one(_span('a'))));
+      expect(
+          tester.getSemantics(_switch),
+          containsSemantics(
+              label: '12:00~15:30',
+              isButton: true,
+              isToggled: true,
+              hasEnabledState: true,
+              isEnabled: true));
+      handle.dispose();
+    });
+
     testWidgets('켜기만 켜진 예약은 켜짐 + 경고', (tester) async {
       await _pump(tester, card(_one(_span('a', offEnabled: false))));
       expect(tester.widget<ScheduleSwitch>(_switch).value, isTrue);

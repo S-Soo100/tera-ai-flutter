@@ -302,8 +302,9 @@ void main() {
       expect([for (final c in w.of('c')) c.action], ['fan_off', 'fan_on']);
       expect(w.of('d'), isEmpty);
       expect(w.of('e'), isEmpty);
-      // 새 실행의 구성원만 남는다.
+      // 새 실행의 구성원만 남는다. 건드리지 않은 곳은 이름을 밝힌다.
       expect(_target(tester), '선택된 기기(3)');
+      expect(find.text('3대 켜짐 · 그대로 둠: D 사육장, E 사육장'), findsOneWidget);
       expect(find.text('켜짐 · 1h 59m 뒤 종료'), findsOneWidget);
       await drainBulk(tester);
     });
@@ -449,6 +450,31 @@ void main() {
       expect(w.actions, ['a:fan_on', 'b:fan_on', 'b:fan_on']);
       expect(find.text('2대 켜짐'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await drainBulk(tester);
+    });
+  });
+
+  group('스크린리더', () {
+    testWidgets('전원 스위치는 글자와 함께, 누를 수 있다고 읽힌다', (tester) async {
+      final handle = tester.ensureSemantics();
+      final w = BulkWorld(['a', 'b']);
+      await openBulk(tester, w, _fan);
+      expect(
+          tester.getSemantics(_switch),
+          containsSemantics(
+              label: '꺼짐',
+              isButton: true,
+              hasToggledState: true,
+              isToggled: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true));
+      w.setLink('a', ModuleLink.offline);
+      w.setLink('b', ModuleLink.offline);
+      await settleSheet(tester);
+      expect(tester.getSemantics(_switch),
+          containsSemantics(hasEnabledState: true, isEnabled: false));
+      handle.dispose();
       await drainBulk(tester);
     });
   });
@@ -1026,6 +1052,7 @@ void main() {
       await _finish(tester);
       expect(w.actions, ['a:fan2_on', 'b:fan2_on']);
       expect({for (final c in w.sent) c.payload?['duration_ms']}, {21600000});
+      expect(find.text('2대 켜짐 · 그대로 둠: C 사육장'), findsOneWidget);
       await drainBulk(tester);
     });
 

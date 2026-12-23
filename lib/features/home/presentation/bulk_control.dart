@@ -70,7 +70,8 @@ class BulkResult {
   /// 보냈지만 확인되지 않았거나, 이유가 있어 보내지 않았다.
   final Map<String, ControlOutcome> failed;
 
-  /// 이미 그 상태라 건드리지 않았다(켜진 온열 매트, 이미 분무 중).
+  /// 이미 그 상태라 건드리지 않았다(켜진 온열 매트, 이미 분무 중, 고른 시간보다
+  /// 오래 켜져 있을 환기팬).
   final List<String> skipped;
 
   /// 연결이 끊겨(또는 확인 중이라) 보내지 않았다.
@@ -79,6 +80,14 @@ class BulkResult {
   /// 시간을 새로 걸려고 껐는데 다시 켜지 못해 **지금 꺼져 있는** 기기. [failed]나
   /// [offline]에도 들어 있다.
   final List<String> stopped;
+
+  /// 보내기 전에 화면이 그대로 두기로 한 [ids]를 [skipped]에 더한다.
+  BulkResult leavingAsIs(Iterable<String> ids) => BulkResult(
+      ok: ok,
+      failed: failed,
+      skipped: [...ids, ...skipped],
+      offline: offline,
+      stopped: stopped);
 }
 
 /// 지금 **다시 보내는 중**인 기기 id(2초 대기 포함). 처음 전송 중이거나 끝난

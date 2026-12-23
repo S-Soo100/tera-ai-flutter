@@ -432,6 +432,13 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final feedback = ControlFeedback.of(context);
     final names = _namesOf(_targets);
     final selected = _scopeOf(_targets).ids;
+    // 이미 더 오래 켜져 있어(온열 매트는 켜져 있기만 해도) 그대로 두는 곳(R6).
+    // 말하지 않으면 고른 사육장이 왜 다 세지지 않는지 모른다.
+    final sending = {for (final t in going) t.deviceId};
+    final kept = [
+      for (final t in _scopeOf(_targets).selected)
+        if (!sending.contains(t.deviceId)) t.deviceId
+    ];
     // 화면의 슬라이더와 같은 값 — 이미 켜져 있어 보내지 않는 기기의 밝기도 본다.
     final brightness = _brightnessToSend(_scopeOf(_targets).selected);
     _sent = (value: _chosen);
@@ -445,7 +452,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
             brightness: brightness,
             restart: _restarts(going, duration)));
     feedback
-        .show(bulkResultMessage(r, on: true, nameOf: (id) => names[id] ?? id));
+        .show(bulkResultMessage(r.leavingAsIs(kept),
+            on: true, nameOf: (id) => names[id] ?? id));
     if (!mounted) return;
     _stuck = const {};
     _brightnessBefore = null;

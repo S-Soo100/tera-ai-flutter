@@ -38,15 +38,19 @@ class LedBrightnessRow extends StatelessWidget {
       child: Row(children: [
         SizedBox(
             width: 51,
-            child: Text('unit_percent_fmt'.tr(args: ['${value.round()}']),
-                key: valueKey,
-                style: TextStyle(
-                    fontFamily: 'Pretendard',
-                    fontSize: 18,
-                    height: 21.48046875 / 18,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.36,
-                    color: glass.textSecondary))),
+            // 글자를 키우면 '%'가 다음 줄로 밀려 사라져, 모자랄 때만 줄인다.
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('unit_percent_fmt'.tr(args: ['${value.round()}']),
+                    key: valueKey,
+                    style: TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: 18,
+                        height: 21.48046875 / 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.36,
+                        color: glass.textSecondary)))),
         const SizedBox(width: 12),
         Expanded(
           child: SliderTheme(
@@ -68,6 +72,9 @@ class LedBrightnessRow extends StatelessWidget {
               min: 20,
               max: 100,
               divisions: 8,
+              // 없으면 20~100을 0~100%로 바꿔 읽는다(50%를 38%로).
+              semanticFormatterCallback: (v) =>
+                  'unit_percent_fmt'.tr(args: ['${v.round()}']),
               onChanged: onChanged,
               onChangeEnd: onChangeEnd,
             ),

@@ -186,6 +186,7 @@ class _ScheduleGroupCardState extends State<ScheduleGroupCard> {
                 const SizedBox(width: 8),
                 ScheduleSwitch(
                     value: widget.row.enabled,
+                    semanticLabel: scheduleRowTitle(row),
                     color: scheduleDeviceColor(context, device) ??
                         glass.textPrimary,
                     onChanged: widget.onToggle),
