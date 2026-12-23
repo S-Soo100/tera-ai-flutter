@@ -160,6 +160,32 @@ void main() {
     });
   });
 
+  group('nearestSpecs', () {
+    final wed = DateTime(2026, 12, 23, 12); // 수요일
+    List<({String deviceId, ScheduleNotificationSpec spec})> specs() =>
+        sharedNotificationSpecs(AllSchedules(byDevice: {
+          'A': [
+            _sched(id: 'tue', kind: ScheduleKind.weekly, days: const [2]),
+            _sched(id: 'thu', kind: ScheduleKind.weekly, days: const [4]),
+            _sched(id: 'eve', hour: 18, action: ScheduleAction.fanOn),
+          ]
+        }, failed: const {}));
+
+    test('다음에 울릴 순서로 남긴다', () {
+      expect([
+        for (final s in nearestSpecs(specs(), wed, 2)) (s.spec.hour, s.spec.weekday)
+      ], [
+        (18, null),
+        (9, 4)
+      ]);
+    });
+
+    test('넘지 않으면 그대로다', () {
+      final all = specs();
+      expect(nearestSpecs(all, wed, 3), same(all));
+    });
+  });
+
   group('nextOccurrence', () {
     final mon0900 = DateTime(2026, 8, 24, 9, 0); // 2026-08-24 = 월요일
 

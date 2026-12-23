@@ -19,6 +19,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/fan_timer_notification_service.dart';
 import '../../../shared/domain/fan_actuator.dart';
+import '../../my_cage/domain/actuator_state.dart';
+import '../../my_cage/domain/telemetry_reading.dart';
 import '../domain/actuator_activity.dart';
 import '../domain/running_timer.dart';
 
@@ -46,7 +48,11 @@ class FanTimerNotificationResync {
             final runId = _runIdOf(r, now, actuator);
             if (runId != null) runs.add((runId: runId, actuator: actuator));
           }
-          final t = RunningTimer.fanTimerFrom(rows, now, actuator: actuator);
+          final stopped = await _isStopped(deviceId, actuator, activity, now);
+          if (stopped) latest[(deviceId, actuator)] = null;
+          final t = stopped
+              ? null
+              : RunningTimer.fanTimerFrom(rows, now, actuator: actuator);
           // 일괄이 켠 타이머는 아래에서 실행 알림으로 건다. 여기서는 개별
           // 타이머였을 때의 옛 알림만 내린다.
           final inRun = activity?.origin == ActivityOrigin.bulk &&
@@ -89,10 +95,12 @@ class FanTimerNotificationResync {
     DateTime? endsAt;
     for (final deviceId in {for (final r in sent) '${r['device_id']}'}) {
       final slot = (deviceId, actuator);
-      final a = latest.containsKey(slot)
-          ? latest[slot]
-          : latest[slot] =
-              _latest(await _rows(deviceId, actuator), now, actuator);
+      if (!latest.containsKey(slot)) {
+        final read = _latest(await _rows(deviceId, actuator), now, actuator);
+        latest[slot] =
+            await _isStopped(deviceId, actuator, read, now) ? null : read;
+      }
+      final a = latest[slot];
       final end = a?.endsAt;
       final duration = a?.duration;
       if (a == null ||
@@ -135,6 +143,37 @@ class FanTimerNotificationResync {
     return (rows as List)
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
+  }
+
+  /// 이력으로는 타이머가 도는데 실제로는 꺼진 온열 매트인가 — 재부팅하면 펌웨어
+  /// 타이머가 사라지고 명령 이력만 남는다([RunningTimer.staleByTelemetry]와 같은
+  /// 규칙). 켠 지 [kCommandAckGrace]가 지난 뒤의 보고만 믿는다. 끊긴 기기의 옛
+  /// 보고이거나 읽지 못하면 이력을 따른다.
+  Future<bool> _isStopped(String deviceId, FanActuator actuator,
+      ActuatorActivity? activity, DateTime now) async {
+    final end = activity?.endsAt;
+    if (actuator != FanActuator.cooling ||
+        activity == null ||
+        end == null ||
+        !end.isAfter(now)) {
+      return false;
+    }
+    final settled = activity.issuedAt.add(kCommandAckGrace);
+    if (!now.isAfter(settled)) return false;
+    try {
+      final rows = await _client
+          .from('telemetry')
+          .select('device_id, fan2, ts')
+          .eq('device_id', deviceId)
+          .order('ts', ascending: false)
+          .limit(1);
+      if (rows.isEmpty) return false;
+      final t = TelemetryReading.fromJson(rows.first);
+      return t.fan2 == ActuatorState.off && (t.ts?.isAfter(settled) ?? false);
+    } catch (e) {
+      debugPrint('[fan-timer-notif] state unread for $deviceId: $e');
+      return false;
+    }
   }
 
   static ActuatorActivity? _latest(List<Map<String, dynamic>> rows,

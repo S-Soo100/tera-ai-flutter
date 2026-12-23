@@ -3,6 +3,13 @@ import 'package:flutter/foundation.dart';
 import '../../my_cage/domain/actuator_state.dart';
 import 'running_timer.dart';
 
+/// 남은 시간이 이보다 짧으면 '곧 꺼질 예정'이다.
+const kEndingSoon = Duration(seconds: 10);
+
+/// 끝 시각이 지난 뒤 꺼짐 보고를 기다리는 시간. 이만큼 지나도 켜져 있으면 끄기가
+/// 가지 못한 것으로 보고 '계속'과 같이 다룬다.
+const kOffReportGrace = Duration(seconds: 30);
+
 /// 최신 유효 명령을 누가 냈는가.
 enum ActivityOrigin {
   /// 개별 제어(또는 출처 미상).
@@ -158,6 +165,17 @@ class DeviceRunState {
     if (end == null) return null;
     final left = end.difference(now);
     return left.isNegative ? Duration.zero : left;
+  }
+
+  /// 타이머가 거의 다 됐거나 방금 끝나 곧 꺼질 것인가.
+  ///
+  /// 이때 시간 없는 켜기를 보내면 서버가 예정된 끄기를 버려 '계속'이 되고, 몇 초를
+  /// 실은 켜기는 곧바로 꺼진다 — 둘 다 보내지 않는다.
+  bool endingSoon(DateTime now) {
+    final end = activity?.endsAt;
+    if (!isOn || end == null) return false;
+    final left = end.difference(now);
+    return left < kEndingSoon && left > -kOffReportGrace;
   }
 
   /// 이 기기가 속해 돌고 있는 일괄 실행 id. 연결이 끊겨도 마지막 상태로 답한다

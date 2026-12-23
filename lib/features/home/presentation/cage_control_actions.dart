@@ -275,6 +275,10 @@ Future<void> stopFan(
 /// 부른다. 선택만으로는 보내지 않는다(2026-09-14 결정) — 스위치·칩 탭이
 /// 명시적 시작이다. 반환값은 기기가 받아들였는지 — 시트가 칩 선택을 되돌릴지
 /// 정한다(2026-09-25: 실패해도 칩이 새 값으로 남아 연장된 것처럼 보였다).
+///
+/// [restart]면 껐다가 켠다 — 타이머가 도는 환기팬은 시간 있는 켜기를 `busy`로
+/// 거절한다(자동 환기가 켠 팬의 시간을 바꿀 때). **끄기가 확인되지 않으면 켜기를
+/// 보내지 않고**, 끈 뒤 켜지 못하면 꺼져 있다고 알린다.
 Future<bool> startFan(
   BuildContext context,
   WidgetRef ref,
@@ -282,6 +286,7 @@ Future<bool> startFan(
   FanTimerDuration? duration, {
   FanActuator actuator = FanActuator.ventilation,
   bool wasOn = false,
+  bool restart = false,
 }) async {
   // await 전에 잡는다 — 전송 중 화면을 떠나도 알림 예약/스낵바는 살아야 한다.
   final timerNotifs = ref.read(fanTimerNotificationServiceProvider);
@@ -294,16 +299,21 @@ Future<bool> startFan(
   // 상시 표시한다(`home_heater_spec_hint`).
   if (actuator == FanActuator.cooling && wasOn) return false;
 
-  final sent = await sendCageCommand(
-    context,
-    ref,
-    deviceId,
-    CommandActionWire.fromWire(actuator.onAction),
-    device: _fanDevice(actuator),
-    // 켜진 채 시간만 바꾸면 상태 변화가 없어 ACK로만 확인한다.
-    expectOn: wasOn ? null : true,
-    payload: duration?.payload,
-  );
+  final bool sent;
+  if (restart) {
+    sent = await _restartFan(container, feedback, deviceId, duration, actuator);
+  } else {
+    sent = await sendCageCommandWith(
+      container,
+      feedback,
+      deviceId,
+      CommandActionWire.fromWire(actuator.onAction),
+      device: _fanDevice(actuator),
+      // 켜진 채 시간만 바꾸면 상태 변화가 없어 ACK로만 확인한다.
+      expectOn: wasOn ? null : true,
+      payload: duration?.payload,
+    );
+  }
   // 타이머면 만료 시각에 완료 알림을 예약하고, '계속 켜기'면 기존 예약을
   // 내린다(기존 타이머 대체). 판단은 서비스 쪽 plan이 한다.
   if (sent) {
@@ -329,6 +339,32 @@ Future<bool> startFan(
               : 'home_fan_started_timer')
           .tr(args: [duration.labelKey.tr()]));
   return true;
+}
+
+/// 끄고, 확인되면 새 시간으로 켠다. 켜졌으면 true. 실패 안내까지 한다.
+Future<bool> _restartFan(ProviderContainer container, ControlFeedback feedback,
+    String deviceId, FanTimerDuration? duration, FanActuator actuator) async {
+  final device = _fanDevice(actuator);
+  final stopped = await sendCageCommandQuiet(
+      container, deviceId, CommandActionWire.fromWire(actuator.offAction),
+      device: device, expectOn: false);
+  if (stopped != ControlOutcome.ok) {
+    showControlOutcome(feedback, stopped);
+    return false;
+  }
+  final off = actuatorStateOf(
+          container.read(telemetryStreamProvider(deviceId)).valueOrNull,
+          device) ==
+      ActuatorState.off;
+  final started = await sendCageCommandQuiet(
+      container, deviceId, CommandActionWire.fromWire(actuator.onAction),
+      device: device,
+      // 꺼짐 보고가 아직이면 옛 '켜짐' 보고를 결과로 오인하지 않게 ACK로 본다.
+      expectOn: off ? true : null,
+      payload: duration?.payload);
+  if (started == ControlOutcome.ok) return true;
+  if (feedback.mounted) feedback.show('home_fan_restart_failed'.tr());
+  return false;
 }
 
 /// 1회 즉시 분사.

@@ -61,6 +61,7 @@ class BulkResult {
     required this.failed,
     required this.skipped,
     required this.offline,
+    this.stopped = const [],
   });
 
   /// 기기가 받아들였다.
@@ -74,6 +75,10 @@ class BulkResult {
 
   /// 연결이 끊겨(또는 확인 중이라) 보내지 않았다.
   final List<String> offline;
+
+  /// 시간을 새로 걸려고 껐는데 다시 켜지 못해 **지금 꺼져 있는** 기기. [failed]나
+  /// [offline]에도 들어 있다.
+  final List<String> stopped;
 }
 
 /// 지금 **다시 보내는 중**인 기기 id(2초 대기 포함). 처음 전송 중이거나 끝난
@@ -198,11 +203,15 @@ class BulkControl {
     /// 처음 켤 때 정한 끝 시각과 시간. 다시 보낼 때는 이 끝에 맞춰 줄인다.
     final timers = <String, _Timer>{};
 
+    /// 끄기까지 확인된 [restart] 기기.
+    final turnedOff = <String>{};
+
     Future<_Step> start(_Delivery x) async {
       final id = x.id;
       if (restart.contains(id)) {
         final stopped = await _turnOffOne(x, off);
         if (stopped is! _Ok) return stopped;
+        turnedOff.add(id);
         if (!_online(id)) return const _Offline();
         if (x.superseded) return const _Failed(ControlOutcome.locked);
       }
@@ -256,6 +265,8 @@ class BulkControl {
     return _switch(d, ids,
         skip: skip,
         run: start,
+        isStopped: (id) =>
+            turnedOff.contains(id) && _stateOf(id, d) == ActuatorState.off,
         after: (r, attempted) =>
             _syncTimerNotice(d, r, attempted, runId: runId, timers: timers));
   }
@@ -337,6 +348,7 @@ class BulkControl {
     required _Step? Function(String id) skip,
     required Future<_Step> Function(_Delivery x) run,
     required Future<void> Function(BulkResult r, List<String> attempted) after,
+    bool Function(String id)? isStopped,
   }) async {
     final plan = {
       for (final id in ids)
@@ -359,7 +371,7 @@ class BulkControl {
       if (x.lastId != null) refreshRunState(_container, x.id);
       return step;
     });
-    final r = _collect(plan);
+    final r = _collect(plan, isStopped: isStopped);
     // 알림 맞추기는 네트워크를 다시 탄다 — 결과 안내가 그 뒤로 밀리지 않게
     // 기다리지 않는다.
     unawaited(after(r, targets).catchError((Object e) {
@@ -649,7 +661,9 @@ class _Offline extends _Step {
 }
 
 /// 순서는 넘겨받은 기기 순서를 따른다.
-BulkResult _collect(Map<String, _Step?> plan) => BulkResult(
+BulkResult _collect(Map<String, _Step?> plan,
+        {bool Function(String id)? isStopped}) =>
+    BulkResult(
       ok: [
         for (final e in plan.entries)
           if (e.value is _Ok) e.key
@@ -665,6 +679,12 @@ BulkResult _collect(Map<String, _Step?> plan) => BulkResult(
       offline: [
         for (final e in plan.entries)
           if (e.value is _Offline) e.key
+      ],
+      stopped: [
+        for (final e in plan.entries)
+          if ((e.value is _Failed || e.value is _Offline) &&
+              (isStopped?.call(e.key) ?? false))
+            e.key
       ],
     );
 
@@ -705,6 +725,13 @@ String _message(BulkResult r, String Function(String id)? nameOf,
       ok == 0 ? none.tr(args: [cause]) : partial.tr(args: [cause, '$ok'])
     else if (ok > 0)
       done.tr(args: ['$ok']),
+    // 돌던 팬이 멈췄다 — 말하지 않으면 원래대로 도는 줄 안다.
+    if (r.stopped.isNotEmpty)
+      'bulk_now_off'.tr(args: [
+        nameOf == null
+            ? count(r.stopped.length)
+            : r.stopped.map(nameOf).join(', ')
+      ]),
     if (r.skipped.isNotEmpty)
       'bulk_left_as_is'.tr(args: [
         nameOf == null

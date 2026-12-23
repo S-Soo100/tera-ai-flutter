@@ -43,6 +43,8 @@ class _Notifs implements ScheduleNotificationSync {
       single.add(deviceId);
   @override
   Future<bool> pruneExcept(Set<String> deviceIds) async => false;
+  @override
+  Future<bool> isFull() async => false;
 }
 
 /// 끄기만 기록한다. 끊긴 기기는 진짜처럼 `offline`, [refuse]는 거절.

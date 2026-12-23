@@ -37,8 +37,7 @@ import '../auto_env_toggle.dart';
 import '../control_feedback.dart';
 import '../device_sheet_parts.dart';
 import '../schedule_device_badge.dart' show scheduleDeviceColor;
-import 'control_general_tab.dart'
-    show kControlAdjustDelay, kLedAdjustMinRemaining;
+import 'control_general_tab.dart' show kControlAdjustDelay;
 import 'control_parts.dart';
 import 'control_stepper.dart';
 import 'device_picker_page.dart';
@@ -433,7 +432,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final feedback = ControlFeedback.of(context);
     final names = _namesOf(_targets);
     final selected = _scopeOf(_targets).ids;
-    final brightness = _brightnessToSend(going);
+    // 화면의 슬라이더와 같은 값 — 이미 켜져 있어 보내지 않는 기기의 밝기도 본다.
+    final brightness = _brightnessToSend(_scopeOf(_targets).selected);
     _sent = (value: _chosen);
     _depart(true, selected);
     final r = await _sendBulk(
@@ -591,8 +591,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       // 남은 시간을 함께 싣지 않으면 서버가 '계속'으로 읽어 꺼지지 않는다.
       final durations = <String, Duration?>{};
       for (final MapEntry(key: id, value: run) in runs.entries) {
+        if (run.endingSoon(now)) continue;
         final left = run.remaining(now) ?? Duration.zero;
-        if (left > Duration.zero && left < kLedAdjustMinRemaining) continue;
         durations[id] = left > Duration.zero ? left : null;
       }
       if (durations.isEmpty) {

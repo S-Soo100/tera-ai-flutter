@@ -23,6 +23,10 @@ import '../domain/all_schedules.dart';
 import '../domain/schedule.dart';
 import '../domain/schedule_notification_plan.dart';
 
+/// iOS가 대기시켜 주는 로컬 알림은 앱마다 64개다. 넘치면 오류 없이 버려진다. 예약
+/// 알림은 이만큼만 걸고 나머지 자리는 타이머 완료 알림에 남긴다.
+const kIosScheduleNotificationLimit = 50;
+
 class ScheduleNotificationSync {
   ScheduleNotificationSync([LocalNotifications? core])
       : _core = core ?? LocalNotifications.instance;
@@ -96,10 +100,39 @@ class ScheduleNotificationSync {
     });
   }
 
+  static int? get _limit => defaultTargetPlatform == TargetPlatform.iOS
+      ? kIosScheduleNotificationLimit
+      : null;
+
+  /// 한도까지 걸어 뒤로 밀린 예약이 있을 수 있는가. 앱을 열 때 true면 다시 맞춘다 —
+  /// 그 사이 지나간 알림 대신 다음 것을 건다.
+  Future<bool> isFull() async {
+    final limit = _limit;
+    if (limit == null) return false;
+    try {
+      await _core.ensureInitialized();
+      final pending = await _core.plugin.pendingNotificationRequests();
+      return pending
+              .where((p) => p.payload?.startsWith('sched:') ?? false)
+              .length >=
+          limit;
+    } catch (e) {
+      debugPrint('[sched-notif] pending unread: $e');
+      return false;
+    }
+  }
+
   Future<void> _syncAll(AllSchedules all) async {
     await _core.ensureInitialized();
     final plugin = _core.plugin;
-    final specs = sharedNotificationSpecs(all);
+    final wanted = sharedNotificationSpecs(all);
+    final limit = _limit;
+    // 반복 알림이라 한 번 걸면 매주 울린다. 넘치면 가까운 것부터 걸고, 앱을 열 때
+    // 다시 고른다([isFull]).
+    final specs = limit == null
+        ? wanted
+        : nearestSpecs(wanted, DateTime.now(), limit);
+    final cut = specs.length < wanted.length;
     final keep = {for (final s in specs) s.spec.id};
     // [sync]가 예약마다 걸어 둔 알림의 id. 새 알림이 대신한다.
     final replaced = {
@@ -111,7 +144,8 @@ class ScheduleNotificationSync {
       if (keep.contains(p.id)) continue;
       // 읽지 못한 기기가 있으면 남은 알림이 그 기기 몫인지 알 수 없다 — 함께
       // 쓰는 알림에는 첫 기기만 적혀 있다. 확실히 대신한 것만 내린다.
-      if (all.failed.isEmpty || replaced.contains(p.id)) {
+      // 한도를 넘겼으면 남겨 둘 자리도 없다.
+      if (cut || all.failed.isEmpty || replaced.contains(p.id)) {
         await plugin.cancel(id: p.id);
       }
     }

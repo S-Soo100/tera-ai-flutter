@@ -166,6 +166,15 @@ class _World {
   /// `commands` 이력(최신이 뒤).
   final history = <Map<String, dynamic>>[];
 
+  /// 서버에 남은 마지막 텔레메트리 행.
+  final lastReport = <String, Map<String, dynamic>>{};
+  void matReported(String id, {required bool on, Duration ago = Duration.zero}) =>
+      lastReport[id] = {
+        'device_id': id,
+        'fan2': on,
+        'ts': clock.now().subtract(ago).toUtc().toIso8601String(),
+      };
+
   /// 이력 조회(확인 조회는 빼고) 횟수. [historyGate]가 있으면 거기서 멈춘다.
   int historyReads = 0;
   Completer<void>? historyGate;
@@ -207,6 +216,10 @@ class _World {
     http.Response json(Object? body, [int code = 200]) =>
         http.Response(jsonEncode(body), code,
             request: req, headers: {'content-type': 'application/json'});
+    if (req.url.path == '/rest/v1/telemetry') {
+      final id = req.url.queryParameters['device_id']!.substring(3);
+      return json([if (lastReport[id] case final r?) r]);
+    }
     if (req.url.path != '/rest/v1/commands') {
       throw StateError('예상 밖 요청 ${req.url}');
     }
@@ -1320,6 +1333,31 @@ void main() {
       }
     });
 
+    test('끈 뒤 끝내 켜지 못하면 꺼져 있다고 알린다', () {
+      _run((async, w, bulk) {
+        onFan(w, async, ['c']);
+        w.script['c'] = [_okStatus, _busyStatus, _busyStatus, _busyStatus];
+        final r = _get(async, restart(bulk, ['a', 'c']));
+        expect(r.ok, ['a']);
+        expect(r.failed, {'c': ControlOutcome.busy});
+        expect(r.stopped, ['c']);
+        expect(bulkResultMessage(r, on: true, nameOf: _nameOf),
+            "'거실' 기기 오류가 발생하여 1대만 실행합니다 · 다시 켜지 못해 꺼져 있음: 거실");
+      });
+    });
+
+    test('끄지 못했거나 처음부터 꺼져 있던 기기는 멈췄다고 하지 않는다', () {
+      _run((async, w, bulk) {
+        onFan(w, async, ['c']);
+        w
+          ..status['a'] = _busyStatus
+          ..status['c'] = _busyStatus;
+        final r = _get(async, restart(bulk, ['a', 'c']));
+        expect(r.failed.keys, ['a', 'c']);
+        expect(r.stopped, isEmpty);
+      });
+    });
+
     test('끄는 중에 누른 일괄 끄기가 이긴다 — 켜지 않는다', () {
       _run((async, w, bulk) {
         onFan(w, async, ['c']);
@@ -1886,6 +1924,56 @@ void main() {
                 runId: 'r1', duration: const Duration(hours: 6)));
         expect(alarms.keys, [runId]);
         expect(alarms[runId]!['title'], 'notif_cooling_timer_done_title'.tr());
+      });
+    });
+
+    group('재부팅으로 꺼진 온열 매트', () {
+      void started(_World w) {
+        for (final id in ['a', 'b']) {
+          w.addHistory(id, 'fan2_on',
+              sourceId: 'r1',
+              duration: const Duration(hours: 6),
+              ago: const Duration(hours: 1));
+        }
+      }
+
+      test('모두 꺼졌으면 일괄 완료 알림을 내린다', () {
+        run((async, w, bulk) {
+          started(w);
+          _get(async, resync(w, ['a', 'b']));
+          expect(alarms.keys, [runId]);
+          w
+            ..matReported('a', on: false)
+            ..matReported('b', on: false);
+          _get(async, resync(w, ['a', 'b']));
+          expect(alarms, isEmpty);
+        });
+      });
+
+      test('한 대만 다시 맞춰도 나머지의 상태까지 본다', () {
+        run((async, w, bulk) {
+          started(w);
+          w
+            ..matReported('a', on: false)
+            ..matReported('b', on: true);
+          _get(async, resync(w, ['a']));
+          expect(alarms.keys, [runId]);
+          expect(alarms[runId]!['payload'], 'fan:b');
+          w.matReported('b', on: false);
+          _get(async, resync(w, ['a']));
+          expect(alarms, isEmpty);
+        });
+      });
+
+      test('켜기 전의 옛 보고로는 내리지 않는다', () {
+        run((async, w, bulk) {
+          started(w);
+          for (final id in ['a', 'b']) {
+            w.matReported(id, on: false, ago: const Duration(hours: 2));
+          }
+          _get(async, resync(w, ['a', 'b']));
+          expect(alarms.keys, [runId]);
+        });
       });
     });
 

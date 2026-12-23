@@ -37,6 +37,9 @@ class _Notifs implements ScheduleNotificationSync {
   @override
   Future<bool> pruneExcept(Set<String> deviceIds) async => pruned;
   bool pruned = false;
+  @override
+  Future<bool> isFull() async => full;
+  bool full = false;
 }
 
 class _NoResync implements FanTimerNotificationResync {
@@ -162,6 +165,16 @@ void main() {
     final runs = await c.read(scheduleLastRunsProvider.future);
     expect(runs.keys, ['A-on']);
     expect(server.reads, ['A']);
+  });
+
+  testWidgets('알림을 한도까지 걸어 두었으면 앱을 열 때 다시 고른다', (tester) async {
+    notifs.full = true;
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container(released: true),
+        child: const FanTimerResyncObserver(child: SizedBox())));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(notifs.calls, ['all:A,B']);
   });
 
   for (final released in [false, true]) {

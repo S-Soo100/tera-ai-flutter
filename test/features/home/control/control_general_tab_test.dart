@@ -398,6 +398,84 @@ void main() {
       await _drain(tester);
     });
 
+    group('자동 환기의 타이머가 도는 팬', () {
+      _World auto() => _World()
+        ..initial = reading(fan: _on)
+        ..activities = {
+          ScheduleDevice.fan: _timer(_h, const Duration(minutes: 40),
+              origin: ActivityOrigin.auto)
+        };
+
+      testWidgets('시간을 고르면 끄기가 확인된 뒤 켠다', (tester) async {
+        final w = auto();
+        await _pump(tester, w, ScheduleDevice.fan);
+        await _tap(tester, _next);
+        expect(_time(tester), '10분');
+        await tester.pump(_delay);
+        expect([for (final c in w.sent) c.$1], [CommandAction.fanOff]);
+        w.activities = {};
+        w.telemetry.add(reading(fan: _off));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect([for (final c in w.sent) c.$1],
+            [CommandAction.fanOff, CommandAction.fanOn]);
+        expect(w.sent.last.$2, {'duration_ms': 600000});
+        w.activities = {
+          ScheduleDevice.fan: _started(
+              duration: const Duration(minutes: 10), ago: Duration.zero)
+        };
+        w.telemetry.add(reading(fan: _on));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(_isOn(tester), isTrue);
+        expect(_time(tester), '10분');
+        expect(w.store.saved[kTestDeviceId], FanTimerDuration.m10);
+        await _drain(tester);
+        expect(w.sent, hasLength(2));
+      });
+
+      testWidgets('끄기가 거절되면 켜기를 보내지 않는다', (tester) async {
+        final w = auto()
+          ..statusFetcher = (_) async => (status: 'acked', result: 'busy');
+        await _pump(tester, w, ScheduleDevice.fan);
+        await _tap(tester, _next);
+        await tester.pump(_delay);
+        await tester.pump(const Duration(seconds: 2));
+        expect([for (final c in w.sent) c.$1], [CommandAction.fanOff]);
+        expect(_time(tester), '자동');
+        expect(w.store.saved, isEmpty);
+        await _drain(tester);
+      });
+
+      testWidgets('끈 뒤 켜지 못하면 꺼져 있다고 알린다', (tester) async {
+        final w = auto();
+        w.statusFetcher = (_) async =>
+            (status: 'acked', result: w.sent.length == 1 ? 'ok' : 'busy');
+        await _pump(tester, w, ScheduleDevice.fan);
+        await _tap(tester, _next);
+        await tester.pump(_delay);
+        w.activities = {};
+        w.telemetry.add(reading(fan: _off));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(w.sent, hasLength(2));
+        await tester.pump(const Duration(seconds: 2));
+        expect(find.textContaining('다시 켜지 못해 꺼져 있어요'), findsOneWidget);
+        expect(_isOn(tester), isFalse);
+        expect(w.store.saved, isEmpty);
+        await _drain(tester);
+      });
+
+      testWidgets("'계속'은 끄지 않고 켜기 한 번", (tester) async {
+        final w = auto();
+        await _pump(tester, w, ScheduleDevice.fan);
+        await _tap(tester, _prev);
+        await _tap(tester, _next);
+        expect(_time(tester), '계속');
+        await tester.pump(_delay);
+        expect(w.sent.single, (CommandAction.fanOn, null));
+        await _drain(tester);
+      });
+    });
+
     testWidgets("저장값이 없으면 '계속', 있으면 그 값", (tester) async {
       await _pump(tester, _World(), ScheduleDevice.fan);
       expect(_time(tester), '계속');
@@ -557,6 +635,20 @@ void main() {
       await _dragBrightness(tester, 40);
       expect(w.sent, isEmpty);
       expect(_brightness(tester), 80);
+      await _drain(tester);
+    });
+
+    testWidgets('방금 끝난 타이머 — 꺼짐 보고 전에는 밝기를 보내지 않는다', (tester) async {
+      final w = led(
+          max: 10800000,
+          state: _on,
+          brightness: 80,
+          activity: _timer(_h, const Duration(seconds: -5)));
+      await _pump(tester, w, ScheduleDevice.led);
+      await _dragBrightness(tester, 40);
+      expect(w.sent, isEmpty);
+      expect(_brightness(tester), 80);
+      expect(find.textContaining('곧 꺼질 예정'), findsOneWidget);
       await _drain(tester);
     });
 

@@ -279,14 +279,16 @@ class _Flow {
           detail: all.length > 1 ? quoted(offline) : null,
           confirmLabel: 'schedule_stop_offline_confirm'.tr());
 
-  /// 목록을 못 읽은 기기가 있으면 이름을 알리고 다시 읽는다. 겹침을 모르는 채
-  /// 저장하지 않는다.
+  /// 목록을 **서버에서 새로 읽고**, 못 읽은 기기가 있으면 이름을 알린다. 겹침을
+  /// 모르는 채 저장하지 않는다.
+  ///
+  /// 화면이 붙들고 있던 목록으로 정하면, 다른 폰에서 지운 예약을 '똑같은 것이 이미
+  /// 있다'고 보아 아무것도 만들지 않고 저장됐다고 끝난다.
   Future<bool> blockedByUnread(Iterable<String> ids) async {
-    await loadAllSchedules(_container);
-    final unread = actions.unread(ids);
+    final all = await loadAllSchedules(_container, refresh: true);
+    final unread = all == null ? ids.toSet() : actions.unread(ids);
     if (unread.isEmpty) return false;
     _feedback.show('schedule_load_failed_names'.tr(args: [quoted(unread)]));
-    _container.invalidate(allSchedulesProvider);
     return true;
   }
 
