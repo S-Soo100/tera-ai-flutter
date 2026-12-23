@@ -14,12 +14,12 @@ import 'control_sheet_fixtures.dart';
 Future<List<(CommandAction, Map<String, dynamic>?)>> _pumpGrid(
     WidgetTester tester, ActuatorState fan2) async {
   final sent = <(CommandAction, Map<String, dynamic>?)>[];
-  await tester.pumpWidget(controlApp(
-      const SingleChildScrollView(child: CageControlGrid()),
-      controlOverrides(
-          sent: sent,
-          coolFanEnabled: false,
-          telemetry: reading(fan2: fan2))));
+  await tester.pumpWidget(
+      controlApp(const SingleChildScrollView(child: CageControlGrid()), [
+    ...controlOverrides(
+        sent: sent, coolFanEnabled: false, telemetry: reading(fan2: fan2)),
+    integratedControlProvider.overrideWithValue(false),
+  ]));
   await tester.pumpAndSettle();
   return sent;
 }
@@ -32,10 +32,11 @@ Future<List<(CommandAction, Map<String, dynamic>?)>> _pumpSheet(
           alignment: Alignment.bottomCenter,
           child: DeviceControlSheet(
               deviceId: kTestDeviceId, device: ScheduleDevice.cool)),
-      controlOverrides(
-          sent: sent,
-          coolFanEnabled: false,
-          telemetry: reading(fan2: fan2))));
+      [
+        ...controlOverrides(
+            sent: sent, coolFanEnabled: false, telemetry: reading(fan2: fan2)),
+        integratedControlProvider.overrideWithValue(false),
+      ]));
   await tester.pumpAndSettle();
   return sent;
 }
@@ -51,8 +52,7 @@ void main() {
     expect(FeatureFlags.coolFanEnabled, isTrue);
   });
 
-  testWidgets('꺼진 냉각팬 칸 — "비활성화", 탭하면 토스트만 뜨고 시트·명령 없음',
-      (tester) async {
+  testWidgets('꺼진 냉각팬 칸 — "비활성화", 탭하면 토스트만 뜨고 시트·명령 없음', (tester) async {
     final sent = await _pumpGrid(tester, ActuatorState.off);
     expect(find.text('device_state_disabled'), findsOneWidget);
     await tester.tap(find.byKey(CageControlGrid.coolFanKey));
@@ -83,8 +83,7 @@ void main() {
     expect(find.byKey(const Key('cool_fan_off_only_hint')), findsOneWidget);
   });
 
-  testWidgets('끄기 전용 시트 — 예약 탭·종료 칩 없음, 스위치는 fan2_off만',
-      (tester) async {
+  testWidgets('끄기 전용 시트 — 예약 탭·종료 칩 없음, 스위치는 fan2_off만', (tester) async {
     final sent = await _pumpSheet(tester, ActuatorState.on);
     expect(find.byKey(DeviceControlSheet.segmentKey), findsNothing);
     expect(find.text('home_cooling_end_label'), findsNothing);

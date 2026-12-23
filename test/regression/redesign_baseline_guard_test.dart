@@ -16,6 +16,16 @@ void main() {
       'lib/features/auth/presentation/login_screen.dart', // Figma 로그인
       'lib/features/home/presentation/home_screen.dart',
       'lib/features/home/presentation/widgets/device_control_sheet.dart',
+      // 통합제어(2026-12-23, 스위치 INTEGRATED_CONTROL)
+      'lib/features/home/presentation/home_order_screen.dart',
+      'lib/features/home/presentation/integrated_home_view.dart',
+      'lib/features/home/presentation/integrated_schedule_screen.dart',
+      'lib/features/home/presentation/schedule_target_screen.dart',
+      'lib/features/home/presentation/widgets/bulk_dock_sheet.dart',
+      'lib/features/home/presentation/widgets/control/control_sheet.dart',
+      'lib/features/home/presentation/widgets/control/control_general_tab.dart',
+      'lib/features/home/presentation/widgets/control/bulk_general_tab.dart',
+      'lib/features/home/presentation/widgets/control/control_schedule_tab.dart',
       'lib/features/my_cage/presentation/crecam_screen.dart',
       'lib/features/my_cage/presentation/device_add_flow_screen.dart',
       'lib/features/profile/presentation/profile_screen.dart',
@@ -49,7 +59,8 @@ void main() {
     final pubspec = read('pubspec.yaml');
     expect(pubspec, contains('image: assets/splash/splash_vivanaut_native.png'),
         reason: '스플래시는 vivanaut 워드마크');
-    expect(pubspec, contains('image: assets/splash/splash_vivanaut_android12.png'),
+    expect(
+        pubspec, contains('image: assets/splash/splash_vivanaut_android12.png'),
         reason: 'Android 12+ 스플래시도 워드마크(원형 안 190dp)');
     expect(pubspec, isNot(contains('image: assets/images/logo.png')),
         reason: 'Android 12+ 옛 심볼 스플래시 — 스플래시가 두 번 보인다');

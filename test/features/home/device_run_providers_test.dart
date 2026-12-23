@@ -128,7 +128,10 @@ void main() {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     expect(c.read(integratedControlProvider), isFalse);
-  });
+  },
+      skip: const bool.hasEnvironment('INTEGRATED_CONTROL')
+          ? '스위치를 정해서 돌리는 중'
+          : false);
 
   group('deviceRunStateProvider', () {
     test('켜짐 + 2시간 타이머 30분 경과 → 1시간 30분 남음, 시간 잠김', () {
@@ -155,7 +158,8 @@ void main() {
 
     test('켜짐 + 이력 조회 실패 → 모름이고 잠긴다', () {
       _withHarness(fail: true, (h) {
-        expect(h.container.read(deviceActivitiesProvider(kTestDeviceId)).hasError,
+        expect(
+            h.container.read(deviceActivitiesProvider(kTestDeviceId)).hasError,
             isTrue);
         expect(h.state.activityKnown, isFalse);
         expect(h.state.timeLocked(clock.now()), isTrue);
@@ -264,8 +268,7 @@ void main() {
         h.emit(reading(fan: ActuatorState.off)); // 같은 값 — 읽지 않는다
         expect(h.reads, before);
         h.rows = [
-          _row('fan_on',
-              source: 'schedule', sourceId: 's1', ago: Duration.zero)
+          _row('fan_on', source: 'schedule', sourceId: 's1', ago: Duration.zero)
         ];
         h.emit(reading(fan: ActuatorState.on));
         expect(h.reads, before + 1);
@@ -292,8 +295,8 @@ void main() {
     });
 
     test('끝나는 시각이 있으면 30초마다, 끝난 1초 뒤 한 번 더 읽고 멈춘다', () {
-      _withHarness(
-          rows: () => [_row('fan_on', ms: 45000, ago: Duration.zero)], (h) {
+      _withHarness(rows: () => [_row('fan_on', ms: 45000, ago: Duration.zero)],
+          (h) {
         final before = h.reads;
         h.async.elapse(const Duration(seconds: 29));
         expect(h.reads, before);
