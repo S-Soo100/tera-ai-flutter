@@ -3,9 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/features/home/data/schedule_notification_sync.dart';
+import 'package:vivanaut/features/home/domain/all_schedules.dart';
+import 'package:vivanaut/features/home/domain/schedule.dart';
+import 'package:vivanaut/shared/domain/fan_timer_notification_plan.dart';
 import 'package:vivanaut/shared/services/fan_timer_notification_service.dart';
 
 const _device = '4da7f48b-0000-4000-8000-111111111111';
+const _other = '4da7f48b-0000-4000-8000-222222222222';
 const _gone = '4da7f48b-0000-4000-8000-999999999999';
 
 /// 팬 타이머 알림은 `fan:<기기>`를 싣고(탭하면 그 사육장 홈), 예약 알림 정리
@@ -79,5 +83,93 @@ void main() {
     ];
     await ScheduleNotificationSync().sync(_device, const []);
     expect(cancelledIds(), [2]);
+  });
+
+  group('syncAll — 전체 목록으로 한 번에(통합제어)', () {
+    Schedule at(String id, {int hour = 10, bool enabled = true}) => Schedule(
+        id: id,
+        deviceId: 'x',
+        action: ScheduleAction.fanOn,
+        payload: null,
+        kind: ScheduleKind.daily,
+        hour: hour,
+        minute: 0,
+        daysOfWeek: const [],
+        enabled: enabled,
+        nextRunAt: null,
+        lastRunAt: null);
+    Map<String, Object?> alarm(int id, String payload) =>
+        {'id': id, 'title': 't', 'body': 'b', 'payload': payload};
+    List<Object?> scheduledIds() => [
+          for (final c in calls)
+            if (c.method == 'zonedSchedule')
+              (c.arguments as Map<Object?, Object?>)['id']
+        ];
+    final shared = notificationIdFor('same:fan_on:10:00:0');
+
+    test('두 대의 같은 예약은 하나로 걸고 옛 id는 내린다', () async {
+      pending = [
+        alarm(notificationIdFor('sched:s1:0'), 'sched:$_device'),
+        alarm(notificationIdFor('sched:s2:0'), 'sched:$_other'),
+        alarm(shared, 'sched:$_device'),
+        alarm(9, 'fan:$_device'),
+      ];
+      await ScheduleNotificationSync().syncAll(AllSchedules(byDevice: {
+        _device: [at('s1')],
+        _other: [at('s2')],
+      }, failed: const {}));
+      expect(scheduledIds(), [shared]);
+      expect(scheduledPayloads(), ['sched:$_device']);
+      expect(cancelledIds(), [
+        notificationIdFor('sched:s1:0'),
+        notificationIdFor('sched:s2:0'),
+      ]);
+    });
+
+    test('사라진 예약의 알림은 내린다', () async {
+      pending = [alarm(shared, 'sched:$_device')];
+      await ScheduleNotificationSync().syncAll(const AllSchedules(
+          byDevice: {_device: []}, failed: {}));
+      expect(cancelledIds(), [shared]);
+      expect(scheduledIds(), isEmpty);
+    });
+
+    test('읽지 못한 기기가 있으면 누구 몫인지 모르는 알림을 지우지 않는다', () async {
+      // 08:00은 두 대가 함께 쓰던 알림이다. payload에는 첫 기기만 남는다.
+      final eight = notificationIdFor('same:fan_on:08:00:0');
+      pending = [
+        alarm(eight, 'sched:$_device'),
+        alarm(notificationIdFor('sched:s1:0'), 'sched:$_device'),
+        alarm(notificationIdFor('sched:s9:0'), 'sched:$_other'),
+      ];
+      await ScheduleNotificationSync().syncAll(AllSchedules(byDevice: {
+        _device: [at('s1')],
+      }, failed: const {_other}));
+      // 읽은 예약의 옛 id만 확실히 새 알림으로 바뀐 것이다.
+      expect(cancelledIds(), [notificationIdFor('sched:s1:0')]);
+      expect(scheduledIds(), [shared]);
+    });
+
+    test('겹친 요청은 차례로 돌고 마지막 목록만 남긴다', () async {
+      final sync = ScheduleNotificationSync();
+      await Future.wait([
+        sync.syncAll(AllSchedules(byDevice: {
+          _device: [at('s1', hour: 8)]
+        }, failed: const {})),
+        sync.syncAll(AllSchedules(byDevice: {
+          _device: [at('s1')]
+        }, failed: const {})),
+      ]);
+      expect(scheduledIds(), [shared]);
+    });
+  });
+
+  test('pruneExcept tells whether anything was removed', () async {
+    pending = [
+      {'id': 2, 'title': 't', 'body': 'b', 'payload': 'sched:$_gone'},
+    ];
+    expect(await ScheduleNotificationSync().pruneExcept({_device}), isTrue);
+    expect(
+        await ScheduleNotificationSync().pruneExcept({_device, _gone}), isFalse);
   });
 }

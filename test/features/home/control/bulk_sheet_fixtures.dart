@@ -79,6 +79,9 @@ class BulkWorld {
   final script = <String, List<({String? status, String? result})>>{};
   final sent = <SentCommand>[];
 
+  /// 보낼 때마다 `fan_off a`를 받는다 — REST 기록과 순서를 함께 볼 때.
+  void Function(String call)? onSend;
+
   final _telemetry = StreamController<(String, TelemetryReading?)>.broadcast();
   final _linkTick = StateProvider<int>((_) => 0);
   final _results = <String, ({String? status, String? result})>{};
@@ -272,6 +275,7 @@ class _Sender extends ModuleCommandSender {
       sourceId: sourceId,
       at: clock.now()
     ));
+    w.onSend?.call('$wire $deviceId');
     final queue = w.script[deviceId];
     final s = queue != null && queue.isNotEmpty ? queue.removeAt(0) : kOk;
     final ms = payload?['duration_ms'] as int?;

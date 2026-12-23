@@ -512,7 +512,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 쓰기 뒤 성공한 기기마다 `ScheduleNotificationSync.sync`, 그리고 `allSchedulesProvider`·`schedulesProvider` invalidate.
 - Acceptance: 아래 테스트 + 기존 `routine_settings_screen_test`·`schedule_test` 무수정 통과.
 
-- [ ] **Step 1: 실패하는 테스트** (REST 가짜 + 호출 순서 기록)
+- [x] **Step 1: 실패하는 테스트** (REST 가짜 + 호출 순서 기록)
   - 구간을 A·B·C에 저장 → POST 6건, `pair_id`는 기기마다 다르고 `batch_id` 키는 없음.
   - 묶기: `batch_id` 없이 내용이 같은 A·B·C → 한 줄 3대. C만 종료 시각이 다르거나 꺼짐 → A·B 한 줄, C 한 줄(`isBatch` false).
   - B의 off 생성 실패 → B의 on 삭제, `saved == ['A','C']`, `failed.keys == ['B']`.
@@ -533,10 +533,21 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 일괄 목록의 A·B·C 줄에서 B·C를 빼고 저장 → B·C 행만 삭제.
   - 화면: 개별에서 새 예약 → 예약 기기 줄이 그 사육장 이름, 일괄에서 → `'전체'`. 개별 카드에는 `'자세히'`·`'전체'` 없음. 일괄 카드는 접힌 채 시작, [자세히] → `'크랑이 사육장, 레오파드 사육 ···, 거실'`, 버튼은 `'숨기기'`.
   - 모든 기기 조회 실패 → `'예약 없음'` 계열 문구가 없고 다시 시도 버튼.
-- [ ] **Step 2:** 세 파일 실행 → 실패.
-- [ ] **Step 3:** 구현.
-- [ ] **Step 4:** PASS + `flutter test test/features/home`.
-- [ ] **Step 5:** 커밋 `feat(home): 여러 사육장 예약 저장·겹침 덮어쓰기·예약 탭(스위치 뒤)`.
+- [x] **Step 2:** 세 파일 실행 → 실패.
+- [x] **Step 3:** 구현.
+- [x] **Step 4:** PASS + `flutter test test/features/home`.
+- [x] **Step 5:** 커밋 `feat(home): 여러 사육장 예약 저장·겹침 덮어쓰기·예약 탭(스위치 뒤)`.
+
+> **구현 메모(2026-12-23, 0.197.8+604)**
+> - 실제 서버와 실기기로는 확인하지 않았다.
+> - 묻고 보내고 알리는 흐름은 `schedule_flow.dart` 한 벌이다. **Task 7은 `saveScheduleFlow`·`toggleScheduleFlow`·`removeScheduleFlow`를 그대로 부른다.** 부르는 화면은 `allSchedulesProvider`를 구독하고 있어야 하고, `names`는 홈 순서여야 한다. 휴지통 다중 삭제는 고른 줄을 `rows`로 한 번에 넘기고, [일괄 예약] 칩에서는 `announceSingle: true`다.
+> - 흐름은 앱 전체에서 한 번에 하나씩 돈다(`_queueProvider`). 겹치는 꺼진 예약 둘을 연달아 켜면 앞의 것이 끝난 뒤 겹침을 다시 본다. 카드의 `busy`는 `scheduleWritingProvider`로 보되 `scheduleAskingProvider`가 true면(확인 창에서 기다리는 중) 진행 표시를 하지 않는다.
+> - 후보·기본 기기·겹침 글 계산은 `control_schedule_tab.dart` 안에 private으로 있다. Task 7에서 공용으로 뺀다. 전체 화면 편집은 `ScheduleEditorLayout.screen`.
+> - `openScheduleTargets`는 Produces와 다르다: `device` 대신 후보 목록(`ScheduleTargetOption`)을 받고 null을 돌려주지 않는다.
+> - 겹친 옛 예약이 도는 중이어도 **지금 도는 회차의 시작 요일이 빠질 때만** 기기를 끈다.
+> - 편집기는 스마트 조건을 비워 보낸다. 고친 예약을 새로 만들 때는 `ScheduleActions`가 원래 조건을 옮긴다.
+> - 폰 알림은 스위치가 켜진 앱에서만 `allSchedulesProvider`를 읽을 때 전체로 맞춘다(`syncAll`). 못 읽은 기기가 있으면 지운 예약의 알림이 다음에 모두 읽을 때까지 남을 수 있다.
+> - 알고 두는 것: 안내가 떠 있는 4초 동안 시트 맨 아래 버튼을 가린다(C34). 매트 타이머가 자정을 넘겨도 문구는 "오늘은 {시각}에"다. 밝기가 없던 LED 예약에 밝기를 넣다 실패하면 되돌릴 때 밝기를 비우지 못한다.
 
 ### Task 7: 전체 화면 '기기 예약 설정'
 

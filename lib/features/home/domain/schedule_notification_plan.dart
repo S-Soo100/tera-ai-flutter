@@ -10,6 +10,7 @@
 library;
 
 import '../../../shared/domain/fan_timer_notification_plan.dart';
+import 'all_schedules.dart';
 import 'schedule.dart';
 
 class ScheduleNotificationSpec {
@@ -71,6 +72,49 @@ List<ScheduleNotificationSpec> scheduleNotificationSpecs(
     }
   }
   return out;
+}
+
+/// 모든 사육장의 예약 → 알림 스펙(통합제어). **같은 동작·시각·요일은 여러
+/// 사육장이어도 하나다**(C7) — 5대에 건 예약이 5번 울리지 않는다. `deviceId`는
+/// 그 알림을 만든 첫 기기로, 눌렀을 때 여는 사육장이다.
+///
+/// 같은 동작·시각에 '매일'이 있으면 요일 지정은 만들지 않는다(그 요일에 두 번
+/// 울린다). 조건 문구는 **모인 예약이 모두 조건부일 때만** 쓴다 — 하나라도
+/// 조건이 없으면 실행된다. '매일' 알림은 '매일' 예약만 보고 정한다: 요일
+/// 지정 하나가 확실해도 나머지 요일은 건너뛸 수 있다.
+List<({String deviceId, ScheduleNotificationSpec spec})>
+    sharedNotificationSpecs(AllSchedules all) {
+  // (동작, 시, 분) → 요일(0 = 매일) → 그때 실행되는 예약들.
+  final slots = <(ScheduleAction, int, int),
+      Map<int, List<({String deviceId, Schedule schedule})>>>{};
+  for (final MapEntry(key: deviceId, value: list) in all.byDevice.entries) {
+    for (final s in list.where((s) => s.enabled)) {
+      final days = s.daysOfWeek.toSet();
+      final daily = s.kind == ScheduleKind.daily || days.length == 7;
+      final slot = slots.putIfAbsent((s.action, s.hour, s.minute), () => {});
+      for (final d in daily ? const {0} : days) {
+        (slot[d] ??= []).add((deviceId: deviceId, schedule: s));
+      }
+    }
+  }
+  return [
+    for (final MapEntry(key: (action, hour, minute), value: slot)
+        in slots.entries)
+      for (final MapEntry(key: day, value: members) in slot.entries)
+        if (day == 0 || !slot.containsKey(0))
+          (
+            deviceId: members.first.deviceId,
+            spec: ScheduleNotificationSpec(
+              id: notificationIdFor('same:${action.wire}:'
+                  '${members.first.schedule.hhmm}:$day'),
+              hour: hour,
+              minute: minute,
+              weekday: day == 0 ? null : day,
+              actionDisplayKey: action.displayKey,
+              guarded: members.every((m) => m.schedule.guard?.enabled ?? false),
+            ),
+          ),
+  ];
 }
 
 /// [now] 이후 첫 발화 시각. 반복 알림의 시작점으로 쓴다 — 플러그인이 과거

@@ -19,6 +19,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../shared/services/local_notifications.dart';
+import '../domain/all_schedules.dart';
 import '../domain/schedule.dart';
 import '../domain/schedule_notification_plan.dart';
 
@@ -31,7 +32,11 @@ class ScheduleNotificationSync {
   /// [deviceIds]에 없는 기기(해제·삭제·다른 계정)의 예약 알림을 내린다.
   /// 동기화는 지금 보는 기기만 하므로, 지운 기기의 반복 알림은 여기서만
   /// 정리된다(2026-09-25 점검 — 삭제 후에도 매일 울렸다).
-  Future<void> pruneExcept(Set<String> deviceIds) async {
+  ///
+  /// 하나라도 내렸으면 true. [syncAll]이 건 알림은 여러 기기가 함께 쓰면서 첫
+  /// 기기만 적혀 있어, 그 기기가 없어지면 남은 기기 몫을 다시 걸어야 한다.
+  Future<bool> pruneExcept(Set<String> deviceIds) async {
+    var removed = false;
     try {
       await _core.ensureInitialized();
       final plugin = _core.plugin;
@@ -40,11 +45,13 @@ class ScheduleNotificationSync {
         if (payload == null || !payload.startsWith('sched:')) continue;
         if (!deviceIds.contains(payload.substring('sched:'.length))) {
           await plugin.cancel(id: p.id);
+          removed = true;
         }
       }
     } catch (e, st) {
       debugPrint('[sched-notif] prune failed: $e\n$st');
     }
+    return removed;
   }
 
   /// [schedules]는 [deviceId] 기기의 **전체** 예약 목록이어야 한다 — 여기
@@ -61,49 +68,96 @@ class ScheduleNotificationSync {
         if (p.payload == marker) await plugin.cancel(id: p.id);
       }
 
-      final specs = scheduleNotificationSpecs(schedules);
-      if (specs.isEmpty) return;
-      await _core.requestPermissionUnlessPrompted();
-
-      final mode = await _core.scheduleMode();
-      final now = DateTime.now();
-      for (final spec in specs) {
-        final first = nextOccurrence(now, spec.hour, spec.minute, spec.weekday);
-        final hhmm = '${spec.hour.toString().padLeft(2, '0')}:'
-            '${spec.minute.toString().padLeft(2, '0')}';
-        await plugin.zonedSchedule(
-          id: spec.id,
-          title: 'notif_schedule_fire_title'
-              .tr(args: [spec.actionDisplayKey.tr()]),
-          // 가드 예약은 서버가 조건으로 건너뛸 수 있다 — 알림만 보고 "실행됐다"
-          // 로 믿지 않게 문구에 밝힌다.
-          body: (spec.guarded
-                  ? 'notif_schedule_fire_body_guarded'
-                  : 'notif_schedule_fire_body')
-              .tr(args: [hhmm]),
-          scheduledDate: tz.TZDateTime.from(first, tz.local),
-          notificationDetails: NotificationDetails(
-            android: AndroidNotificationDetails(
-              'schedule',
-              'notif_channel_schedule_name'.tr(),
-              channelDescription: 'notif_channel_schedule_desc'.tr(),
-              importance: Importance.high,
-              priority: Priority.high,
-            ),
-            iOS: const DarwinNotificationDetails(
-              presentBanner: true,
-              presentSound: true,
-            ),
-          ),
-          androidScheduleMode: mode,
-          payload: marker,
-          matchDateTimeComponents: spec.weekday == null
-              ? DateTimeComponents.time
-              : DateTimeComponents.dayOfWeekAndTime,
-        );
-      }
+      await _register([
+        for (final spec in scheduleNotificationSpecs(schedules)) (marker, spec)
+      ]);
     } catch (e, st) {
       debugPrint('[sched-notif] sync failed for $deviceId: $e\n$st');
+    }
+  }
+
+  AllSchedules? _latest;
+  Future<void> _running = Future.value();
+
+  /// 모든 사육장의 예약으로 한 번에 맞춘다(통합제어). 같은 예약은 사육장 수와
+  /// 상관없이 한 번 울린다([sharedNotificationSpecs]). [sync]와 섞어 쓰지 않는다
+  /// — 서로의 알림을 모른다.
+  ///
+  /// 겹쳐 부르면 차례로 돌고, 기다리는 동안 더 새 목록이 왔으면 건너뛴다.
+  Future<void> syncAll(AllSchedules schedules) {
+    _latest = schedules;
+    return _running = _running.then((_) async {
+      if (!identical(_latest, schedules)) return;
+      try {
+        await _syncAll(schedules);
+      } catch (e, st) {
+        debugPrint('[sched-notif] sync all failed: $e\n$st');
+      }
+    });
+  }
+
+  Future<void> _syncAll(AllSchedules all) async {
+    await _core.ensureInitialized();
+    final plugin = _core.plugin;
+    final specs = sharedNotificationSpecs(all);
+    final keep = {for (final s in specs) s.spec.id};
+    // [sync]가 예약마다 걸어 둔 알림의 id. 새 알림이 대신한다.
+    final replaced = {
+      for (final list in all.byDevice.values)
+        for (final s in scheduleNotificationSpecs(list)) s.id
+    };
+    for (final p in await plugin.pendingNotificationRequests()) {
+      if (!(p.payload?.startsWith('sched:') ?? false)) continue;
+      if (keep.contains(p.id)) continue;
+      // 읽지 못한 기기가 있으면 남은 알림이 그 기기 몫인지 알 수 없다 — 함께
+      // 쓰는 알림에는 첫 기기만 적혀 있다. 확실히 대신한 것만 내린다.
+      if (all.failed.isEmpty || replaced.contains(p.id)) {
+        await plugin.cancel(id: p.id);
+      }
+    }
+    await _register([for (final s in specs) ('sched:${s.deviceId}', s.spec)]);
+  }
+
+  Future<void> _register(List<(String, ScheduleNotificationSpec)> specs) async {
+    if (specs.isEmpty) return;
+    await _core.requestPermissionUnlessPrompted();
+    final plugin = _core.plugin;
+    final mode = await _core.scheduleMode();
+    final now = DateTime.now();
+    for (final (payload, spec) in specs) {
+      final first = nextOccurrence(now, spec.hour, spec.minute, spec.weekday);
+      final hhmm = '${spec.hour.toString().padLeft(2, '0')}:'
+          '${spec.minute.toString().padLeft(2, '0')}';
+      await plugin.zonedSchedule(
+        id: spec.id,
+        title:
+            'notif_schedule_fire_title'.tr(args: [spec.actionDisplayKey.tr()]),
+        // 가드 예약은 서버가 조건으로 건너뛸 수 있다 — 알림만 보고 "실행됐다"
+        // 로 믿지 않게 문구에 밝힌다.
+        body: (spec.guarded
+                ? 'notif_schedule_fire_body_guarded'
+                : 'notif_schedule_fire_body')
+            .tr(args: [hhmm]),
+        scheduledDate: tz.TZDateTime.from(first, tz.local),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'schedule',
+            'notif_channel_schedule_name'.tr(),
+            channelDescription: 'notif_channel_schedule_desc'.tr(),
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentBanner: true,
+            presentSound: true,
+          ),
+        ),
+        androidScheduleMode: mode,
+        payload: payload,
+        matchDateTimeComponents: spec.weekday == null
+            ? DateTimeComponents.time
+            : DateTimeComponents.dayOfWeekAndTime,
+      );
     }
   }
 }

@@ -23,11 +23,17 @@ import 'package:vivanaut/features/auth/presentation/password_reset_screen.dart';
 import 'package:vivanaut/features/auth/presentation/signup_screen.dart';
 import 'package:vivanaut/features/community/presentation/clip_select_screen.dart';
 import 'package:vivanaut/features/community/presentation/compose_screen.dart';
+import 'package:vivanaut/features/home/domain/schedule.dart';
+import 'package:vivanaut/features/home/domain/schedule_batch.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
+import 'package:vivanaut/features/home/domain/schedule_last_run.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
+import 'package:vivanaut/features/home/presentation/schedule_target_screen.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_schedule_tab.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/control_sheet.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control/device_picker_page.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/schedule_group_card.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_sheet_parts.dart';
 import 'package:vivanaut/features/home/presentation/widgets/schedule_editor_sheet.dart';
@@ -103,7 +109,10 @@ import 'package:vivanaut/features/home/presentation/widgets/env_day_chart.dart';
 import 'package:vivanaut/features/home/presentation/widgets/week_range_chart.dart';
 
 import '../features/home/control/bulk_sheet_fixtures.dart';
+import '../features/home/control/schedule_sheet_fixtures.dart'
+    show ScheduleWorld;
 import '../features/home/control_sheet_fixtures.dart';
+import '../features/home/schedule_fixtures.dart';
 import '../features/my_cage/device_add_flow_screen_test.dart' show Controller;
 import '../features/my_cage/network_manage_screen_fixtures.dart';
 import '../features/my_cage/lcd_fixtures.dart';
@@ -483,6 +492,108 @@ void main() {
           await tester.pumpWidget(const SizedBox());
         });
       }
+
+      // 통합제어 예약(계획 2026-12-22 Task 6).
+      testWidgets('예약 기기 선택', (tester) async {
+        await _pump(
+            tester,
+            system,
+            ScheduleTargetScreen(
+                options: const [
+                  ScheduleTargetOption(id: 'a', name: '아주아주 긴 사육장 이름입니다'),
+                  ScheduleTargetOption(id: 'b', name: '거실', unread: true),
+                  ScheduleTargetOption(id: 'c', name: '안방', overlaps: [
+                    '16:35~17:30 · 화 수 목 금 토 일',
+                    '20:00~21:00 · 매일'
+                  ]),
+                ],
+                selected: const {'a', 'c'},
+                onChanged: (_) {}));
+        expect(find.byType(DevicePickerRow), findsNWidgets(3));
+      });
+
+      for (final bulk in [true, false]) {
+        testWidgets('${bulk ? '일괄' : '개별'} 제어 시트 예약 탭·편집', (tester) async {
+          final w = ScheduleWorld()
+            ..bulk.names['a'] = '아주아주 긴 사육장 이름'
+            ..server.unreadable.add('c');
+          w.server
+            ..addSpan('a', '16:35', '21:30', days: [1, 2, 3, 4, 5, 6])
+            ..addSpan('b', '16:35', '21:30', days: [1, 2, 3, 4, 5, 6]);
+          await _pump(
+              tester,
+              system,
+              Scaffold(
+                  body: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: bulk
+                          ? const BulkControlSheet(
+                              device: ScheduleDevice.fan,
+                              initialTab: DeviceControlTab.scheduled)
+                          : const ControlSheet(
+                              scope: SingleScope('a', title: '아주아주 긴 사육장 이름'),
+                              device: ScheduleDevice.fan,
+                              initialTab: DeviceControlTab.scheduled))),
+              overrides: w.overrides);
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(find.byType(ScheduleGroupCard), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(ScheduleGroupCard.titleKey));
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(find.byType(ScheduleEditorBody), findsOneWidget);
+          await tester.ensureVisible(find.byKey(ControlScheduleTab.deleteKey));
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        });
+      }
+
+      testWidgets('일괄 예약 카드·예약 편집', (tester) async {
+        List<Schedule> span(String id) => [
+              fixtureSchedule(
+                  id: '$id-on', action: ScheduleAction.fanOn, pairId: id),
+              fixtureSchedule(
+                  id: '$id-off',
+                  action: ScheduleAction.fanOff,
+                  hour: 15,
+                  minute: 30,
+                  enabled: false,
+                  pairId: id),
+            ];
+        const names = {'a': '아주아주 긴 사육장 이름', 'b': '레오파드 사육장'};
+        await _pump(
+            tester,
+            system,
+            Scaffold(
+                body: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(children: [
+                      ScheduleGroupCard.bulk(
+                          row: groupSchedules({'a': span('a'), 'b': span('b')})
+                              .single,
+                          names: names,
+                          isAll: false,
+                          runs: {
+                            'a-on': ScheduleLastRun(
+                                issuedAt: DateTime(2026, 12, 1),
+                                status: 'no_ack',
+                                result: null)
+                          },
+                          onToggle: (_) {},
+                          onTap: () {}),
+                      ScheduleEditorBody(
+                          device: ScheduleDevice.cool,
+                          matSpan: true,
+                          layout: ScheduleEditorLayout.sheet,
+                          targets: ScheduleEditorTargets(
+                              names: names.values.toList(),
+                              isAll: true,
+                              onTap: () {}),
+                          onChanged: (_) {}),
+                    ]))));
+        await tester.tap(find.byKey(ScheduleGroupCard.detailsKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(ScheduleTargetNames), findsNWidgets(2));
+      });
 
       testWidgets('확인 모달·오프라인 안내', (tester) async {
         await _pump(

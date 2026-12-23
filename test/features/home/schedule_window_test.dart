@@ -258,6 +258,72 @@ void main() {
     });
   });
 
+  group('overlappingDays — 이 구간의 시작 요일 중 겹치는 것', () {
+    test('매일 구간은 상대가 도는 요일만 빠진다', () {
+      expect(
+          daily('10:00', '14:00')
+              .overlappingDays(weekly([1], '12:00', '13:00')),
+          [1]);
+    });
+
+    test('자정을 넘긴 구간은 시작한 날로 센다', () {
+      expect(
+          daily('22:00', '04:00')
+              .overlappingDays(weekly([1], '02:00', '03:00')),
+          [7]);
+      expect(
+          weekly([3], '22:00', '04:00')
+              .overlappingDays(weekly([3], '02:00', '03:00')),
+          isEmpty);
+    });
+
+    test('요일 지정은 자기 요일 안에서만 고른다', () {
+      expect(
+          weekly([1, 2], '10:00', '14:00')
+              .overlappingDays(daily('12:00', '13:00')),
+          [1, 2]);
+    });
+
+    test('맞닿은 구간·다른 기능은 비어 있다', () {
+      expect(
+          daily('10:00', '12:00').overlappingDays(daily('12:00', '14:00')),
+          isEmpty);
+      expect(fan('10:00', '12:00').overlappingDays(led('10:00', '12:00')),
+          isEmpty);
+    });
+
+    test('시점 예약도 같은 규칙이다', () {
+      expect(
+          mist('10:00').overlappingDays(ScheduleWindow.of(_row(
+              ScheduleAction.mist, '10:00',
+              kind: ScheduleKind.weekly, days: const [2, 5]))!),
+          [2, 5]);
+      expect(
+          point('fan_off', '01:00')
+              .overlappingDays(weekly([7], '22:00', '06:00')),
+          [1]);
+    });
+  });
+
+  group('lastStartDay — 가장 최근에 시작한 회차의 요일', () {
+    test('자정을 넘긴 회차는 시작한 요일이다', () {
+      // 2026-12-24 = 목요일.
+      final w = daily('22:00', '04:00');
+      expect(w.lastStartDay(DateTime(2026, 12, 24, 2)), 3);
+      expect(w.lastStartDay(DateTime(2026, 12, 24, 22)), 4);
+    });
+
+    test('요일 지정은 지난주까지 거슬러 간다', () {
+      final w = weekly([5], '10:00', '12:00');
+      expect(w.lastStartDay(DateTime(2026, 12, 24, 2)), 5);
+    });
+
+    test('도는 요일이 없으면 null', () {
+      expect(weekly([], '10:00', '12:00').lastStartDay(DateTime(2026, 12, 24)),
+          isNull);
+    });
+  });
+
   group('contains', () {
     test('자정을 넘는 매일 구간의 새벽', () {
       final w = daily('22:00', '06:00');
