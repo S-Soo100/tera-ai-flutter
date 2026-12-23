@@ -8,7 +8,7 @@
 
 **Tech Stack:** Flutter, Riverpod, GoRouter, Hive, easy_localization, Supabase(Realtime·`commands` 직결), terra-server REST(예약·설정).
 
-**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R12가 최우선). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S4 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
+**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R17이 최우선, 미정 3건은 확인 목록 D 표). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S4 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
 
 ## 가정
 
@@ -392,8 +392,8 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 
 **Files:**
 - Create: `lib/features/home/domain/bulk_targets.dart`, `lib/features/home/presentation/widgets/control/bulk_general_tab.dart`, `device_picker_page.dart`, `lib/features/home/presentation/all_schedules_provider.dart`
-- Modify: `control_sheet.dart`, `assets/l10n/ko.json`
-- Test: `test/features/home/bulk_targets_test.dart`, `test/features/home/control/bulk_general_tab_test.dart`
+- Modify: `control_sheet.dart`, `lib/features/home/presentation/bulk_control.dart`(다시 보내기), `assets/l10n/ko.json`
+- Test: `test/features/home/bulk_targets_test.dart`, `test/features/home/control/bulk_general_tab_test.dart`, `test/features/home/bulk_control_test.dart`(추가)
 
 **Context:**
 - Depends on: Task 1~4
@@ -411,8 +411,9 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
   - **일괄 실행이 없으면**: 선택 기본값 = 고를 수 있는 기기 전부. 선택한 기기가 전부 켜져 있으면 "켜짐"이고 누르면 끈다(시간 잠김). 전부 꺼져 있으면 "꺼짐"이고 누르면 새 `runId`(uuid v4)로 켠다. **일부만 켜져 있으면** 스위치는 켜짐, 글자는 "2/4 켜짐", 시간은 **고를 수 있고**, 누르면 R5 모달을 띄운다. [모두 끄기]는 켜진 기기에만 끄기. [모두 켜기]는 새 `runId`로 꺼진 기기 + 켜진 기기 중 R6에 걸리는 기기에 보낸다. 모달을 닫으면 전송 0건. R6 판정은 순수 함수 `Set<String> turnAllOnTargets(List<BulkTarget> targets, Set<String> selected, Duration? duration, DateTime now, {required bool canExtend})`로 둔다: 꺼짐 → 포함, 켜짐·끝 시각 없음('계속'·모름) → 제외, 남은 시간 ≥ 고른 시간 → 제외, 그 밖(고른 값이 '계속'인데 타이머가 도는 경우 포함) → `canExtend`일 때만 포함. 온열 매트는 `canExtend: false`(펌웨어가 켜진 채의 시간 변경을 `busy`로 거절), LED는 시간이 없어 꺼진 기기만. 예외로 `auto`인 기기는 끝 시각이 없어도 곧 꺼질 수 있으므로 `canExtend`일 때 포함한다. [모두 켜기] 뒤에도 아래 '켜기 전 모달' 규칙은 그대로 거친다. {실행 기기 선택}은 저장하지 않는다(R11). 선택 화면은 선택만 바꾸고 명령을 보내지 않는다.
   - 선택 라벨: 전부 → "전체 기기" / 켜진 기기가 있고 선택이 꺼진 기기 전부와 같음 → "{기능} 꺼진 기기만"(1대여도) / 1대 → 이름 / 나머지 → "선택된 기기(n)".
   - 최소 1대: 마지막 체크는 눌러도 그대로. "전체 취소"는 그 묶음을 풀되 전체 선택이 0이 되면 첫 기기를 남긴다.
-  - 켜기 전 모달: 온열 매트는 항상(R2, 문구 A6). 시간이 있고 `schedulesFiringWithin`이 비지 않으면 M1. 온열 매트에서 둘 다면 모달 하나에 M1 문장을 덧붙인다. 예약 목록은 `allSchedulesProvider`에서 읽는다.
-  - 자동 환기·분무: 대상은 그 기능을 보고하는 모든 기기. 표시는 A8. 기기별 `deviceSettingsProvider(id).notifier.saveAuto`를 부르고 실패한 이름을 알린다.
+  - 켜기 전 모달: 온열 매트는 항상(R2, 문구 A6. **미정 D2** — 정해질 때까지 묻는 쪽으로 만들고, 뺄 때 한 곳만 고치면 되게 조건을 함수 하나에 둔다). 시간이 있고 `schedulesFiringWithin`이 비지 않으면 M1. 온열 매트에서 둘 다면 모달 하나에 M1 문장을 덧붙인다. 예약 목록은 `allSchedulesProvider`에서 읽는다.
+  - **다시 보내기(R15)**: 실패한 사육장에만, 처음 전송 뒤 최대 2번(2초 간격), 무응답(`unconfirmed`·`noResponse`)은 1번만. 성공한 사육장은 바로 끝난 것으로 보이고 실패한 곳만 "다시 시도 중"이다. 다시 보내기 **직전마다** 확인해 하나라도 걸리면 보내지 않는다: ① 이미 원하는 상태면 성공으로 친다 ② 연결이 끊겼으면 "연결 끊김" ③ 그 기능의 최신 명령이 내 것이 아니면(다른 폰·예약·개별 조작) 그만둔다. 뒤늦게 다시 켜는 일을 막기 위해서다. `locked`·`stateUnknown`은 다시 보내지 않는다. **분무는 `busy`(기기가 안 했다고 답함)일 때만** 다시 보낸다. 무응답·전송 실패는 이미 뿌렸을 수 있어 두 번 분무된다. 켜기를 다시 보낼 때 남은 시간은 처음 정한 끝 시각에 맞춘다.
+  - 자동 환기·분무: 대상은 그 기능을 보고하는 모든 기기. 전부 켜짐·전부 꺼짐이면 바로 바꾸고, 섞였으면 "2/5 사용 중" + R5와 같은 모달(R16). 기기별 `deviceSettingsProvider(id).notifier.saveAuto`를 부르고 실패한 이름을 알린다.
   - 고를 수 있는 기기가 0대이고 예약 작동 중 기기만 있으면 `ScheduleRunningCard` + 스위치 켜짐(끄기만, 그 기기들 전부). 모두 오프라인이면 스위치 잠금 + 이유.
 - Acceptance: 아래 테스트 + 일괄 시트 4종 수치 대조표.
 
@@ -428,6 +429,8 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - 개별로 켜진 2대 + 꺼진 2대, 전체 선택 → `'2/4 켜짐'`, 스위치 켜짐, 누르면 모달. [모두 끄기] → `fan_off` 2건·`fan_on` 0건. 닫기 → 전송 0건.
   - 꺼짐 A·B, 30분 남은 C, 3시간 남은 D, '계속' E, 고른 시간 2시간 → [모두 켜기]의 `fan_on`은 A·B·C(같은 `source_id`, `duration_ms` 7200000), D·E 전송 0건. 고른 시간이 '계속'이면 A·B·C·D이고 E 0건. 온열 매트 6시간, 30분 남은 C → A·B만.
   - 전부 켜짐·전부 꺼짐 → 모달 없음.
+  - 다시 보내기: B가 `busy`, `busy`, `ok` → 전송 3건이고 결과 성공, A(처음부터 `ok`)는 1건. `busy` 3번 → 3건 뒤 "거절됨". 무응답 → 2건 뒤 "응답 늦음". 다시 보내기 전에 켜짐이 보고됨 → 추가 전송 0건, 성공. 그 사이 다른 폰이 끔 → 추가 전송 0건. 분무 무응답·전송 실패 → 1건뿐.
+  - 자동 환기 2/5 → 모달, 닫으면 저장 0건.
   - '꺼짐' 묶음만 고르면 스위치 꺼짐, 켜면 꺼진 2대에만 `fan_on`.
   - 같은 `runId`가 1대만 남음 → 일괄 실행 아님.
   - 구성원 B가 오프라인인 채 일괄 끄기 → A 끄기 1건, 안내에 `'B 사육장(연결 끊김)'`.
@@ -539,8 +542,8 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
   - '전체' 칩은 왼쪽에 고정되고 나머지가 그 뒤로 스크롤된다. '전체'가 아닌 상태에서 '전체' → 전체, '전체'인 상태에서 '전체' → `/home/order`. 고른 칩을 모두 풀면 전체. 고른 카드가 사라지면 필터에서 뺀다.
   - 순서 화면은 `ReorderableListView`, [확인]과 뒤로가기 모두 저장.
   - 영상(R8·R9): 카드는 최근 영상 사진(`ClipThumbnail`, 없으면 빈 영상 면)을 그리고, **가운데 카드 하나만** `WebRtcLiveView`를 그린다(`liveCardIdProvider`, `StateProvider.autoDispose<String?>`). 가운데 = 일괄 시트에 가리지 않은 영역의 중심에 가장 가까운, 카메라가 있는 카드. 스크롤이 끝나고(`ScrollEndNotification`) 1초 머문 뒤에 정한다. 다른 카드로 바뀌거나 화면을 떠나면 앞의 위젯을 트리에서 빼 연결을 바로 내린다(여러 개가 겹치지 않게). 첫 프레임 전에는 사진을 유지한다. `limited`·`failed`·오프라인이면 사진으로 두고 사유를 작게 보인다. 저절로 재시도하거나 모달을 띄우지 않는다(`WebRtcLiveView`에 모달을 막는 인자를 더한다). 카드를 누르면 그때 다시 시도하거나 409 모달을 띄운다. 확대 버튼은 지금처럼 확대 라이브. `KeepScreenOn`을 홈에 걸지 않는다.
-  - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 켜짐·잠금일 때만 아이콘 위 한 줄(A4). **누르는 순간의 상태가 여전히 켜짐·잠금일 때만** `handleHeaterTap`을 부른다. 그 사이 꺼졌으면 아무것도 하지 않는다(그 함수는 꺼진 상태에서 켜기를 묻는다).
-  - 일괄 도크 시트는 탭바 위에 선다(A1). **칩 필터와 상관없이 항상 보이고(R7)**, 숫자와 실행 기기 기본값은 필터를 읽지 않는다. 타일 글자는 전부 꺼짐 "전체 꺼짐", 전부 켜짐 "전체 켜짐", 나머지 "n/m 켜짐"(m = 그 기능이 있는 사육장, 온열 매트는 `bulkMatCapableProvider`. 연결이 끊긴 사육장도 m에 들고 켜짐으로 세지 않는다). m이 0이면 "비활성화" + 지금의 준비 중 안내. 목록 아래 여백에 시트 높이를 더한다.
+  - 아이콘 4개: 켜짐/꺼짐 색은 지금 타일과 같은 역할색. 누르면 `openControlSheet(scope: ControlScope.single(id, title: name))`. 확인 대기 중·미연결·미지원은 눌리지 않는다. 릴레이 히터는 켜짐·잠금일 때만 아이콘 위 한 줄(A4, **미정 D3** — Task 8 착수 전에 답을 받는다). **누르는 순간의 상태가 여전히 켜짐·잠금일 때만** `handleHeaterTap`을 부른다. 그 사이 꺼졌으면 아무것도 하지 않는다(그 함수는 꺼진 상태에서 켜기를 묻는다).
+  - 일괄 도크 시트는 탭바 위에 선다(**미정 D1** — Task 8 착수 전에 답을 받는다). **칩 필터와 상관없이 항상 보이고(R7)**, 숫자와 실행 기기 기본값은 필터를 읽지 않는다. 타일 글자는 전부 꺼짐 "전체 꺼짐", 전부 켜짐 "전체 켜짐", 나머지 "n/m 켜짐"(m = 그 기능이 있는 사육장, 온열 매트는 `bulkMatCapableProvider`. 연결이 끊긴 사육장도 m에 들고 켜짐으로 세지 않는다). m이 0이면 "비활성화" + 지금의 준비 중 안내. 목록 아래 여백에 시트 높이를 더한다.
   - 온습도는 `envLiveViewProvider`의 규칙(연결이 끊겨도 값을 지우지 않는 등)을 따른다. 임의 값 금지.
   - `CageHomeScreen`은 기기 id를 받지 않는다. **제목도 본문과 같은 `currentSetProvider`에서 읽는다.** 경로 id로 제목을 그리면, 카메라 탭에서 다른 카메라로 넘겨 선택이 바뀌었을 때 제목은 A인데 제어는 B로 간다. 헤더는 뒤로가기 + 사육장 이름. 1대 사용자의 홈은 같은 본문 + 지금 헤더로 화면이 달라지지 않는다.
   - 선택만 바꾸는 기존 4곳(`camera_live_area.dart`·`push_providers.dart`·`push_lifecycle_observer.dart`·`notification_center_screen.dart`)은 **건드리지 않는다.** 화면을 옮기는 코드가 아니다.
