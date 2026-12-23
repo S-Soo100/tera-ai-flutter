@@ -77,7 +77,7 @@
 **예약**
 14. 일괄 시트의 [예약]에는 2대 이상에 걸린 환기팬 예약만 "12:00~15:30 / 매일 / 전체 / 자세히"로 보인다. [자세히]를 누르면 "크랑이 사육 ···, 레오파드 사 ···, 거실"이 펼쳐진다.
 15. [새 예약 추가]의 예약 기기는 일괄에서 오면 '전체', 개별에서 오면 그 사육장 1개다. 눌러서 바꿀 수 있다.
-16. 저장할 때 3번 사육장에 겹치는 예약이 있으면 "예약을 저장할까요? 3번 사육장의 기존 예약과 시간이 겹칩니다. 기존 예약은 삭제되고 새 예약만 남습니다". 취소하면 편집기로 돌아온다. 확인하면 새 예약이 저장되고 3번 사육장의 옛 예약만 사라진다. 그 옛 예약이 일괄 예약이었다면 다른 사육장 것은 남는다.
+16. 저장할 때 3번 사육장에 겹치는 예약이 있으면 "예약을 저장할까요? 3번 사육장의 기존 예약과 시간이 겹칩니다…" 창이 뜬다. 취소하면 편집기로 돌아온다. 확인하면 새 예약이 저장되고 3번 사육장의 옛 예약에서 겹치는 요일만 빠진다(매일 10~14시에 월요일 12~13시를 저장하면 옛 예약은 화~일로 남는다). 남는 요일이 없으면 옛 예약이 사라진다. 그 옛 예약이 일괄 예약이었다면 다른 사육장 것은 남는다.
 17. 지금 도는 예약의 스위치를 끄면 기기가 먼저 꺼지고 예약이 꺼진다. 도는 예약 10:00~14:00을 12시에 10:00~18:00으로 덮으면 기기는 켜진 채 이어지고 18시에 꺼진다.
 18. 홈의 "예약 설정 >"은 전체 화면 '기기 예약 설정'이고 [일괄 예약] 칩이 골라져 있다. 사육장 칩을 누르면 그 사육장의 예약(일괄 포함)이 모두 보인다.
 
@@ -455,26 +455,28 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 
 **Files:**
 - Create: `lib/features/home/presentation/schedule_writer.dart`, `lib/features/home/presentation/schedule_actions.dart`, `widgets/control/control_schedule_tab.dart`, `widgets/control/schedule_group_card.dart`, `lib/features/home/presentation/schedule_target_screen.dart`
-- Modify: `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `lib/features/home/data/schedule_repository.dart`(`create`에 `batchId`), `control_sheet.dart`, `assets/l10n/ko.json`
-- Test: `test/features/home/schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
+- Modify: `lib/features/home/domain/schedule_window.dart`(`overlappingDays`), `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `lib/features/home/data/schedule_repository.dart`(`create`에 `batchId`), `control_sheet.dart`, `assets/l10n/ko.json`
+- Test: `test/features/home/schedule_window_test.dart`(추가), `schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
 
 **Context:**
 - Depends on: Task 2, 3, 5
 - Produces:
   - `class ScheduleWriter { ScheduleWriter(ScheduleRepository repo); Future<List<Schedule>> create(String deviceId, ScheduleDraft draft, {String? batchId}); Future<void> updateRow(Object row, ScheduleDraft draft); Future<void> setEnabled(Object row, bool enabled); Future<void> remove(Object row); Future<void> setBatch(Object row, String? batchId); }` — 구간은 지금의 되돌리기 규칙 그대로
+  - `ScheduleWindow.overlappingDays(ScheduleWindow other) → List<int>`: 이 구간의 **시작 요일** 중 `other`와 겹치는 것(1=월). 자정을 넘기는 구간도 시작 요일로 센다. 기능이 다르거나 안 겹치면 빈 목록
   - `class ScheduleSaveResult { final List<String> saved; final Map<String, Object> failed; final List<String> overlapNotRemoved; }`
   - `final scheduleActionsProvider = Provider<ScheduleActions>`; `class ScheduleActions` — `Map<String, List<Object>> overlaps(ScheduleDraft draft, Iterable<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> save(ScheduleDraft draft, List<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> setEnabled(ScheduleGroupRow row, bool enabled)`, `Future<ScheduleSaveResult> remove(ScheduleGroupRow row)`
   - `Future<Set<String>?> openScheduleTargets(BuildContext context, {required ScheduleDevice device, required Set<String> selected})`
 - Must know:
   - 노드: 목록 `2379:11880`·`2481:16893`, 편집 `2481:14933`·`2481:16790`, 기기 선택 `2379:11931`. 겹치는 기기를 따로 막는 `2481:15530`은 쓰지 않는다(R4).
+  - **겹침 처리(R19):** 옛 예약에서 `overlappingDays`만 뺀다. '매일'은 남은 요일의 요일 지정으로 바꾸고, 남는 요일이 없으면 지운다. `ScheduleWriter.updateRow`로 쓴다. 요일은 **켜기 기준**이고, 자정을 넘기는 구간의 끄기 행은 지금 규칙(`offDays`)대로 하루 밀린다. 시각·밝기·스마트 조건은 그대로 둔다. 요일이 달라진 기기는 `groupSchedules`가 알아서 다른 줄로 나눈다(`batch_id`는 그대로). 아래의 "지운다"는 모두 이 규칙을 뜻한다.
   - 저장 순서: 새 예약을 모든 대상에 만든다 → **만들기에 성공한 기기만** 겹친 옛 예약을 지운다. 대상 중 `AllSchedules.failed`에 든 기기가 있으면 저장하지 않고 이름을 밝힌다. 만들기에 실패한 기기의 옛 예약은 그대로 둔다. 겹침은 **켜진** 옛 예약만 본다.
   - 기기 2대 이상이면 `batchId`(uuid v4), 1대면 null. 수정에서 기기를 더하면 그 기기에 새로 만들고(1대 → 여러 대면 **기존 행에도** 새 `batch_id`를 PATCH), 빼면 그 기기 것만 지운다. 1대가 되면 남은 행의 `batch_id`를 null로 바꾼다.
   - 겹쳐서 지우는 대상이 다른 묶음의 한 기기면 그 기기 행만 지운다.
   - 작동 중 판정 `isRowRunning(row, state, now)`: 예약 작동 중이고 (`originId`가 그 on 행 id, 또는 `originId`가 목록에 없고 그 구간이 지금을 포함). 이력을 모르면(`activityKnown=false`) 한 번 다시 읽고, 그래도 모르면 켜져 있고 구간이 지금을 포함할 때 작동 중으로 본다.
   - 작동 중인 예약을 **끄거나 지울 때**: 끄기 명령 → 성공 → 예약 쓰기. 끄기 실패면 그 기기의 예약은 바꾸지 않는다.
   - 작동 중인 예약을 **덮어쓰거나 시각을 바꿀 때**: 새 예약 저장(실패면 여기서 끝, 기기·옛 예약 그대로) → 새 구간이 지금을 포함하면 **기기를 끄지 않는다**(켜진 채 이어지고 새 끄기 예약이 끈다). 포함하지 않으면 끄기 명령 → 성공 → 옛 예약 삭제. 끄기 실패면 옛 예약을 남기고 알린다. 온열 매트 단건은 기기 타이머가 늘어나지 않으므로 "오늘은 {시각}에 꺼지고 다음부터 새 시간으로 켜져요"를 알린다. 기기가 오프라인이면 "연결돼 있지 않아 지금은 기기를 끌 수 없어요. 예약만 중지할까요?" 모달.
-  - 꺼 둔 예약을 켤 때도 겹침 모달(B9). 분무는 끄기 명령이 없다.
-  - 개별 시트의 목록은 그 사육장에 걸린 모든 예약(일괄 포함). 일괄을 켜고 끄면 묶음 전체에 적용하고 `'{n}개 사육장에 함께 적용돼요'`(B4). 일괄 시트의 목록은 `isBatch`만.
+  - 겹침 창(문구 A5)은 [취소]/[예약 저장]이고 취소·창 밖 누르기는 전송 0건으로 편집기에 돌아온다. 꺼 둔 예약을 켤 때도 같은 창(B9). 분무는 끄기 명령이 없다.
+  - 개별 시트의 목록은 그 사육장에 걸린 모든 예약(일괄 포함). 일괄을 켜고 끄거나 고치면 묻지 않고 묶음 전체에 적용하고 `'{n}개 사육장에 함께 적용돼요'`(R20). 삭제 확인 창에는 `'{n}개 사육장에서 함께 삭제됩니다'`를 더한다. 일괄 시트에서 1대만 골라 저장하면 `'{이름} 예약으로 저장했어요'`(R21). 일괄 시트의 목록은 `isBatch`만.
   - 예약 기기 기본값: 개별 = 그 사육장, 일괄 = 전체(오프라인 포함. 예약은 서버가 가진다). 예약 기기 줄은 사육 모듈이 2대 이상일 때만 보인다.
   - 온열 매트 편집의 종료 선택지는 고른 기기 상한의 교집합. 비면 저장을 막고 이유를 보인다. 분무 9초는 `kMistSchedulesSupportLong`을 따른다.
   - 카드에는 지금 목록이 보이는 것을 유지한다: 마지막 실행 결과(`scheduleLastRunsForProvider(deviceId)`를 새로 만들고 기존 것은 껍데기. 일괄은 실패한 사육장 이름만)와 어긋난 켜짐 경고(`isMixed`).
@@ -486,7 +488,11 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - [ ] **Step 1: 실패하는 테스트** (REST 가짜 + 호출 순서 기록)
   - 구간을 A·B·C에 저장 → POST 6건, `batch_id`가 모두 같고 `pair_id`는 기기마다 다름. A 1대 → `batch_id` 키 없음.
   - B의 off 생성 실패 → B의 on 삭제, `saved == ['A','C']`, `failed.keys == ['B']`.
-  - C에 겹치는 옛 예약 → C에 대한 POST가 DELETE보다 먼저. C 생성 실패 → DELETE 0건.
+  - `overlappingDays`: 매일 10:00~14:00 vs 월 12:00~13:00 → `[1]`. 매일 22:00~04:00 vs 월 02:00~03:00 → `[7]`(일요일 밤에 시작한 것). 월·화 10:00~14:00 vs 매일 12:00~13:00 → `[1,2]`. 끝과 시작이 맞닿음 → `[]`.
+  - C의 옛 예약이 매일 10:00~14:00, 새 예약이 월 12:00~13:00 → C의 켜기·끄기 행 PATCH `days_of_week: [2..7]`, DELETE 0건. 새 예약이 매일이면 PATCH 0건, DELETE. 옛 예약이 매일 22:00~04:00이고 새 예약이 월 02:00~03:00 → 켜기 행 `[1..6]`, 끄기 행 `[2..7]`.
+  - 겹침 창에서 취소 → POST·PATCH·DELETE 0건, 편집기 값 그대로.
+  - 거실 시트에서 3대 묶음의 스위치 끄기 → PATCH가 3대 모두, 안내 `'3개 사육장에 함께 적용돼요'`. 일괄 시트에서 거실만 골라 저장 → `batch_id` 없음, 안내 `'거실 예약으로 저장했어요'`.
+  - C에 모든 요일이 겹치는 옛 예약 → C에 대한 POST가 DELETE보다 먼저. C 생성 실패 → DELETE 0건.
   - 겹친 옛 예약이 A·B·C 묶음이고 새 예약 대상이 C → 지운 행은 C 것뿐.
   - 작동 중 예약 끄기 → `fan_off` 다음 PATCH 순서. `fan_off`가 `busy` → PATCH 0건.
   - 작동 중이 아닌 예약 끄기 → 명령 0건.
