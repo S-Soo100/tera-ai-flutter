@@ -6,6 +6,7 @@
 > 최초 작성: 2026-11-16 (앱 0.181.0+530)
 > **운영 적용: 2026-11-18** — 표·정책·시드(android Play 주소, ios null, 빌드 값 모두 0) 생성. anon SELECT 2행, authenticated UPDATE 거부(42501), `min_build > latest_build` 거부(23514) 확인.
 > **2026-12-07 iOS `store_url` 설정**(사용자 승인): `https://apps.apple.com/app/id6839900395` — App Store 승인(0.191.3/573) 뒤. `latest_build`·`min_build`는 0 그대로라 아직 아무에게도 안 뜬다. 같은 날 iTunes 조회·스토어 페이지는 아직 미노출(404)이라, 공개를 확인한 뒤 `latest_build`를 올린다(규칙 2).
+> **2026-12-23 권장 안내 켬(사용자 승인, 두 플랫폼):** `latest_build = 597`, `latest_version = '0.197.3'`. App Store(iTunes 조회, 12-22 05:39 KST)·Play 공개 페이지(12-21)에서 0.197.3 공개를 확인한 뒤 올렸다(규칙 2). `min_build`는 0 그대로 — 강제 안내 없음. 되돌리려면 `latest_build = 0`. **다음 출시부터는 두 스토어 공개 확인 뒤 이 값을 새 빌드로 올린다.**
 
 ## 동작 요약
 
