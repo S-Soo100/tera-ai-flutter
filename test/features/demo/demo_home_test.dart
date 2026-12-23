@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vivanaut/core/config/feature_flags.dart';
 import 'package:vivanaut/core/router/router_top_path.dart';
 import 'package:vivanaut/features/demo/presentation/demo_env_detail_screen.dart';
 import 'package:vivanaut/features/demo/presentation/demo_state.dart';
@@ -37,8 +38,10 @@ final _now = DateTime(2026, 12, 17, 15, 10);
 /// ko.json 번역이다([pumpDemoApp]).
 Future<GoRouter> _pumpDemo(WidgetTester tester) async {
   final router = buildDemoTestRouter(initialLocation: '/demo');
-  await pumpDemoApp(tester, router,
-      overrides: [demoClockProvider.overrideWithValue(() => _now)]);
+  await pumpDemoApp(tester, router, overrides: [
+    demoClockProvider.overrideWithValue(() => _now),
+    integratedControlProvider.overrideWithValue(false),
+  ]);
   return router;
 }
 
@@ -170,7 +173,10 @@ void main() {
       (tester) async {
     var clock = _now;
     await pumpDemoApp(tester, buildDemoTestRouter(initialLocation: '/demo'),
-        overrides: [demoClockProvider.overrideWithValue(() => clock)]);
+        overrides: [
+          demoClockProvider.overrideWithValue(() => clock),
+          integratedControlProvider.overrideWithValue(false),
+        ]);
 
     await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
     await tester.pumpAndSettle();
@@ -202,7 +208,10 @@ void main() {
       (tester) async {
     var clock = _now;
     await pumpDemoApp(tester, buildDemoTestRouter(initialLocation: '/demo'),
-        overrides: [demoClockProvider.overrideWithValue(() => clock)]);
+        overrides: [
+          demoClockProvider.overrideWithValue(() => clock),
+          integratedControlProvider.overrideWithValue(false),
+        ]);
     await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fan_timer_10')));
@@ -223,7 +232,10 @@ void main() {
       (tester) async {
     var clock = _now;
     await pumpDemoApp(tester, buildDemoTestRouter(initialLocation: '/demo'),
-        overrides: [demoClockProvider.overrideWithValue(() => clock)]);
+        overrides: [
+          demoClockProvider.overrideWithValue(() => clock),
+          integratedControlProvider.overrideWithValue(false),
+        ]);
     await tester.tap(find.byKey(DemoControlGrid.ventFanKey));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fan_timer_10')));

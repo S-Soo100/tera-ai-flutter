@@ -647,11 +647,17 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - Must know: 데모는 `control_parts.dart`·`control_stepper.dart`만 가져온다(`demo_isolation_test`가 감시, 가드를 고치지 않는다). 데모 시트도 출시 스위치로 바꾸되 `FeatureFlags.integratedControl` 상수를 읽는다. 데모 홈은 사육장 1대라 카드 홈이 없다. 데모도 타이머 중 시간 잠금을 따른다.
 - Acceptance: `flutter test` 전체 통과(스위치 끔), `flutter test --dart-define=INTEGRATED_CONTROL=true test/features/demo test/features/home/control test/features/home/integrated_home_view_test.dart` 통과, RESULTS.md에 화면별 측정표와 남은 차이.
 
-- [ ] **Step 1:** 데모 시트 테스트를 스위치 켬/끔 두 경우로 쓴다: 켬이면 스테퍼, 켠 뒤 화살표를 눌러도 시간 불변, HTTP 0. 실행 → 실패.
-- [ ] **Step 2:** 데모 시트 구현 → PASS.
-- [ ] **Step 3:** 새 화면 전부를 폭 320·글자 2.0배 테스트에 넣고 통과시킨다(Review Focus 5).
-- [ ] **Step 4:** 시뮬레이터 393 폭 캡처와 `figma/*.png`를 대조해 RESULTS.md를 쓴다. 차이는 고치거나 기록한다.
-- [ ] **Step 5:** 커밋 `feat(demo): 둘러보기 시트를 새 제어 디자인으로(스위치 뒤)`. **M-C 병합**, `/code-review` 요청.
+- [x] **Step 1:** 데모 시트 테스트를 스위치 켬/끔 두 경우로 쓴다: 켬이면 스테퍼, 켠 뒤 화살표를 눌러도 시간 불변, HTTP 0. 실행 → 실패.
+- [x] **Step 2:** 데모 시트 구현 → PASS.
+- [x] **Step 3:** 새 화면 전부를 폭 320·글자 2.0배 테스트에 넣고 통과시킨다(Review Focus 5).
+- [x] **Step 4:** 시뮬레이터 393 폭 캡처와 `figma/*.png`를 대조해 RESULTS.md를 쓴다. 차이는 고치거나 기록한다.
+- [x] **Step 5:** 커밋 `feat(demo): 둘러보기 시트를 새 제어 디자인으로(스위치 뒤)`. **M-C 병합**, `/code-review` 요청.
+
+> **구현 메모(2026-12-23)**
+> - 둘러보기는 상수가 아니라 `integratedControlProvider`를 읽는다. 테스트가 두 경우를 모두 볼 수 있고, 같은 파일이라 격리 가드에 걸리지 않는다.
+> - 새 시트는 `demo_control_sheet.dart`로 따로 만들었다. 옛 `demo_device_sheet.dart`는 스위치가 꺼진 앱이 쓴다.
+> - Step 4는 시뮬레이터가 아니라 위젯 테스트로 393×852를 그려 비교했다(393 폭 시뮬레이터가 없다). 결과와 남은 차이는 RESULTS.md.
+> - `/code-review`는 사용자가 실행한다.
 
 ### Task 10: 출시
 
@@ -676,3 +682,6 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - [ ] **Step 3:** `flutter analyze` 에러 0, `flutter test` 전체, 규칙·계약 문서·CHANGELOG 갱신.
 - [ ] **Step 4:** 커밋 `feat(home): 통합제어 출시`, 병합. 스토어 배포는 별도 요청이 있을 때만.
 - [ ] **Step 5:** 한 번 배포된 뒤 옛 시트·예약 화면과 스위치를 지우는 정리는 별도 작업으로 제안한다.
+
+> **미리 해 둔 것(2026-12-23, 스위치는 꺼짐):** 스위치를 켠 상태의 `flutter test` 전체 통과(옛 화면 테스트는 `integratedControlProvider`를 false로 덮음), 규칙·계약 문서와 기준선 가드에 새 파일 추가, RESULTS.md에 확인표 틀.
+> **막힌 것:** 서버 요청서를 아직 보내지 않아 S1~S3이 없고, 실기 확인이 남았다. 그래서 Step 1·2·4는 하지 않았다.

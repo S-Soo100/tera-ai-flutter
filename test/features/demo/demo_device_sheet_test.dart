@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vivanaut/core/config/feature_flags.dart';
 import 'package:vivanaut/core/router/router_top_path.dart';
 import 'package:vivanaut/features/demo/presentation/demo_notice.dart';
 import 'package:vivanaut/features/demo/presentation/demo_state.dart';
@@ -41,8 +42,10 @@ Finder _autoRow(Key key) => find.descendant(
 /// 데모 홈(/demo)을 [_now]에 고정해 띄운다.
 Future<GoRouter> _pumpDemo(WidgetTester tester) async {
   final router = buildDemoTestRouter(initialLocation: '/demo');
-  await pumpDemoApp(tester, router,
-      overrides: [demoClockProvider.overrideWithValue(() => _now)]);
+  await pumpDemoApp(tester, router, overrides: [
+    demoClockProvider.overrideWithValue(() => _now),
+    integratedControlProvider.overrideWithValue(false),
+  ]);
   return router;
 }
 

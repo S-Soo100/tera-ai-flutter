@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/feature_flags.dart';
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../shared/domain/env_thresholds.dart';
 import '../../../../shared/domain/num_format.dart';
@@ -16,18 +17,26 @@ import '../../../home/presentation/widgets/schedule_editor_sheet.dart';
 import '../../../my_cage/presentation/widgets/management_widgets.dart';
 import '../demo_notice.dart';
 import '../demo_state.dart';
+import 'demo_control_sheet.dart';
 
 /// 둘러보기 제어 시트를 연다 — 환기팬·분무·온열매트(fan2)·LED만.
 ///
 /// 실제 `openDeviceControlSheet`와 같은 [showDeviceSheet] 옵션(루트 내비게이터·
 /// 투명 배리어)이다. 릴레이 히터(`ScheduleDevice.heater`)는 데모에 없다 —
 /// 히터 켜기 진입점을 만들지 않는다(CLAUDE.md).
+///
+/// 통합제어 스위치가 켜져 있으면 새 디자인([DemoControlSheet])이다.
 Future<void> openDemoDeviceSheet(BuildContext context, ScheduleDevice device) {
   if (_actuatorOf(device) == null) {
     assert(false, '데모 시트는 환기팬·분무·온열매트·LED만: $device');
     return Future<void>.value();
   }
-  return showDeviceSheet<void>(context, (_) => DemoDeviceSheet(device: device));
+  return showDeviceSheet<void>(
+      context,
+      (_) => Consumer(
+          builder: (_, ref, __) => ref.watch(integratedControlProvider)
+              ? DemoControlSheet(device: device)
+              : DemoDeviceSheet(device: device)));
 }
 
 DemoActuator? _actuatorOf(ScheduleDevice device) => switch (device) {

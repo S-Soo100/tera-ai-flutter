@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/glass_palette.dart';
-import '../../../../shared/domain/num_format.dart';
 import '../../../../shared/providers/clock_providers.dart';
 import '../../../../shared/widgets/figma_icon.dart';
 import '../../../../shared/widgets/live_surface.dart';
@@ -110,12 +109,10 @@ class _Video extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isLive =
-        ref.watch(liveCardIdProvider.select((id) => id == card.id));
+    final isLive = ref.watch(liveCardIdProvider.select((id) => id == card.id));
     final live =
         isLive ? ref.watch(webrtcLiveControllerProvider(camera.id)) : null;
-    final limit =
-        live?.phase == WebRtcLivePhase.limited ? live!.limit : null;
+    final limit = live?.phase == WebRtcLivePhase.limited ? live!.limit : null;
     final failed = live != null &&
         (live.phase == WebRtcLivePhase.failed || live.quietRetry);
     // 다른 기기가 보는 중이면 사진을 눌러도 아무 일이 없다 — 버튼만 가져온다.
@@ -203,9 +200,8 @@ class _Photo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final clip = show
-        ? ref.watch(latestMotionClipProvider(cameraId)).valueOrNull
-        : null;
+    final clip =
+        show ? ref.watch(latestMotionClipProvider(cameraId)).valueOrNull : null;
     // 사진 파일을 푸는 동안 흰 카드가 비치지 않게 면을 늘 깐다.
     return ColoredBox(
       color: AppTheme.liveSurface,
@@ -267,8 +263,8 @@ class _Limited extends ConsumerWidget {
           onAction: onTakeover);
     } else {
       final cooldown = limit.kind == LiveLimitKind.cooldown;
-      final left = limit
-          .remaining(ref.watch(secondTickProvider).valueOrNull ?? DateTime.now());
+      final left = limit.remaining(
+          ref.watch(secondTickProvider).valueOrNull ?? DateTime.now());
       notice = LiveSurfaceNotice(
         title: (cooldown
                 ? 'crecam_live_cooldown_title'
@@ -357,7 +353,7 @@ class _Env extends ConsumerWidget {
           EnvFreshness.offline => glass.deviceOff,
         });
     Widget value(double? v, String key) => Expanded(
-          child: Text(v == null ? '--' : key.tr(args: [formatCompact(v)]),
+          child: Text(v == null ? '--' : key.tr(args: [v.toStringAsFixed(1)]),
               maxLines: 1, style: style),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -427,7 +423,8 @@ class _Icons extends ConsumerWidget {
     final cool = d == ScheduleDevice.cool;
     final disabled =
         cool && !ref.watch(heaterAvailableForProvider(deviceId)) && !on;
-    final available = !cool || (t != null && t.fan2 != ActuatorState.unavailable);
+    final available =
+        !cool || (t != null && t.fan2 != ActuatorState.unavailable);
     final VoidCallback? onTap;
     if (!ref.watch(moduleOnlineProvider(deviceId)) || locked) {
       onTap = null;
@@ -458,11 +455,11 @@ class _Icons extends ConsumerWidget {
         onTap: onTap,
         child: Stack(fit: StackFit.expand, children: [
           Center(child: FigmaIcon.metric(deviceGlyph(d, on: on), size: 40)),
-          if (loading) const ControlLoadingOverlay(borderRadius: BorderRadius.zero),
+          if (loading)
+            const ControlLoadingOverlay(borderRadius: BorderRadius.zero),
         ]),
       ),
     );
     return locked && !loading ? Opacity(opacity: .5, child: cell) : cell;
   }
-
 }
