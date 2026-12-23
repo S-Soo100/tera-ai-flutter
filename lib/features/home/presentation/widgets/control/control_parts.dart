@@ -23,14 +23,23 @@ const double kControlGap = 16;
 /// 시트 틀 — `DeviceSheetFrame`과 같은 면·그림자에 안쪽 여백만 다르다
 /// (위 20, 아래 28). 홈 인디케이터가 28보다 크면 그만큼 비운다.
 class ControlSheetFrame extends StatelessWidget {
-  const ControlSheetFrame({super.key, required this.child});
+  const ControlSheetFrame({super.key, required this.child, this.top});
 
   final Widget child;
+
+  /// 스크롤되지 않는 머리. 있으면 위 여백 20은 [top]이 갖는다.
+  final Widget? top;
 
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
     const radius = BorderRadius.vertical(top: Radius.circular(24));
+    final top = this.top;
+    final body = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(24, top == null ? 20 : 0, 24,
+          math.max(28, MediaQuery.paddingOf(context).bottom)),
+      child: child,
+    );
     return ConstrainedBox(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
@@ -44,11 +53,13 @@ class ControlSheetFrame extends StatelessWidget {
           borderRadius: radius,
           child: ColoredBox(
             color: glass.overlay,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, 20, 24,
-                  math.max(28, MediaQuery.paddingOf(context).bottom)),
-              child: child,
-            ),
+            child: top == null
+                ? body
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [top, Flexible(child: body)],
+                  ),
           ),
         ),
       ),
@@ -177,7 +188,9 @@ class ControlNavRow extends StatelessWidget {
                       style: managementStyle(context, size: 18, color: color)),
                 ),
                 const SizedBox(width: 4),
-                FigmaIcon.tinted(FigmaIcons.arrowNext, size: 20, color: color),
+                // 화살표는 값보다 옅다(PNG 실측 #949090).
+                FigmaIcon.tinted(FigmaIcons.arrowNext,
+                    size: 20, color: glass.textTertiary),
               ]),
             ),
           ),
@@ -383,6 +396,18 @@ class ScheduleRunningCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 자동 환기·분무 줄 위 — 16 → 1px 선 → 20(`2481:16467` Auto).
+class ControlDivider extends StatelessWidget {
+  const ControlDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: kControlGap, bottom: 20),
+        child: ColoredBox(
+            color: context.glass.outline, child: const SizedBox(height: 1)),
+      );
 }
 
 /// 줄 아래 안내 글 — 자동 환기 설명과 같은 14/500 #949090, 좌우 12.

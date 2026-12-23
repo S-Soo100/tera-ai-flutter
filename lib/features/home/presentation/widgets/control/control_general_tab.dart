@@ -565,8 +565,6 @@ class _MistGeneralState extends ConsumerState<_MistGeneral> {
 
 // ── 자동 환기 · 자동 분무 ───────────────────────────────────────────
 
-/// 16 → 1px 선 → 20 → 자동 토글(`2481:16467` Auto).
-///
 /// 출시 스위치가 켜져 있고 그 장치를 보고하는 기기에서만 그린다. 서버 설정이라
 /// 기기가 꺼져 있어도 저장한다. 낙관적 반영은 없다 — 서버 응답 값을 그린다.
 class _AutoEnvSection extends ConsumerStatefulWidget {
@@ -629,9 +627,7 @@ class _AutoEnvSectionState extends ConsumerState<_AutoEnvSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: kControlGap),
-        ColoredBox(color: glass.outline, child: const SizedBox(height: 1)),
-        const SizedBox(height: 20),
+        const ControlDivider(),
         AutoEnvToggle(
           label: (vent ? 'auto_vent_label' : 'auto_mist_label').tr(),
           description: description,

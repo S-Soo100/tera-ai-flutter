@@ -32,6 +32,7 @@ import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/presentation/bulk_control.dart';
 import 'package:vivanaut/features/home/presentation/cage_control_actions.dart';
 import 'package:vivanaut/features/home/presentation/control_pending.dart';
+import 'package:vivanaut/features/home/presentation/device_run_providers.dart';
 import 'package:vivanaut/features/home/presentation/home_control_providers.dart';
 import 'package:vivanaut/features/home/presentation/widgets/control_feedback.dart';
 import 'package:vivanaut/features/my_cage/domain/actuator_state.dart';
@@ -59,7 +60,10 @@ String _jwt() {
 
 /// 로그인한 가짜 서버 + 기기들. `commands`의 INSERT·조회만 답한다.
 class _World {
-  _World({List<String> ids = const ['a', 'b', 'c'], this.notifs}) {
+  _World(
+      {List<String> ids = const ['a', 'b', 'c'],
+      this.notifs,
+      bool watchOnline = true}) {
     for (final id in ids) {
       online[id] = true;
       state[id] = reading(
@@ -88,7 +92,9 @@ class _World {
       currentUserProvider.overrideWithValue(null),
       currentDeviceIdProvider.overrideWith((ref) async => ids.first),
       supabaseClientProvider.overrideWithValue(client),
-      moduleOnlineProvider.overrideWith((ref, id) => online[id] ?? false),
+      moduleOnlineProvider.overrideWith((ref, id) => brokenOnline
+          ? throw StateError('연결 상태를 읽지 못함')
+          : online[id] ?? false),
       telemetryStreamProvider.overrideWith((ref, id) {
         final out = StreamController<TelemetryReading?>()..add(state[id]);
         final sub = _telemetry[id]!.stream.listen(out.add);
@@ -109,7 +115,8 @@ class _World {
                   lastSeenAt: null,
                   capabilities: {
                     'hub': true,
-                    'led_dimmable': dimmable.contains(id)
+                    'led_dimmable': dimmable.contains(id),
+                    if (ledTimer.contains(id)) 'led_timer_max_ms': 10800000,
                   }),
           ]),
       if (notifs case final n?)
@@ -118,28 +125,43 @@ class _World {
     // 화면이 켜 두는 구독 — 일괄 시트가 기기마다 이 셋을 본다.
     for (final id in ids) {
       container.listen(telemetryStreamProvider(id), (_, __) {});
-      container.listen(moduleOnlineProvider(id), (_, __) {});
+      if (watchOnline) {
+        container.listen(moduleOnlineProvider(id), (_, __) {});
+      }
     }
     container.listen(deviceListProvider, (_, __) {});
   }
 
   final FanTimerNotificationService? notifs;
   final online = <String, bool>{};
+  bool brokenOnline = false;
   final state = <String, TelemetryReading?>{};
   final _telemetry = <String, StreamController<TelemetryReading?>>{};
   final dimmable = <String>{};
 
+  /// LED 자동 끄기 상한(3시간)을 보고한 기기.
+  final ledTimer = <String>{};
+
   /// 기기별 명령 처리 결과(없으면 acked/ok).
   final status = <String, ({String? status, String? result})>{};
 
+  /// 기기별로 보낼 때마다 차례로 쓰는 결과. 다 쓰면 [status]. null = 전송 실패.
+  final script = <String, List<({String? status, String? result})?>>{};
+
   /// INSERT가 실패하는 기기.
   final failInsert = <String>{};
+
+  /// 전송을 시도한 횟수(실패한 INSERT 포함).
+  final attempts = <String, int>{};
 
   /// 받아들인 명령을 곧바로 텔레메트리로 보고하는가.
   bool reports = true;
 
   /// 나간 INSERT 본문.
   final inserts = <Map<String, dynamic>>[];
+
+  /// [inserts]가 나간 시각.
+  final sentAt = <DateTime>[];
 
   /// `commands` 이력(최신이 뒤).
   final history = <Map<String, dynamic>>[];
@@ -191,9 +213,16 @@ class _World {
     if (req.method == 'POST') {
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       final id = body['device_id'] as String;
-      if (failInsert.contains(id)) return json({'message': 'down'}, 500);
+      attempts[id] = (attempts[id] ?? 0) + 1;
+      final queue = script[id];
+      final s = queue != null && queue.isNotEmpty
+          ? queue.removeAt(0)
+          : status[id] ?? _okStatus;
+      if (s == null || failInsert.contains(id)) {
+        return json({'message': 'down'}, 500);
+      }
       inserts.add(body);
-      final s = status[id] ?? _okStatus;
+      sentAt.add(clock.now());
       final ms = (body['payload'] as Map?)?['duration_ms'] as int?;
       addHistory(id, body['action'] as String,
           source: body['source'] as String? ?? 'manual',
@@ -222,7 +251,8 @@ class _World {
       return RegExp('[(,"]$value[,)"]').hasMatch(f);
     }
 
-    final sorted = [...history]..sort((x, y) =>
+    // 같은 시각이면 나중에 들어온 것이 앞.
+    final sorted = [...history.reversed]..sort((x, y) =>
         (y['issued_at'] as String).compareTo(x['issued_at'] as String));
     return json([
       for (final r in sorted)
@@ -564,7 +594,8 @@ void main() {
       _run((async, w, bulk) {
         w.status['c'] = _silentStatus;
         final r = _get(
-            async, bulk.turnOn(ScheduleDevice.fan, ['a', 'c'], runId: 'r1'));
+            async, bulk.turnOn(ScheduleDevice.fan, ['a', 'c'], runId: 'r1'),
+            within: const Duration(seconds: 20));
         expect(r.ok, ['a']);
         expect(r.failed, {'c': ControlOutcome.unconfirmed});
       });
@@ -685,7 +716,7 @@ void main() {
       });
     });
 
-    test('LED에는 시간을 싣지 않고, 밝기는 되는 보드에만 싣는다', () {
+    test('상한을 보고하지 않은 LED에는 시간을 싣지 않고, 밝기는 되는 보드에만 싣는다', () {
       _run((async, w, bulk) {
         w.dimmable.add('b');
         w.container.invalidate(deviceListProvider);
@@ -767,7 +798,7 @@ void main() {
           .then((v) => mist = v));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 20));
       expect(tester.takeException(), isNull);
       expect(r?.ok, ['a']);
       expect(r?.failed, {'b': ControlOutcome.unconfirmed});
@@ -788,6 +819,610 @@ void main() {
         w.container.dispose();
         async.elapse(const Duration(seconds: 15));
         expect(done, isTrue);
+      });
+    });
+  });
+
+  group('다시 보내기', () {
+    const h2 = Duration(hours: 2);
+    const twoSeconds = Duration(seconds: 2);
+    int? msOf(Map<String, dynamic> body) =>
+        (body['payload'] as Map?)?['duration_ms'] as int?;
+    Set<String> retrying(_World w) => w.container.read(bulkRetryingProvider);
+
+    /// a가 첫 켜기에서 busy를 받고 다시 보내기를 기다리는 시점까지 간다.
+    Future<BulkResult> waitingOn(FakeAsync async, _World w, BulkControl bulk) {
+      w.status['a'] = _busyStatus;
+      final r = bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1');
+      async.elapse(const Duration(milliseconds: 1500));
+      expect(retrying(w), {'a'});
+      expect(w.inserts, hasLength(1));
+      return r;
+    }
+
+    test('busy·busy·ok → 그 기기만 3건, 2초 간격, 같은 실행 id', () {
+      _run((async, w, bulk) {
+        w.script['b'] = [_busyStatus, _busyStatus, _okStatus];
+        final r = _get(
+            async, bulk.turnOn(ScheduleDevice.fan, ['a', 'b'], runId: 'r1'));
+        expect(r.ok, ['a', 'b']);
+        expect(r.failed, isEmpty);
+        expect(w.actions, ['a:fan_on', 'b:fan_on', 'b:fan_on', 'b:fan_on']);
+        expect(w.inserts.map((i) => i['source_id']), everyElement('r1'));
+        // 확인 1초 + 간격 2초.
+        for (final (i, j) in [(1, 2), (2, 3)]) {
+          expect(w.sentAt[j].difference(w.sentAt[i]).inMilliseconds,
+              inInclusiveRange(3000, 3200));
+        }
+      });
+    });
+
+    test('busy 3번이면 그만두고 busy로 남긴다', () {
+      _run((async, w, bulk) {
+        w.status['a'] = _busyStatus;
+        final r =
+            _get(async, bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1'));
+        expect(r.failed, {'a': ControlOutcome.busy});
+        expect(w.inserts, hasLength(3));
+      });
+    });
+
+    test('무응답은 한 번만 다시 보낸다', () {
+      for (final (status, outcome) in [
+        (_silentStatus, ControlOutcome.unconfirmed),
+        ((status: 'no_ack', result: null), ControlOutcome.noResponse),
+      ]) {
+        _run((async, w, bulk) {
+          w.status['a'] = status;
+          final r = _get(
+              async, bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1'),
+              within: const Duration(seconds: 25));
+          expect(r.failed, {'a': outcome});
+          expect(w.inserts, hasLength(2));
+        });
+      }
+    });
+
+    test('무응답 뒤의 busy는 한 번 더 — 합쳐서 두 번을 넘지 않는다', () {
+      _run((async, w, bulk) {
+        w.script['a'] = [_silentStatus, _busyStatus, _silentStatus];
+        final r = _get(
+            async, bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1'),
+            within: const Duration(seconds: 30));
+        expect(r.failed, {'a': ControlOutcome.unconfirmed});
+        expect(w.inserts, hasLength(3));
+      });
+    });
+
+    test('끄기도 다시 보내고, 출처 키는 여전히 없다', () {
+      _run((async, w, bulk) {
+        w
+          ..report('a', reading(fan: ActuatorState.on))
+          ..script['a'] = [_busyStatus, _okStatus];
+        async.elapse(const Duration(milliseconds: 10));
+        final r = _get(async, bulk.turnOff(ScheduleDevice.fan, ['a']));
+        expect(r.ok, ['a']);
+        expect(w.actions, ['a:fan_off', 'a:fan_off']);
+        expect(w.inserts.any((i) => i.containsKey('source_id')), isFalse);
+      });
+    });
+
+    test('이미 원하는 상태가 됐으면 보내지 않고 성공', () {
+      _run((async, w, bulk) {
+        final result = waitingOn(async, w, bulk);
+        w.report('a', reading(fan: ActuatorState.on));
+        final r = _get(async, result);
+        expect(r.ok, ['a']);
+        expect(w.inserts, hasLength(1));
+      });
+    });
+
+    test('응답이 늦게 온 것도 성공 — 켜진 채 시간만 바꾸면 상태로는 모른다', () {
+      _run((async, w, bulk) {
+        w
+          ..report('a', reading(fan: ActuatorState.on))
+          ..status['a'] = _silentStatus;
+        async.elapse(const Duration(milliseconds: 10));
+        final result = bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1');
+        async.elapse(const Duration(milliseconds: 8500));
+        expect(retrying(w), {'a'}, reason: '켜져 있다고 성공으로 치지 않는다');
+        w.history.last
+          ..['status'] = 'acked'
+          ..['result'] = 'ok';
+        final r = _get(async, result);
+        expect(r.ok, ['a']);
+        expect(w.inserts, hasLength(1));
+      });
+    });
+
+    test('연결이 끊겼으면 보내지 않고 offline', () {
+      _run((async, w, bulk) {
+        final result = waitingOn(async, w, bulk);
+        w.online['a'] = false;
+        w.container.invalidate(moduleOnlineProvider('a'));
+        final r = _get(async, result);
+        expect(r.offline, ['a']);
+        expect(r.failed, isEmpty);
+        expect(w.inserts, hasLength(1));
+      });
+    });
+
+    test('그 사이 다른 폰·예약·자동이 명령했으면 그만둔다', () {
+      for (final (action, source) in [
+        ('fan_off', 'manual'),
+        ('fan_off', 'schedule'),
+        ('fan_on', 'auto'),
+        ('fan_toggle', 'manual'),
+      ]) {
+        _run((async, w, bulk) {
+          final result = waitingOn(async, w, bulk);
+          w.addHistory('a', action, source: source);
+          final r = _get(async, result);
+          expect(r.failed, {'a': ControlOutcome.busy});
+          expect(w.inserts, hasLength(1));
+        });
+      }
+    });
+
+    test('다른 기능의 명령은 상관없다', () {
+      _run((async, w, bulk) {
+        final result = waitingOn(async, w, bulk);
+        w
+          ..addHistory('a', 'fan2_off')
+          ..addHistory('b', 'fan_off')
+          ..status.remove('a');
+        expect(_get(async, result).ok, ['a']);
+        expect(w.inserts, hasLength(2));
+      });
+    });
+
+    test('이력을 못 읽거나 답이 없으면 보내지 않는다', () {
+      for (final hang in [false, true]) {
+        _run((async, w, bulk) {
+          final result = waitingOn(async, w, bulk);
+          if (hang) {
+            w.historyGate = Completer<void>();
+          } else {
+            w.failHistory = (_) => true;
+          }
+          final r = _get(async, result);
+          expect(r.failed, {'a': ControlOutcome.busy});
+          expect(w.inserts, hasLength(1));
+          expect(retrying(w), isEmpty);
+          w.historyGate?.complete();
+        });
+      }
+    });
+
+    test('이력을 읽는 사이 같은 폰에서 끄면 다시 켜지 않는다', () {
+      _run((async, w, bulk) {
+        final result = waitingOn(async, w, bulk);
+        final gate = w.historyGate = Completer<void>();
+        async.elapse(twoSeconds); // 이력을 읽는 중
+        w.status.remove('a');
+        unawaited(sendCageCommandQuiet(w.container, 'a', CommandAction.fanOff,
+            device: ScheduleDevice.fan, expectOn: false));
+        async.elapse(const Duration(milliseconds: 100));
+        // 끄기 전에 찍힌 응답이 이제 도착한다.
+        w.history.removeLast();
+        gate.complete();
+        final r = _get(async, result);
+        expect(r.failed, {'a': ControlOutcome.busy});
+        expect(w.actions, ['a:fan_on', 'a:fan_off']);
+      });
+    });
+
+    test('기다리는 사이 일괄로 끄면 앞의 켜기는 그만둔다', () {
+      _run((async, w, bulk) {
+        final on = waitingOn(async, w, bulk);
+        w
+          ..status.remove('a')
+          ..failInsert.add('a'); // 끄기가 서버에 닿지 못해도
+        final off = bulk.turnOff(ScheduleDevice.fan, ['a']);
+        async.elapse(const Duration(milliseconds: 100));
+        w.failInsert.clear();
+        _get(async, off);
+        _get(async, on);
+        expect(w.actions.where((a) => a == 'a:fan_on'), hasLength(1));
+      });
+    });
+
+    test('켜기를 확인하는 중에 누른 일괄 끄기도 다시 켜기를 멈춘다', () {
+      _run((async, w, bulk) {
+        w.status['a'] = _busyStatus;
+        final on = bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1');
+        async.elapse(const Duration(milliseconds: 300));
+        final off = _get(async, bulk.turnOff(ScheduleDevice.fan, ['a']));
+        expect(off.failed, {'a': ControlOutcome.locked});
+        expect(_get(async, on).failed, {'a': ControlOutcome.busy});
+        expect(w.actions, ['a:fan_on']);
+      });
+    });
+
+    test('다른 제어를 확인하는 중이면 다시 보내지 않는다', () {
+      _run((async, w, bulk) {
+        final result = waitingOn(async, w, bulk);
+        w.container
+            .read(controlPendingProvider('a').notifier)
+            .begin(ScheduleDevice.led, null);
+        final r = _get(async, result);
+        expect(r.failed, {'a': ControlOutcome.busy});
+        expect(w.inserts, hasLength(1));
+      });
+    });
+
+    test('locked·stateUnknown은 다시 보내지 않는다', () {
+      _run((async, w, bulk) {
+        w
+          ..report('b', reading(fan2: ActuatorState.unavailable))
+          ..container
+              .read(controlPendingProvider('a').notifier)
+              .begin(ScheduleDevice.led, null);
+        async.elapse(const Duration(milliseconds: 10));
+        final r = _get(
+            async, bulk.turnOn(ScheduleDevice.cool, ['a', 'b'], runId: 'r1'),
+            within: const Duration(milliseconds: 100));
+        expect(r.failed, {
+          'a': ControlOutcome.locked,
+          'b': ControlOutcome.stateUnknown,
+        });
+        expect(retrying(w), isEmpty);
+        async.elapse(const Duration(seconds: 10));
+        expect(w.attempts, isEmpty);
+      });
+    });
+
+    test('전송 실패는 보내기 전 이력 그대로일 때만 다시 보낸다', () {
+      _run((async, w, bulk) {
+        w
+          ..addHistory('a', 'fan_off', ago: const Duration(hours: 1))
+          ..addHistory('b', 'fan_off', ago: const Duration(hours: 1))
+          ..script['a'] = [null, _okStatus]
+          ..script['b'] = [null, _okStatus];
+        // 시트가 열려 있으면 이력을 구독하고 있다.
+        for (final id in ['a', 'b', 'c']) {
+          w.container.listen(deviceActivitiesProvider(id), (_, __) {});
+        }
+        w.script['c'] = [null, _okStatus]; // 이력이 하나도 없던 기기
+        async.elapse(const Duration(milliseconds: 10));
+        final result =
+            bulk.turnOn(ScheduleDevice.fan, ['a', 'b', 'c'], runId: 'r1');
+        async.elapse(const Duration(milliseconds: 100));
+        w.addHistory('b', 'fan_off'); // 다른 폰
+        final r = _get(async, result);
+        expect(r.ok, ['a', 'c']);
+        expect(r.failed, {'b': ControlOutcome.notSent});
+        expect(w.attempts, {'a': 2, 'b': 1, 'c': 2});
+      });
+    });
+
+    test('보내기 전 이력을 모르면 전송 실패를 다시 보내지 않는다', () {
+      _run((async, w, bulk) {
+        w.failInsert.add('a');
+        final r =
+            _get(async, bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1'));
+        expect(r.failed, {'a': ControlOutcome.notSent});
+        expect(w.attempts['a'], 1);
+      });
+    });
+
+    test('다시 켤 때 시간은 처음 정한 끝 시각에 맞춘다', () {
+      _run((async, w, bulk) {
+        w.script['a'] = [_busyStatus, _busyStatus, _okStatus];
+        _get(async,
+            bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1', duration: h2));
+        final end = w.sentAt.first.add(h2);
+        expect(msOf(w.inserts.first), h2.inMilliseconds);
+        expect(msOf(w.inserts.last)!, lessThan(h2.inMilliseconds));
+        for (final (i, body) in w.inserts.indexed) {
+          expect(
+              w.sentAt[i]
+                  .add(Duration(milliseconds: msOf(body)!))
+                  .difference(end)
+                  .inMilliseconds
+                  .abs(),
+              lessThan(100));
+        }
+      });
+    });
+
+    test('처음 보내는 시간은 고른 그대로다 — 흐르는 시계에 깎이지 않는다', () {
+      _run((async, w, bulk) {
+        final base = clock;
+        var tick = 0;
+        final result = withClock(
+            Clock(() => base.now().add(Duration(microseconds: ++tick))),
+            () => bulk.turnOn(ScheduleDevice.fan, ['a'],
+                runId: 'r1', duration: h2));
+        _get(async, result);
+        expect(msOf(w.inserts.single), 7200000);
+      });
+    });
+
+    test('남은 시간이 10초 미만이면 다시 켜지 않는다', () {
+      for (final (seconds, sent) in [(12, 1), (14, 2)]) {
+        _run((async, w, bulk) {
+          w.script['a'] = [_busyStatus, _okStatus];
+          _get(
+              async,
+              bulk.turnOn(ScheduleDevice.fan, ['a'],
+                  runId: 'r1', duration: Duration(seconds: seconds)));
+          expect(w.inserts, hasLength(sent), reason: '$seconds초');
+        });
+      }
+    });
+
+    test('꺼진 온열 매트도 다시 보낸다', () {
+      _run((async, w, bulk) {
+        w.script['a'] = [_busyStatus, _okStatus];
+        final r = _get(
+            async,
+            bulk.turnOn(ScheduleDevice.cool, ['a'],
+                runId: 'r1', duration: const Duration(hours: 6)));
+        expect(r.ok, ['a']);
+        expect(w.actions, ['a:fan2_on', 'a:fan2_on']);
+      });
+    });
+
+    test('기다리는 사이 매트 상태를 모르게 되면 보내지 않는다', () {
+      _run((async, w, bulk) {
+        w.status['a'] = _busyStatus;
+        final result = bulk.turnOn(ScheduleDevice.cool, ['a'], runId: 'r1');
+        async.elapse(const Duration(milliseconds: 1500));
+        w.report('a', reading(fan2: ActuatorState.unavailable));
+        expect(_get(async, result).failed, {'a': ControlOutcome.busy});
+        expect(w.inserts, hasLength(1));
+      });
+    });
+
+    test('다시 보내는 중인 기기만 표시되고 끝나면 빠진다', () {
+      _run((async, w, bulk) {
+        final seen = <Set<String>>[];
+        w.container.listen(bulkRetryingProvider, (_, next) => seen.add(next));
+        w
+          ..script['b'] = [_busyStatus, _okStatus]
+          ..status['c'] = _busyStatus;
+        final result =
+            bulk.turnOn(ScheduleDevice.fan, ['a', 'b', 'c'], runId: 'r1');
+        async.elapse(const Duration(milliseconds: 500));
+        expect(retrying(w), isEmpty, reason: '첫 전송은 다시 보내기가 아니다');
+        async.elapse(const Duration(seconds: 1));
+        expect(retrying(w), {'b', 'c'});
+        async.elapse(const Duration(seconds: 2));
+        expect(retrying(w), {'c'});
+        _get(async, result);
+        expect(retrying(w), isEmpty);
+        expect(seen.any((s) => s.contains('a')), isFalse);
+      });
+    });
+
+    test('실행이 겹쳐도 서로의 표시를 지우지 않는다', () {
+      _run((async, w, bulk) {
+        w.status['a'] = _busyStatus;
+        final fan = bulk.turnOn(ScheduleDevice.fan, ['a'], runId: 'r1');
+        async.elapse(const Duration(milliseconds: 1500));
+        final led = bulk.turnOn(ScheduleDevice.led, ['a'], runId: 'r2');
+        async.elapse(const Duration(milliseconds: 1000));
+        // 환기팬은 2초 뒤 LED 확인·대기와 겹친다.
+        expect(retrying(w), {'a'});
+        w.online['a'] = false;
+        w.container.invalidate(moduleOnlineProvider('a'));
+        async.elapse(const Duration(milliseconds: 1000)); // 환기팬만 끝남
+        expect(retrying(w), {'a'});
+        _get(async, fan);
+        _get(async, led);
+        expect(retrying(w), isEmpty);
+      });
+    });
+
+    test('도중에 예외가 나도 표시가 빠진다', () {
+      fakeAsync((async) {
+        // 구독이 없으면 읽을 때마다 새로 계산해 예외가 읽는 쪽으로 온다.
+        final w = _World(notifs: _SilentNotifs(), watchOnline: false);
+        async.elapse(const Duration(milliseconds: 10));
+        final result =
+            waitingOn(async, w, w.container.read(bulkControlProvider));
+        w.brokenOnline = true;
+        final r = _get(async, result);
+        expect(r.failed, {'a': ControlOutcome.unconfirmed});
+        expect(retrying(w), isEmpty);
+        w.container.dispose();
+        async.elapse(const Duration(seconds: 1));
+      });
+    });
+
+    test('다시 보내기를 기다리는 중에 컨테이너가 닫혀도 예외가 없다', () {
+      fakeAsync((async) {
+        final w = _World(notifs: _SilentNotifs())..status['a'] = _busyStatus;
+        async.elapse(const Duration(milliseconds: 10));
+        var done = false;
+        unawaited(w.container
+            .read(bulkControlProvider)
+            .turnOn(ScheduleDevice.fan, ['a'], runId: 'r1')
+            .then((_) => done = true));
+        async.elapse(const Duration(milliseconds: 1500));
+        w.container.dispose();
+        async.elapse(const Duration(seconds: 15));
+        expect(done, isTrue);
+        expect(w.inserts, hasLength(1));
+      });
+    });
+  });
+
+  group('켜진 환기팬 껐다 켜기', () {
+    const h2 = Duration(hours: 2);
+
+    void onFan(_World w, FakeAsync async, List<String> ids) {
+      for (final id in ids) {
+        w.report(id, reading(fan: ActuatorState.on));
+      }
+      async.elapse(const Duration(milliseconds: 10));
+    }
+
+    Future<BulkResult> restart(BulkControl bulk, List<String> ids) =>
+        bulk.turnOn(ScheduleDevice.fan, ids,
+            runId: 'r1', duration: h2, restart: {'c'});
+
+    test('끄기가 확인된 뒤에만 같은 실행으로 켠다', () {
+      _run((async, w, bulk) {
+        onFan(w, async, ['c']);
+        w.reports = false; // 끄기 확인을 응답(1초 뒤)까지 기다리게
+        final result = restart(bulk, ['a', 'c']);
+        async.elapse(const Duration(milliseconds: 500));
+        expect(w.actions, ['a:fan_on', 'c:fan_off']);
+        w.report('c', reading()); // 꺼졌다고 보고
+        async.elapse(const Duration(milliseconds: 100));
+        expect(w.actions, ['a:fan_on', 'c:fan_off', 'c:fan_on']);
+        w.reports = true;
+        final r = _get(async, result);
+        expect(r.ok, ['a', 'c']);
+        expect(w.inserts[1].containsKey('source_id'), isFalse);
+        for (final i in [0, 2]) {
+          expect(w.inserts[i]['source_id'], 'r1');
+          expect(w.inserts[i]['payload'], {'duration_ms': 7200000});
+        }
+      });
+    });
+
+    test('끄기가 끝내 실패하면 켜지 않는다', () {
+      _run((async, w, bulk) {
+        onFan(w, async, ['c']);
+        w.status['c'] = _busyStatus;
+        final r = _get(async, restart(bulk, ['a', 'c']));
+        expect(r.ok, ['a']);
+        expect(r.failed, {'c': ControlOutcome.busy});
+        expect(w.actions, ['a:fan_on', 'c:fan_off', 'c:fan_off', 'c:fan_off']);
+      });
+    });
+
+    test('끄기를 다시 보내 성공하면 이어서 켠다', () {
+      _run((async, w, bulk) {
+        onFan(w, async, ['c']);
+        w.script['c'] = [_busyStatus, _okStatus, _okStatus];
+        final r = _get(async, restart(bulk, ['c']));
+        expect(r.ok, ['c']);
+        expect(w.actions, ['c:fan_off', 'c:fan_off', 'c:fan_on']);
+        expect(w.inserts.last['payload'], {'duration_ms': 7200000});
+      });
+    });
+
+    test('켜기만 실패하면 켜기만 다시 보낸다', () {
+      for (final first in [_busyStatus, null]) {
+        _run((async, w, bulk) {
+          onFan(w, async, ['c']);
+          w.script['c'] = [_okStatus, first, _okStatus];
+          final r = _get(async, restart(bulk, ['c']));
+          expect(r.ok, ['c']);
+          expect(w.actions.where((a) => a == 'c:fan_off'), hasLength(1));
+          expect(w.actions.last, 'c:fan_on');
+          expect(w.attempts['c'], 3);
+        });
+      }
+    });
+
+    test('끄는 중에 누른 일괄 끄기가 이긴다 — 켜지 않는다', () {
+      _run((async, w, bulk) {
+        onFan(w, async, ['c']);
+        w.reports = false;
+        final result = restart(bulk, ['c']);
+        async.elapse(const Duration(milliseconds: 300));
+        unawaited(bulk.turnOff(ScheduleDevice.fan, ['c']));
+        async.elapse(const Duration(milliseconds: 100));
+        w.report('c', reading());
+        final r = _get(async, result);
+        expect(r.failed, {'c': ControlOutcome.locked});
+        expect(w.actions, ['c:fan_off']);
+      });
+    });
+
+    test('환기팬이 아니면 ArgumentError, 보내지 않는다', () {
+      _run((async, w, bulk) {
+        for (final d in [ScheduleDevice.cool, ScheduleDevice.led]) {
+          expect(() => bulk.turnOn(d, ['a'], runId: 'r1', restart: {'a'}),
+              throwsArgumentError);
+        }
+        async.elapse(const Duration(seconds: 1));
+        expect(w.attempts, isEmpty);
+      });
+    });
+  });
+
+  group('LED 시간', () {
+    void caps(_World w, FakeAsync async,
+        {Set<String> dimmable = const {}, required Set<String> timer}) {
+      w
+        ..dimmable.addAll(dimmable)
+        ..ledTimer.addAll(timer)
+        ..container.invalidate(deviceListProvider);
+      async.elapse(const Duration(milliseconds: 10));
+    }
+
+    test('상한을 보고한 기기에만 시간을 싣는다', () {
+      _run((async, w, bulk) {
+        caps(w, async, dimmable: {'a', 'b'}, timer: {'b', 'c'});
+        final r = _get(
+            async,
+            bulk.turnOn(ScheduleDevice.led, ['a', 'b', 'c'],
+                runId: 'r1',
+                duration: const Duration(hours: 1),
+                brightness: 80));
+        expect(r.ok, ['a', 'b', 'c']);
+        expect([
+          for (final i in w.inserts) i['payload']
+        ], [
+          {'brightness': 80},
+          {'brightness': 80, 'duration_ms': 3600000},
+          {'duration_ms': 3600000},
+        ]);
+      });
+    });
+
+    test('기기마다 자기 남은 시간을 싣고, null은 계속이다', () {
+      _run((async, w, bulk) {
+        caps(w, async, dimmable: {'a', 'b', 'c'}, timer: {'a', 'b', 'c'});
+        for (final id in ['a', 'b', 'c']) {
+          w.report(id, reading(led: ActuatorState.on));
+        }
+        async.elapse(const Duration(milliseconds: 10));
+        final r = _get(
+            async,
+            bulk.turnOn(ScheduleDevice.led, ['a', 'b', 'c'],
+                runId: 'r1',
+                duration: const Duration(hours: 1),
+                durationById: {'a': const Duration(minutes: 20), 'b': null},
+                brightness: 40));
+        expect(r.ok, ['a', 'b', 'c']);
+        expect([
+          for (final i in w.inserts) i['payload']
+        ], [
+          {'brightness': 40, 'duration_ms': 1200000},
+          {'brightness': 40},
+          {'brightness': 40, 'duration_ms': 3600000},
+        ]);
+        expect(w.inserts.map((i) => i['source_id']), everyElement('r1'));
+      });
+    });
+
+    test('시간을 못 싣는 LED는 남은 시간과 상관없이 다시 보낸다', () {
+      _run((async, w, bulk) {
+        w.script['a'] = [_busyStatus, _okStatus];
+        final r = _get(
+            async,
+            bulk.turnOn(ScheduleDevice.led, ['a'],
+                runId: 'r1', duration: const Duration(seconds: 5)));
+        expect(r.ok, ['a']);
+        expect(w.inserts, hasLength(2));
+      });
+    });
+
+    test('기기별 시간도 0 이하면 보내기 전에 막는다', () {
+      _run((async, w, bulk) {
+        expect(
+            () => bulk.turnOn(ScheduleDevice.led, ['a', 'b'],
+                runId: 'r1', durationById: {'b': Duration.zero}),
+            throwsArgumentError);
+        async.elapse(const Duration(seconds: 1));
+        expect(w.attempts, isEmpty);
       });
     });
   });
@@ -879,7 +1514,7 @@ void main() {
       }, ids: _names.keys.toList());
     });
 
-    test('한 대가 응답이 없으면 이름과 이유를 밝히고 30초 잠근다', () {
+    test('한 대가 응답이 없으면 이름을 밝히고 30초 잠근다', () {
       _run((async, w, bulk) {
         w.status['c'] = _silentStatus;
         final f = _RecFeedback();
@@ -887,13 +1522,76 @@ void main() {
         final r = _get(async,
             bulk.mist(f, ids, MistDuration.threeSeconds, nameOf: _nameOf));
         expect(r?.failed, {'c': ControlOutcome.unconfirmed});
-        expect(f.shown.last, '4대 분무 · 확인 필요: 거실(응답 늦음)');
+        expect(f.shown.last, "'거실' 기기 오류가 발생하여 4대만 실행합니다");
         expect(f.shown, hasLength(2));
         expect(w.container.read(mistLockProvider('a')).isLocked(clock.now()),
             isFalse);
         expect(w.container.read(mistLockProvider('c')).isLocked(clock.now()),
             isTrue);
       }, ids: _names.keys.toList());
+    });
+
+    test('busy면 다시 분무한다 — 결과 안내는 끝나고 한 번', () {
+      _run((async, w, bulk) {
+        w.script['b'] = [_busyStatus, _okStatus];
+        final f = _RecFeedback();
+        final r = _get(
+            async,
+            bulk.mist(f, ['a', 'b'], MistDuration.threeSeconds,
+                nameOf: _nameOf));
+        expect(r?.ok, ['a', 'b']);
+        expect(w.actions, ['a:mist', 'b:mist', 'b:mist']);
+        expect(f.shown, ['home_mist_pending'.tr(), '분무가 실행되었습니다']);
+      });
+    });
+
+    test('무응답·전송 실패·거절은 다시 분무하지 않는다', () {
+      for (final (status, outcome) in [
+        (_silentStatus, ControlOutcome.unconfirmed),
+        ((status: 'no_ack', result: null), ControlOutcome.noResponse),
+        ((status: 'rejected', result: null), ControlOutcome.rejected),
+        (null, ControlOutcome.notSent),
+      ]) {
+        _run((async, w, bulk) {
+          w.script['a'] = [status];
+          final r = _get(async,
+              bulk.mist(_RecFeedback(), ['a'], MistDuration.threeSeconds),
+              within: const Duration(seconds: 25));
+          expect(r?.failed, {'a': outcome});
+          expect(w.attempts['a'], 1);
+        });
+      }
+    });
+
+    test('기다리는 사이 누가 분무했거나 이력을 못 읽으면 다시 분무하지 않는다', () {
+      for (final broken in [false, true]) {
+        _run((async, w, bulk) {
+          w.status['a'] = _busyStatus;
+          final result =
+              bulk.mist(_RecFeedback(), ['a'], MistDuration.threeSeconds);
+          async.elapse(const Duration(milliseconds: 3500));
+          expect(w.container.read(bulkRetryingProvider), {'a'});
+          if (broken) {
+            w.failHistory = (_) => true;
+          } else {
+            w.addHistory('a', 'mist', source: 'schedule', sourceId: 's1');
+          }
+          expect(_get(async, result)?.failed, {'a': ControlOutcome.busy});
+          expect(w.inserts, hasLength(1));
+        });
+      }
+    });
+
+    test('기다리는 사이 개별 시트에서 분무를 누르면 다시 보내지 않는다', () {
+      _run((async, w, bulk) {
+        w.status['a'] = _busyStatus;
+        final result =
+            bulk.mist(_RecFeedback(), ['a'], MistDuration.threeSeconds);
+        async.elapse(const Duration(milliseconds: 3500));
+        w.container.read(mistPendingProvider('a').notifier).state = true;
+        expect(_get(async, result)?.failed, {'a': ControlOutcome.busy});
+        expect(w.inserts, hasLength(1));
+      });
     });
 
     test('이름을 모르면 대수로 말한다', () {
@@ -903,11 +1601,11 @@ void main() {
           ..status['c'] = _busyStatus;
         final f = _RecFeedback();
         _get(async, bulk.mist(f, ['a', 'b', 'c'], MistDuration.threeSeconds));
-        expect(f.shown.last, '1대 분무 · 확인 필요: 2대(거절됨)');
+        expect(f.shown.last, '2대 기기 오류가 발생하여 1대만 실행합니다');
       });
     });
 
-    test('잠긴 기기는 건너뛰고, 대기 중·끊긴 기기는 이유를 밝힌다', () {
+    test('잠긴 기기는 건너뛰고, 대기 중·끊긴 기기는 이름을 밝힌다', () {
       _run((async, w, bulk) {
         w.container.read(mistLockProvider('b').notifier).state =
             MistLock(lockedUntil: clock.now().add(const Duration(minutes: 1)));
@@ -928,7 +1626,7 @@ void main() {
         expect(w.actions, ['a:mist']);
         expect(
             f.shown.last,
-            '1대 분무 · 확인 필요: 거실(다른 제어 처리 중), 4번 사육장(연결 끊김)'
+            "'거실' 기기 오류, '4번 사육장' 연결 끊김으로 1대만 실행합니다"
             ' · 그대로 둠: 레오파드 사육장');
       }, ids: ['a', 'b', 'c', 'd']);
     });
@@ -942,7 +1640,7 @@ void main() {
             bulk.mist(f, ['a'], MistDuration.threeSeconds, nameOf: _nameOf),
             within: const Duration(milliseconds: 100));
         expect(r?.offline, ['a']);
-        expect(f.shown, ['확인 필요: 크랑이네 사육장(연결 끊김)']);
+        expect(f.shown, ["'크랑이네 사육장' 연결 끊김으로 실행하지 못했습니다"]);
       });
     });
   });
@@ -959,43 +1657,60 @@ void main() {
     String off(BulkResult r) =>
         bulkResultMessage(r, on: false, nameOf: _nameOf);
 
-    test('일부 실패', () {
+    test('일부 실패 — 이름과 된 대수를 말한다', () {
       expect(
           on(result(
               ok: ['a', 'c', 'd', 'e'],
               failed: {'b': ControlOutcome.unconfirmed})),
-          '4대 켜짐 · 확인 필요: 레오파드 사육장(응답 늦음)');
-      expect(off(result(ok: ['a', 'b', 'd'], offline: ['c'])),
-          '3대 꺼짐 · 확인 필요: 거실(연결 끊김)');
+          "'레오파드 사육장' 기기 오류가 발생하여 4대만 실행합니다");
+      expect(
+          off(result(
+              ok: ['a', 'b', 'd', 'e'], failed: {'c': ControlOutcome.busy})),
+          "'거실' 기기 오류가 발생하여 4대만 껐습니다");
+      expect(
+          on(result(
+              ok: ['b', 'd', 'e'],
+              failed: {'a': ControlOutcome.busy, 'c': ControlOutcome.notSent})),
+          "'크랑이네 사육장', '거실' 기기 오류가 발생하여 3대만 실행합니다");
     });
 
-    test('모두 성공·모두 실패·그대로 둠', () {
+    test('연결 끊김만 · 기기 오류와 함께', () {
+      expect(on(result(ok: ['a', 'b', 'd', 'e'], offline: ['c'])),
+          "'거실' 연결 끊김으로 4대만 실행합니다");
+      expect(off(result(ok: ['a'], offline: ['b'])),
+          "'레오파드 사육장' 연결 끊김으로 1대만 껐습니다");
+      expect(
+          on(result(
+              ok: ['a', 'b', 'd'],
+              failed: {'c': ControlOutcome.busy},
+              offline: ['e'])),
+          "'거실' 기기 오류, '베란다' 연결 끊김으로 3대만 실행합니다");
+    });
+
+    test('된 곳이 없으면 0대라고 하지 않는다', () {
+      final failed = result(failed: {'c': ControlOutcome.busy});
+      expect(on(failed), "'거실' 기기 오류가 발생하여 실행하지 못했습니다");
+      expect(off(failed), "'거실' 기기 오류가 발생하여 끄지 못했습니다");
+      expect(off(result(offline: ['c'])), "'거실' 연결 끊김으로 끄지 못했습니다");
+      expect(on(result(failed: {'c': ControlOutcome.busy}, offline: ['e'])),
+          "'거실' 기기 오류, '베란다' 연결 끊김으로 실행하지 못했습니다");
+    });
+
+    test('모두 성공 · 그대로 둠', () {
       expect(on(result(ok: ['a', 'b', 'c', 'd', 'e'])), '5대 켜짐');
       expect(off(result(ok: ['a', 'b', 'c', 'd', 'e'])), '5대 꺼짐');
-      expect(
-          on(result(failed: {
-            'a': ControlOutcome.busy,
-            'b': ControlOutcome.noResponse
-          })),
-          '확인 필요: 크랑이네 사육장(거절됨), 레오파드 사육장(응답 늦음)');
       expect(on(result(ok: ['a'], skipped: ['c'])), '1대 켜짐 · 그대로 둠: 거실');
       expect(on(result(skipped: ['c'])), '그대로 둠: 거실');
+      expect(
+          on(result(
+              ok: ['a'], failed: {'b': ControlOutcome.busy}, skipped: ['c'])),
+          "'레오파드 사육장' 기기 오류가 발생하여 1대만 실행합니다 · 그대로 둠: 거실");
     });
 
-    test('이유는 결과마다 정해져 있다', () {
-      const reasons = {
-        ControlOutcome.unconfirmed: '응답 늦음',
-        ControlOutcome.noResponse: '응답 늦음',
-        ControlOutcome.busy: '거절됨',
-        ControlOutcome.rejected: '거절됨',
-        ControlOutcome.notSent: '전송 실패',
-        ControlOutcome.locked: '다른 제어 처리 중',
-        ControlOutcome.stateUnknown: '상태 모름',
-      };
-      expect(reasons.keys.toSet(),
-          ControlOutcome.values.toSet()..remove(ControlOutcome.ok));
-      reasons.forEach((o, text) =>
-          expect(on(result(failed: {'c': o})), '확인 필요: 거실($text)'));
+    test('이유는 무엇이든 같은 문장이다', () {
+      for (final o in ControlOutcome.values) {
+        expect(on(result(failed: {'c': o})), "'거실' 기기 오류가 발생하여 실행하지 못했습니다");
+      }
     });
   });
 
@@ -1053,7 +1768,7 @@ void main() {
       run((async, w, bulk) {
         start(async, bulk, ['a', 'b', 'c']);
         expect(alarms.keys, [runId]);
-        expect(alarms[runId]!['payload'], 'fan:a');
+        expect(alarms[runId]!['payload'], isIn(['fan:a', 'fan:b', 'fan:c']));
         expect(alarms[runId]!['body'], contains('120분'));
       });
     });
@@ -1171,6 +1886,36 @@ void main() {
                 runId: 'r1', duration: const Duration(hours: 6)));
         expect(alarms.keys, [runId]);
         expect(alarms[runId]!['title'], 'notif_cooling_timer_done_title'.tr());
+      });
+    });
+
+    test('다시 보내 성공한 기기가 있어도 알림은 처음 정한 끝 시각에 한 번', () {
+      run((async, w, bulk) {
+        w.script['b'] = [_busyStatus, _busyStatus, _okStatus];
+        final end = clock.now().add(const Duration(hours: 2));
+        start(async, bulk, ['a', 'b']);
+        expect(alarms.keys, [runId]);
+        expect(alarmTime(runId).difference(end).inSeconds.abs(), lessThan(2));
+      });
+    });
+
+    test('끄기만 되고 켜지 못한 기기의 옛 알림은 내린다', () {
+      run((async, w, bulk) {
+        w
+          ..addHistory('a', 'fan_on',
+              duration: const Duration(minutes: 30),
+              ago: const Duration(minutes: 1))
+          ..report('a', reading(fan: ActuatorState.on))
+          ..script['a'] = [_okStatus, _busyStatus, _busyStatus, _busyStatus];
+        _get(async, resync(w, ['a']));
+        expect(alarms.keys, [notificationIdFor('a')]);
+        _get(
+            async,
+            bulk.turnOn(ScheduleDevice.fan, ['a'],
+                runId: 'r1',
+                duration: const Duration(hours: 2),
+                restart: {'a'}));
+        expect(alarms, isEmpty);
       });
     });
 

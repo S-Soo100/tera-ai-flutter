@@ -25,6 +25,9 @@ import 'package:vivanaut/features/community/presentation/clip_select_screen.dart
 import 'package:vivanaut/features/community/presentation/compose_screen.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_sheet.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/device_picker_page.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_sheet_parts.dart';
 import 'package:vivanaut/features/home/presentation/widgets/schedule_editor_sheet.dart';
@@ -99,6 +102,7 @@ import 'package:vivanaut/features/demo/presentation/widgets/demo_post_card.dart'
 import 'package:vivanaut/features/home/presentation/widgets/env_day_chart.dart';
 import 'package:vivanaut/features/home/presentation/widgets/week_range_chart.dart';
 
+import '../features/home/control/bulk_sheet_fixtures.dart';
 import '../features/home/control_sheet_fixtures.dart';
 import '../features/my_cage/device_add_flow_screen_test.dart' show Controller;
 import '../features/my_cage/network_manage_screen_fixtures.dart';
@@ -439,6 +443,44 @@ void main() {
                   ? DeviceControlSheet.autoVentKey
                   : DeviceControlSheet.autoMistKey),
               findsOneWidget);
+        });
+      }
+
+      // 통합제어 일괄 시트와 {실행 기기 선택}(계획 2026-12-22 Task 5).
+      for (final device in [
+        ScheduleDevice.fan,
+        ScheduleDevice.led,
+        ScheduleDevice.cool,
+        ScheduleDevice.mist,
+      ]) {
+        testWidgets('${device.name} 일괄 제어 시트·실행 기기 선택', (tester) async {
+          final w = BulkWorld(['a', 'b', 'c', 'd'])
+            ..autoEnv = true
+            ..names['a'] = '아주아주 긴 사육장 이름'
+            ..link['d'] = ModuleLink.offline;
+          if (device != ScheduleDevice.mist) {
+            for (final id in ['a', 'b']) {
+              w.timer(id, device, const Duration(hours: 12),
+                  const Duration(hours: 11, minutes: 50),
+                  run: 'r1');
+            }
+          }
+          await _pump(
+              tester,
+              system,
+              Scaffold(
+                  body: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: BulkControlSheet(device: device))),
+              overrides: w.overrides);
+          if (device == ScheduleDevice.mist) return;
+          expect(find.byType(ControlNavRow), findsOneWidget);
+          await tester.ensureVisible(find.byType(ControlNavRow));
+          await tester.tap(find.byType(ControlNavRow));
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(find.byType(DevicePickerPage), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
         });
       }
 

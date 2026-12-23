@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +11,10 @@ import '../../../domain/schedule_device.dart';
 import '../../home_control_providers.dart';
 import '../device_control_sheet.dart' show openDeviceControlSheet;
 import '../device_sheet_parts.dart';
+import 'bulk_general_tab.dart';
 import 'control_general_tab.dart';
 import 'control_parts.dart';
+import 'device_picker_page.dart';
 
 export '../device_sheet_parts.dart' show DeviceControlTab;
 
@@ -39,27 +43,39 @@ class BulkScope extends ControlScope {
 }
 
 /// 제어 시트를 연다. 통합제어 스위치([integratedControlProvider])가 꺼져
-/// 있으면 지금 시트다.
+/// 있으면 지금 시트다 — 일괄 시트는 지금 화면에 없으므로 열지 않는다.
 Future<void> openControlSheet(
   BuildContext context,
   WidgetRef ref, {
   required ControlScope scope,
   required ScheduleDevice device,
   DeviceControlTab initialTab = DeviceControlTab.immediate,
-}) {
-  // 일괄 시트는 계획 Task 5에서 붙는다. 그 전에는 여는 곳이 없다.
-  final single = switch (scope) {
-    SingleScope() => scope,
-    BulkScope() => throw UnsupportedError('일괄 제어 시트는 아직 없다'),
-  };
-  if (!ref.read(integratedControlProvider)) {
-    return openDeviceControlSheet(context, ref, single.deviceId, device,
-        initialTab: initialTab);
+}) async {
+  final released = ref.read(integratedControlProvider);
+  switch (scope) {
+    case SingleScope():
+      return released
+          ? showDeviceSheet<void>(
+              context,
+              (_) => ControlSheet(
+                  scope: scope, device: device, initialTab: initialTab))
+          : openDeviceControlSheet(context, ref, scope.deviceId, device,
+              initialTab: initialTab);
+    case BulkScope():
+      if (!released) return;
+      // 끌어서 닫는 것은 위에 바가 있는 화면만이다(스펙 1-b). 바가 있는 선택
+      // 화면은 시트가 직접 받는다 — 여기 끌기는 이전 화면이 아니라 시트를 닫는다.
+      return showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        enableDrag: false,
+        backgroundColor: Colors.transparent,
+        barrierColor: Colors.transparent,
+        builder: (_) =>
+            BulkControlSheet(device: device, initialTab: initialTab),
+      );
   }
-  return showDeviceSheet<void>(
-      context,
-      (_) =>
-          ControlSheet(scope: single, device: device, initialTab: initialTab));
 }
 
 /// 새 개별 제어 시트(Figma `2481:16027` "개별 시트 모든 케이스").
@@ -105,13 +121,99 @@ class _ControlSheetState extends ConsumerState<ControlSheet> {
           if (offOnly || _tab == DeviceControlTab.immediate)
             ControlGeneralTab(deviceId: id, device: widget.device)
           else
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text('placeholder_preparing'.tr(),
-                  textAlign: TextAlign.center,
-                  style: managementStyle(context,
-                      size: 14, color: context.glass.textTertiary)),
-            ),
+            const _SchedulePlaceholder(),
+        ],
+      ),
+    );
+  }
+}
+
+/// 예약 탭 자리(계획 Task 6).
+class _SchedulePlaceholder extends StatelessWidget {
+  const _SchedulePlaceholder();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Text('placeholder_preparing'.tr(),
+            textAlign: TextAlign.center,
+            style: managementStyle(context,
+                size: 14, color: context.glass.textTertiary)),
+      );
+}
+
+/// 일괄 제어 시트(Figma `2377:10450` "일괄 시트 모든 케이스").
+///
+/// {실행 기기 선택}은 같은 시트 안에서 바뀐다. 거기서는 뒤로가기·바깥 누르기·
+/// 끌어내리기가 모두 이전 화면으로 간다.
+class BulkControlSheet extends StatefulWidget {
+  const BulkControlSheet({
+    super.key,
+    required this.device,
+    this.initialTab = DeviceControlTab.immediate,
+  });
+
+  final ScheduleDevice device;
+  final DeviceControlTab initialTab;
+
+  @override
+  State<BulkControlSheet> createState() => _BulkControlSheetState();
+}
+
+class _BulkControlSheetState extends State<BulkControlSheet> {
+  /// 시트 틀의 모양이 바뀌어도(선택 화면의 고정 머리) 탭의 상태를 지킨다.
+  final _general = GlobalKey<BulkGeneralTabState>();
+  late DeviceControlTab _tab = widget.initialTab;
+  bool _picking = false;
+
+  /// 선택 화면을 끌어내린 거리.
+  double _drag = 0;
+
+  void _onDragEnd(double velocity) {
+    final close = _drag > 80 || velocity > 700;
+    setState(() => _drag = 0);
+    if (close) _general.currentState?.closePicker();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final immediate = _tab == DeviceControlTab.immediate;
+    final general = widget.device == ScheduleDevice.mist
+        ? const BulkMistTab()
+        : BulkGeneralTab(
+            key: _general,
+            device: widget.device,
+            active: immediate,
+            onPicking: (v) => setState(() => _picking = v),
+          );
+    if (_picking) {
+      return Transform.translate(
+        offset: Offset(0, _drag),
+        child: ControlSheetFrame(
+          top: DevicePickerTop(
+            title: 'bulk_pick_title'.tr(),
+            onBack: () => _general.currentState?.closePicker(),
+            onDrag: (dy) => setState(() => _drag = math.max(0, _drag + dy)),
+            onDragEnd: _onDragEnd,
+          ),
+          child: general,
+        ),
+      );
+    }
+    return ControlSheetFrame(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ControlSheetHeader(
+              title: 'bulk_title'.tr(args: [bulkDeviceName(widget.device)]),
+              onBack: () => Navigator.of(context).pop()),
+          DeviceSheetSegment(
+              tab: _tab, onChanged: (t) => setState(() => _tab = t)),
+          const SizedBox(height: kControlGap),
+          // 예약 탭을 보고 와도 고른 기기와 시간이 남는다.
+          Offstage(offstage: !immediate, child: general),
+          if (!immediate) const _SchedulePlaceholder(),
         ],
       ),
     );
