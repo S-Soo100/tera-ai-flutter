@@ -209,7 +209,8 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
         return ok;
       });
 
-  Future<bool> _sendLed(Duration? duration) => sendCageCommand(
+  /// [runId]는 이어받을 일괄 실행 id. 밝기만 바꿀 때만 준다.
+  Future<bool> _sendLed(Duration? duration, {String? runId}) => sendCageCommand(
         context,
         ref,
         _id,
@@ -226,6 +227,7 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
             brightness: (_brightness ?? _reportedBrightness()).round(),
             // 상한을 보고하지 않는 기기에는 시간을 싣지 않는다.
             duration: _choices.isEmpty ? null : duration),
+        sourceId: runId,
       );
 
   Future<void> _power(bool on) async {
@@ -346,7 +348,10 @@ class _PowerGeneralState extends ConsumerState<_PowerGeneral> {
     }
     _sent = _runningTime(run, now) ?? _sent;
     // 남은 시간을 함께 싣지 않으면 서버가 '계속'으로 읽어 꺼지지 않는다.
-    final ok = await _locked(() => _sendLed(timed ? left : null));
+    // 일괄 타이머면 그 실행을 이어받는다 — 새 실행으로 보내면 이 사육장만 일괄
+    // 실행에서 빠지고, 서버가 그동안의 예약을 건너뛰지 않는다.
+    final ok = await _locked(() => _sendLed(timed ? left : null,
+        runId: timed ? run.bulkRunId(now) : null));
     if (!mounted) return;
     setState(() {
       if (ok) {

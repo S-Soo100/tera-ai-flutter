@@ -66,7 +66,11 @@ ActuatorActivity _started({
     ActuatorActivity(
         turnedOn: true,
         origin: origin,
-        originId: origin == ActivityOrigin.schedule ? 's1' : null,
+        originId: switch (origin) {
+          ActivityOrigin.schedule => 's1',
+          ActivityOrigin.bulk => 'run1',
+          _ => null,
+        },
         issuedAt: clock.now().subtract(ago),
         duration: duration);
 
@@ -77,6 +81,7 @@ ActuatorActivity _timer(Duration total, Duration left,
 
 class _World {
   final sent = <(CommandAction, Map<String, dynamic>?)>[];
+  final sourceIds = <String?>[];
   final telemetry = StreamController<TelemetryReading?>.broadcast();
   _MemoryStore store = _MemoryStore();
   TelemetryReading initial = reading();
@@ -92,6 +97,7 @@ class _World {
   List<Override> get overrides => [
         ...controlOverrides(
           sent: sent,
+          sourceIds: sourceIds,
           coolFanEnabled: coolFanEnabled,
           autoEnvReleased: autoEnv,
           settingsRepo: settings,
@@ -623,6 +629,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(_time(tester), '1시간');
       await _drain(tester);
+    });
+
+    testWidgets('일괄 타이머 중 밝기 변경 — 앞선 실행 id와 남은 시간을 싣는다', (tester) async {
+      final w = led(
+          max: 10800000,
+          state: _on,
+          brightness: 80,
+          activity: _timer(_h, _h ~/ 2, origin: ActivityOrigin.bulk));
+      await _pump(tester, w, ScheduleDevice.led);
+      await _dragBrightness(tester, 40);
+      expect(w.sent.single.$1, CommandAction.ledOn);
+      expect(w.sent.single.$2!['brightness'], 40);
+      expect(
+          w.sent.single.$2!['duration_ms'], inInclusiveRange(1795000, 1800000));
+      expect(w.sourceIds, ['run1']);
+      await _drain(tester);
+    });
+
+    testWidgets("개별 타이머와 일괄 '계속' 중 밝기 변경 — 실행 id를 싣지 않는다", (tester) async {
+      for (final activity in [
+        _timer(_h, _h ~/ 2),
+        _started(origin: ActivityOrigin.bulk),
+      ]) {
+        final w =
+            led(max: 10800000, state: _on, brightness: 80, activity: activity);
+        await _pump(tester, w, ScheduleDevice.led);
+        await _dragBrightness(tester, 40);
+        expect(w.sourceIds, [null]);
+        await _drain(tester);
+      }
     });
 
     testWidgets('타이머가 10초도 안 남았으면 밝기를 보내지 않고 되돌린다', (tester) async {
