@@ -19,7 +19,7 @@ import '../../domain/running_timer.dart';
 import '../../domain/schedule_device.dart';
 import '../home_control_providers.dart';
 import 'cage_device_tile.dart';
-import 'device_control_sheet.dart';
+import 'control/control_sheet.dart';
 import 'running_timer_chip.dart';
 
 /// 사육장 제어 그리드 — Figma A.4 ④ (타일 180.5×72, 갭 8, radius 12).
@@ -35,7 +35,7 @@ import 'running_timer_chip.dart';
 /// [GlassPalette.deviceLedGauge]가 밝기 비율만큼 좌측을 채운다.
 ///
 /// **사육장 제어의 유일한 진입점**이며, 탭은 기기 제어 시트
-/// ([openDeviceControlSheet], Figma 1107:7995 — 즉시/예약 segment)를 연다.
+/// ([openControlSheet], 통합제어 스위치가 꺼져 있으면 지금 시트 — Figma 1107:7995 — 즉시/예약 segment)를 연다.
 /// 명령 송신은 전부 [cage_control_actions] 경유(히터 2단 안전확인·분무 5초
 /// 잠금이 거기 있다). 냉각팬은 fan2 계약을 사용하며 미보고이면 비활성화한다.
 /// [FeatureFlags.coolFanEnabled]가 꺼져 있으면 냉각팬 칸은 "비활성화" + 탭 시
@@ -146,7 +146,8 @@ class CageControlGrid extends ConsumerWidget {
     }
 
     void open(ScheduleDevice device) =>
-        openDeviceControlSheet(context, ref, deviceId, device);
+        openControlSheet(context, ref,
+            scope: ControlScope.single(deviceId), device: device);
 
     final tiles = <Widget>[
       // ① 환기팬 — 탭=제어 시트(즉시 작동: 전원 스위치 + 작동 시간 칩 /

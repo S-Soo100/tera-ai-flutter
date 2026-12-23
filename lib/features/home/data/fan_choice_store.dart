@@ -13,6 +13,10 @@ abstract class FanChoiceStore {
   /// [deviceId] 기기의 직전 설정. 저장된 적 없으면 [FanTimerDuration.m30].
   FanTimerDuration? load(String deviceId);
 
+  /// 쓸 수 있는 값이 저장돼 있는가. false면 [load]의 30분은 고른 값이 아니라
+  /// 기본값이다 — 기본값이 다른 새 시트가 구별해 쓴다.
+  bool hasSaved(String deviceId);
+
   Future<void> save(String deviceId, FanTimerDuration? duration);
 }
 
@@ -31,6 +35,12 @@ class HiveFanChoiceStore implements FanChoiceStore {
   static String keyFor(String deviceId) => 'home_fan_last_choice_$deviceId';
 
   Box<dynamic>? get _box => Hive.isBoxOpen(boxName) ? Hive.box(boxName) : null;
+
+  @override
+  bool hasSaved(String deviceId) {
+    final raw = _box?.get(keyFor(deviceId));
+    return raw == 0 || FanTimerDuration.values.any((d) => d.minutes == raw);
+  }
 
   @override
   FanTimerDuration? load(String deviceId) {

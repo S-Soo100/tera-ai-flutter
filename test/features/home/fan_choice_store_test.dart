@@ -31,6 +31,19 @@ void main() {
     expect(store.load('d2'), FanTimerDuration.m30); // 다른 기기는 기본
   });
 
+  test('hasSaved — 고른 값과 기본값을 구별한다', () async {
+    expect(store.hasSaved('d1'), isFalse);
+    await store.save('d1', FanTimerDuration.m30);
+    expect(store.hasSaved('d1'), isTrue);
+    await store.save('d2', null);
+    expect(store.hasSaved('d2'), isTrue); // '계속'도 고른 값이다
+    final box = Hive.box<dynamic>(HiveFanChoiceStore.boxName);
+    for (final bad in ['garbage', 45]) {
+      await box.put(HiveFanChoiceStore.keyFor('d3'), bad);
+      expect(store.hasSaved('d3'), isFalse);
+    }
+  });
+
   test('계속 켜기(null) 저장 → null로 재현(0 센티널)', () async {
     await store.save('d1', null);
     expect(store.load('d1'), isNull);
