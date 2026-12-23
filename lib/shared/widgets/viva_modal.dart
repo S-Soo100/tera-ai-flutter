@@ -95,7 +95,9 @@ Future<VivaModalResult> showVivaModalChoice(
                           borderRadius: BorderRadius.circular(12)),
                       textStyle: managementStyle(ctx, weight: FontWeight.w600)
                           .copyWith(height: 28 / 16)),
-                  child: Text(label)));
+                  // 글자를 키우면 긴 라벨이 줄바꿈돼 뒷말이 잘려, 모자랄 때만 줄인다.
+                  child:
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(label))));
       // 그림자는 Figma 떠 있는 면 공통(X0 Y0 Blur20 #919497 30%) — Dialog
       // 기본 elevation(아래로 치우친 검은 그림자) 대신 면에 직접 단다.
       final dialog = Dialog(

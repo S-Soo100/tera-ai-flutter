@@ -87,7 +87,8 @@ class AutoEnvToggle extends StatelessWidget {
             ScheduleSwitch(
                 value: value,
                 color: accent,
-                onChanged: interactive ? onChanged : (_) {}),
+                enabled: interactive,
+                onChanged: onChanged),
           ]),
         ),
       ),

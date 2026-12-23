@@ -14,11 +14,22 @@ class ScheduleSwitch extends StatelessWidget {
       required this.value,
       required this.color,
       required this.onChanged,
+      this.enabled = true,
+      this.semanticLabel,
       this.onKnobColor});
 
   final bool value;
   final Color color;
   final ValueChanged<bool> onChanged;
+
+  /// false면 탭을 삼킨다. 모양은 같다 — 흐리게는 부르는 쪽이 정한다.
+  ///
+  /// 스크린리더에도 알린다. iOS는 이 값을 받지 못한 스위치를 '사용할 수 없음'으로
+  /// 읽는다(2026-12-23 시뮬레이터에서 확인).
+  final bool enabled;
+
+  /// 무엇의 스위치인지. 줄이 `MergeSemantics`로 글자를 합치면 비워 둔다.
+  final String? semanticLabel;
 
   /// 켜짐일 때 손잡이 색. null이면 꺼짐과 같은 #F4F4F4 — 모듈 화면 설정
   /// (Figma 1659:5964)은 켜짐 손잡이가 #FAFAFA다.
@@ -30,9 +41,11 @@ class ScheduleSwitch extends StatelessWidget {
     return Semantics(
         toggled: value,
         button: true,
+        enabled: enabled,
+        label: semanticLabel,
         child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(!value),
+            onTap: enabled ? () => onChanged(!value) : () {},
             child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 width: 80,

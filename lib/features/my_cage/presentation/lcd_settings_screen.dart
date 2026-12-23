@@ -549,6 +549,7 @@ class LcdSwitch extends StatelessWidget {
             value: value,
             color: context.glass.navSelected,
             onKnobColor: ManagementColors.buttonForeground(context),
+            enabled: enabled,
             onChanged: onChanged,
           ),
         ),

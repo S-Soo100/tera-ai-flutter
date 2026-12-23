@@ -230,7 +230,9 @@ class ControlPowerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final glass = context.glass;
     final radius = BorderRadius.circular(16);
-    final row = Container(
+    // 상태 글자와 스위치를 한 번에 읽는다.
+    final row = MergeSemantics(
+        child: Container(
       key: DeviceSheetKeys.powerRow,
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -247,9 +249,10 @@ class ControlPowerRow extends StatelessWidget {
             key: DeviceSheetKeys.powerSwitch,
             value: on,
             color: accent,
-            onChanged: enabled ? onChanged : (_) {}),
+            enabled: enabled,
+            onChanged: onChanged),
       ]),
-    );
+    ));
     if (!loading) return row;
     return Stack(children: [
       row,
@@ -446,7 +449,8 @@ class ScheduleTargetNames extends StatelessWidget {
 /// 18 칸 안의 `arrow_forward_ios`. 원본 그림은 8×14.7인데 앱의 화살표 파일은
 /// 24 칸에 8.8×16이라 22로 그려야 같다(PNG 실측).
 class ScheduleChevron extends StatelessWidget {
-  const ScheduleChevron({super.key, required this.color, this.quarterTurns = 0});
+  const ScheduleChevron(
+      {super.key, required this.color, this.quarterTurns = 0});
 
   final Color color;
 

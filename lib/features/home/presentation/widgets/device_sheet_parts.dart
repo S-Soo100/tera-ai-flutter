@@ -113,14 +113,18 @@ class DeviceSheetSegment extends StatelessWidget {
                               ? glass.surfaceHeader
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(14)),
-                      child: Text(label,
-                          style: managementStyle(context,
-                              size: 14,
-                              weight:
-                                  selected ? FontWeight.w700 : FontWeight.w600,
-                              color: selected
-                                  ? glass.textSecondary
-                                  : glass.bodySecondary))))));
+                      // 글자를 키우면 28 높이에서 받침이 잘려, 모자랄 때만 줄인다.
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(label,
+                              style: managementStyle(context,
+                                  size: 14,
+                                  weight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: selected
+                                      ? glass.textSecondary
+                                      : glass.bodySecondary)))))));
     }
 
     return Container(
@@ -199,7 +203,8 @@ class DeviceSheetPowerRow extends StatelessWidget {
                 key: DeviceSheetKeys.powerSwitch,
                 value: on,
                 color: accent,
-                onChanged: enabled ? onChanged : (_) {}),
+                enabled: enabled,
+                onChanged: onChanged),
         ]));
     if (!loading) return row;
     return Stack(children: [
@@ -239,7 +244,7 @@ class DeviceSheetCta extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12)),
               textStyle: managementStyle(context, weight: FontWeight.w600)
                   .copyWith(height: 28 / 16)),
-          child: Text(label)));
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))));
 }
 
 /// 상태 모름 LED의 켜기/끄기 — 스위치 자리(32 높이)에 맞춘 작은 버튼.
