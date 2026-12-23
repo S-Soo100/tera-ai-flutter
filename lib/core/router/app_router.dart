@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../config/feature_flags.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/app_update/presentation/app_update_providers.dart';
 import '../../features/app_update/presentation/update_required_screen.dart';
@@ -59,6 +60,7 @@ import '../../features/dev/design_lab/variant_b_shell.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/notification/presentation/notification_center_screen.dart';
 import '../../features/my_cage/presentation/env_settings_screen.dart';
+import '../../features/home/presentation/integrated_schedule_screen.dart';
 import '../../features/home/presentation/routine_settings_screen.dart';
 import '../../features/home/presentation/env_detail_screen.dart';
 import '../../features/home/presentation/env_range_setting_screen.dart';
@@ -661,10 +663,18 @@ GoRouter buildAppRouter({
             ),
         ],
       ),
-      // PRD §3.4 자동 루틴 & 타이머 설정 — 풀스크린(탭 셸 밖) 모달
+      // PRD §3.4 자동 루틴 & 타이머 설정 — 풀스크린(탭 셸 밖) 모달. 통합제어가
+      // 켜지면 새 화면이다: `?scope=bulk`는 일괄, `?device=<id>`는 그 사육장,
+      // 없으면 현재 사육장(예약 알림·서버 푸시는 쿼리 없이 온다).
       GoRoute(
         path: '/home/routines',
-        builder: (context, state) => const RoutineSettingsScreen(),
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) => ref.watch(integratedControlProvider)
+              ? IntegratedScheduleScreen(
+                  bulk: state.uri.queryParameters['scope'] == 'bulk',
+                  deviceId: state.uri.queryParameters['device'])
+              : const RoutineSettingsScreen(),
+        ),
       ),
       // 온습도 상세 (Figma §A.5·§A.6) — 홈 요약 카드 진입, 풀스크린 다이얼로그.
       // 비공개(kPublicPaths 미등록) — 온습도는 계정 종속 데이터다.

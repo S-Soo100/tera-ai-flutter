@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/glass_palette.dart';
 import '../../../../../shared/domain/num_format.dart';
+import '../../../../../shared/widgets/figma_icon.dart';
 import '../../../../my_cage/presentation/widgets/management_widgets.dart';
 import '../../../domain/cage_labels.dart';
 import '../../../domain/schedule.dart';
@@ -46,6 +47,7 @@ class ScheduleGroupCard extends StatefulWidget {
     required this.row,
     this.runs = const {},
     this.busy = false,
+    this.selected,
     required this.onToggle,
     required this.onTap,
   })  : names = null,
@@ -59,6 +61,7 @@ class ScheduleGroupCard extends StatefulWidget {
     required this.isAll,
     this.runs = const {},
     this.busy = false,
+    this.selected,
     required this.onToggle,
     required this.onTap,
   });
@@ -77,15 +80,20 @@ class ScheduleGroupCard extends StatefulWidget {
   /// 이 예약을 쓰는 중 — 스위치와 수정을 잠그고 shimmer를 흘린다.
   final bool busy;
 
+  /// 삭제 모드에서 골랐는가. null이면 삭제 모드가 아니다 — 스위치가 왼쪽으로
+  /// 밀리고 체크 24가 붙는다(Figma 1107:10246).
+  final bool? selected;
+
   final ValueChanged<bool> onToggle;
 
-  /// 카드를 누름(수정).
+  /// 카드를 누름(수정, 삭제 모드면 고르기). [자세히] 줄은 따로다.
   final VoidCallback onTap;
 
   static const titleKey = Key('schedule_group_title');
 
   /// [자세히]·[숨기기] 줄.
   static const detailsKey = Key('schedule_group_details');
+  static const checkKey = Key('schedule_group_check');
 
   @override
   State<ScheduleGroupCard> createState() => _ScheduleGroupCardState();
@@ -137,51 +145,64 @@ class _ScheduleGroupCardState extends State<ScheduleGroupCard> {
                 size: 14,
                 color: strong ? glass.textSecondary : glass.textTertiary)));
 
-    final head = InkWell(
-      onTap: widget.onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            ScheduleDeviceBadge(device),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 줄이 바뀌거나 잘리면 끝나는 시각을 모른다. 자리가 모자랄 때만
-                  // 줄여 그린다.
-                  FittedBox(
-                    key: ScheduleGroupCard.titleKey,
-                    fit: BoxFit.scaleDown,
-                    child: Text(scheduleRowTitle(row),
-                        maxLines: 1,
-                        style:
-                            managementStyle(context, weight: FontWeight.w600)),
+    final head = Semantics(
+        checked: widget.selected,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                ScheduleDeviceBadge(device),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 줄이 바뀌거나 잘리면 끝나는 시각을 모른다. 자리가 모자랄 때만
+                      // 줄여 그린다.
+                      FittedBox(
+                        key: ScheduleGroupCard.titleKey,
+                        fit: BoxFit.scaleDown,
+                        child: Text(scheduleRowTitle(row),
+                            maxLines: 1,
+                            style: managementStyle(context,
+                                weight: FontWeight.w600)),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(_repeat(row),
+                          style: managementStyle(context, size: 14)),
+                      if (_head(row).guard case final g? when g.enabled)
+                        note(_guardLabel(g)),
+                      if (widget.row.isMixed)
+                        note('routine_pair_skewed'.tr(), strong: true),
+                      if (run case (final text, final failed))
+                        note(text, strong: failed),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(_repeat(row), style: managementStyle(context, size: 14)),
-                  if (_head(row).guard case final g? when g.enabled)
-                    note(_guardLabel(g)),
-                  if (widget.row.isMixed)
-                    note('routine_pair_skewed'.tr(), strong: true),
-                  if (run case (final text, final failed))
-                    note(text, strong: failed),
+                ),
+                const SizedBox(width: 8),
+                ScheduleSwitch(
+                    value: widget.row.enabled,
+                    color: scheduleDeviceColor(context, device) ??
+                        glass.textPrimary,
+                    onChanged: widget.onToggle),
+                if (widget.selected case final selected?) ...[
+                  const SizedBox(width: 8),
+                  FigmaIcon.tinted(
+                      selected
+                          ? 'redesign_v2/check_box_400'
+                          : 'redesign_v2/check_box_outline_blank_400',
+                      key: ScheduleGroupCard.checkKey,
+                      size: 24,
+                      color: selected ? glass.navSelected : glass.deviceOff),
                 ],
-              ),
+              ]),
             ),
-            const SizedBox(width: 8),
-            ScheduleSwitch(
-                value: widget.row.enabled,
-                color:
-                    scheduleDeviceColor(context, device) ?? glass.textPrimary,
-                onChanged: widget.onToggle),
-          ]),
-        ),
-      ),
-    );
+          ),
+        ));
 
     return Material(
       color: glass.surfaceHeader,

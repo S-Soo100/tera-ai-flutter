@@ -1490,6 +1490,7 @@
   "device_module_label": "사육장",
   "device_camera_label": "카메라",
   "routine_screen_title": "기기 예약 설정",
+  "schedule_chip_bulk": "일괄 예약",
   "routine_delete_count": "{}개 항목 삭제",
   "routine_delete_question": "예약을 삭제하시겠습니까?",
   "routine_pick_device_title": "어떤 기기의 예약을 추가할까요?",
