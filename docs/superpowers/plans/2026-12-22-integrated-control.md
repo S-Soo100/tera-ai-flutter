@@ -4,11 +4,11 @@
 
 **Goal:** 사육 모듈이 2대 이상인 사용자가 홈에서 모든 사육장을 카드로 보고, 환기팬·분무·온열 매트·LED를 한 번에 켜고 끄고, 여러 사육장에 같은 예약을 걸 수 있게 한다. 개별 제어 시트도 같은 새 디자인으로 바꾼다.
 
-**Architecture:** 명령과 예약은 지금처럼 기기별로 한 건씩 보내고 앱이 결과를 모은다(일괄 명령 API 없음). 한 번의 일괄 실행은 `commands.source_id`(앱이 만든 uuid)로, 일괄 예약은 `schedules.batch_id`로 묶는다. 새 시트·홈·예약 화면은 새 파일로 만들고 출시 스위치 하나(`integratedControlProvider`)로 옛 화면과 바꾼다. 스위치가 꺼진 앱은 지금과 똑같이 동작한다.
+**Architecture:** 명령과 예약은 지금처럼 기기별로 한 건씩 보내고 앱이 결과를 모은다(일괄 명령 API 없음). 한 번의 일괄 실행은 `commands.source_id`(앱이 만든 uuid)로 묶는다. 예약은 사육장마다 따로이고, 일괄 예약 목록은 내용이 같은 것을 앱이 모아 그린다(R20). 새 시트·홈·예약 화면은 새 파일로 만들고 출시 스위치 하나(`integratedControlProvider`)로 옛 화면과 바꾼다. 스위치가 꺼진 앱은 지금과 똑같이 동작한다.
 
 **Tech Stack:** Flutter, Riverpod, GoRouter, Hive, easy_localization, Supabase(Realtime·`commands` 직결), terra-server REST(예약·설정).
 
-**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R17이 최우선, 미정 3건은 확인 목록 D 표). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S4 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
+**Spec:** `docs/superpowers/specs/2026-12-22-integrated-control-figma-v2.md`(§0 결정 R1~R17이 최우선, 미정 3건은 확인 목록 D 표). 수치 원본 `docs/design-audits/2026-12-22-integrated-control/figma-structure.md` + `figma/*.png`. 앱 기본안 A1~A9·B1~B9 `docs/handoffs/2026-12-22-integrated-control-designer-questions.md`. 서버 요청 S1~S3 `docs/handoffs/2026-12-22-integrated-control-server-request.md`.
 
 ## 가정
 
@@ -23,7 +23,7 @@
   - `Schedule.daysOfWeek`는 1=월…7=일, `nextRunAt`은 로컬 시각이다.
 - 미확인(괄호는 확인하는 곳):
   - `fan_on`·`fan2_on`이 10분 단위가 아닌 `duration_ms`(예: 남은 37분 12초)를 받는가(Task 0 실기).
-  - terra-server가 `source='manual'`인 명령의 `source_id`를 무시하는가(서버 회신. S3 배포 뒤에는 `bulk`를 쓰므로 상관없어진다).
+  - terra-server가 `source='manual'`인 명령의 `source_id`를 무시하는가(서버 회신. S2 배포 뒤에는 `bulk`를 쓰므로 상관없어진다).
   - 작동 중인 예약의 스위치만 끄면 기기가 켜진 채 남는가. 코드 규칙(on/off 두 행을 함께 끔)에서 추론했다(Task 0 실기).
   - 같은 분에 끄기·켜기 예약이 겹칠 때의 순서(서버 회신). 앱은 맞닿은 구간을 겹침으로 보지 않는다.
   - Realtime 채널 수 한도. 기기마다 2개를 쓰므로 15대면 30개 남짓이다. 사육 모듈이 30대를 넘는 계정(지금 96대 하나)은 카드 홈을 열지 않고 지금 홈을 쓴다(`kIntegratedHomeMaxModules = 30`).
@@ -32,7 +32,7 @@
 ## 선택지와 추천
 
 1. **출시 방법** — (A, 추천) `--dart-define=INTEGRATED_CONTROL=true`로만 켜지는 스위치 뒤에 만들고 묶음마다 main에 병합한다. (B) 다 끝날 때까지 브랜치에 둔다. 2026-09-18에 오래 둔 브랜치 때문에 재설계가 main에서 빠진 사고가 있었고, 홈·시트는 다른 작업도 자주 고친다. Q9(한 번에 출시)는 스위치를 마지막에 한 번 켜는 것으로 지킨다. (C) 개별 시트만 먼저 내고 카드 홈·일괄은 서버 S1~S3 뒤에 낸다. 서버를 기다리지 않아도 되지만 Q9를 바꾸는 일이라 추천하지 않는다.
-2. **일괄 예약 저장** — (A, 추천) 기기별 REST에 `batch_id`만 얹는다. 일부 실패하면 성공한 사육장은 두고 실패한 사육장 이름을 보여 준다. 기기 하나의 on/off 짝은 지금의 되돌리기 규칙이 지킨다. (B) 서버에 트랜잭션 API를 요청하고 기다린다. 서버 일이 커지고, 일부만 저장된 상태도 기기별로는 온전해 위험하지 않다.
+2. **일괄 예약 저장** — (A, 추천) 기기별 REST로 따로 만든다(R20, 2026-12-23. 묶음 표시 `batch_id`는 쓰지 않는다). 일부 실패하면 성공한 사육장은 두고 실패한 사육장 이름을 보여 준다. 기기 하나의 on/off 짝은 지금의 되돌리기 규칙이 지킨다. (B) 서버에 트랜잭션 API를 요청하고 기다린다. 서버 일이 커지고, 일부만 저장된 상태도 기기별로는 온전해 위험하지 않다.
 3. **일괄 실행의 소속** — (A, 추천) `source_id` 묶음. 다른 폰에서도 같고, 개별로 다시 조작한 사육장은 최신 명령이 바뀌어 저절로 빠진다. (B) 이 폰에만 기억. 재설치·다른 폰에서 사라진다.
 4. **카드 영상** — **2026-12-23 사용자 결정: (B), 다른 폰이 보는 카메라는 사진만(스펙 R8·R9).** 아래 (B)의 두 문제는 Task 8의 자동 라이브 규칙으로 막는다. (A) 카드는 최근 영상 사진 + 재생 버튼. 누르면 그 카드만 그 자리에서 라이브가 되고, 다른 카드를 누르면 앞의 것은 사진으로 돌아간다. (B) 화면 가운데 카드가 저절로 라이브. 스크롤만 해도 연결이 카드마다 30초씩 남아 겹치고(`kWebRtcHiddenGrace`), 다른 폰이 보는 카메라에서 멈추면 '시청 기기 전환하기' 모달이 저절로 뜬다. (C) 모두 라이브. 데이터와 시청 제한 문제.
 5. **카드 "이름 >"** — **2026-12-23 사용자 결정: 그 사육장의 온습도 상세(`/env-detail`)를 연다(스펙 R18).** 지금 홈 본문을 따로 여는 화면(`/home/cage`)은 만들지 않는다. 예약은 일괄 제어 바의 "예약 설정 >"과 개별 시트의 예약 탭으로 간다. '모듈 화면 설정'은 지금 홈의 줄(`HomeLcdRow`)이 유일한 길이라, 2대 이상에서는 `device_detail_screen.dart`(기기 관리 → 모듈)에 같은 줄을 더하는 안을 둔다(**미정 D5**, Task 8 착수 전에 답을 받는다).
@@ -48,10 +48,10 @@
 - **작동 중인 예약 중지에서 끄기 명령 실패** → 예약을 비활성화하지 않는다(끄기 예약까지 사라지면 계속 켜져 있다). "기기를 끄지 못해 예약을 그대로 뒀어요".
 - **끄기는 됐는데 비활성화 실패** → 기기는 꺼졌고 예약은 남았다고 알린다.
 - **새 예약 저장 뒤 옛 예약 삭제 실패(R4)** → 둘 다 남는다. 겹친 채 남았다고 알리고 목록을 다시 읽는다. 순서는 항상 새 예약 → (필요하면) 끄기 → 삭제다.
-- **일괄 예약 수정이 일부만 성공·옛 버전 앱이 한 대만 수정** → 시각이 달라진 사육장은 같은 `batch_id`라도 다른 줄로 나뉘어 보인다. 대표 시각 하나로 뭉뚱그리지 않는다.
+- **일괄 예약 수정이 일부만 성공·옛 버전 앱이 한 대만 수정** → 시각이 달라진 사육장은 다른 줄로 나뉘어 보인다. 대표 시각 하나로 뭉뚱그리지 않는다.
 - **시트를 연 채 예약이나 다른 폰이 켬** → 켜짐/꺼짐이 바뀌는 순간 이력을 다시 읽어 '예약 작동 중' 잠금이 걸린다.
-- **여러 사육장 예약의 폰 알림이 기기 수만큼 뜸** → 묶음은 알림 id를 묶음 기준으로 만들어 한 번만 울린다.
-- **서버 S1~S3가 없는 채 스위치를 켬** → `batch_id`가 버려져 일괄 예약이 낱개로 보이고, 겹친 예약이 실행되는데 화면은 "실행되지 않는다"고 말한다. → Task 10이 서버 확인 전에는 출시를 막는다.
+- **여러 사육장 예약의 폰 알림이 기기 수만큼 뜸** → 알림 id를 동작·시각·요일 기준으로 만들어 한 번만 울린다.
+- **서버 S1~S3가 없는 채 스위치를 켬** → LED가 정한 시간에 꺼지지 않고, 겹친 예약이 실행되는데 화면은 "실행되지 않는다"고 말한다. → Task 10이 서버 확인 전에는 출시를 막는다.
 - **온열 매트 여러 대를 '계속'으로** → 기본값이 '계속'이다(R2, 2026-12-23 사용자 결정). 일괄 켜기도 묻지 않고 바로 켠다.
 - **스위치 꺼진 앱이 달라짐** → 기존 홈·시트·예약 테스트를 고치지 않고 통과해야 한다.
 
@@ -79,7 +79,7 @@
 15. [새 예약 추가]의 예약 기기는 일괄에서 오면 '전체', 개별에서 오면 그 사육장 1개다. 눌러서 바꿀 수 있다.
 16. 저장할 때 3번 사육장에 겹치는 예약이 있으면 "예약을 저장할까요? 3번 사육장의 기존 예약과 시간이 겹칩니다…" 창이 뜬다. 취소하면 편집기로 돌아온다. 확인하면 새 예약이 저장되고 3번 사육장의 옛 예약에서 겹치는 요일만 빠진다(매일 10~14시에 월요일 12~13시를 저장하면 옛 예약은 화~일로 남는다). 남는 요일이 없으면 옛 예약이 사라진다. 그 옛 예약이 일괄 예약이었다면 다른 사육장 것은 남는다.
 17. 지금 도는 예약의 스위치를 끄면 기기가 먼저 꺼지고 예약이 꺼진다. 도는 예약 10:00~14:00을 12시에 10:00~18:00으로 덮으면 기기는 켜진 채 이어지고 18시에 꺼진다.
-18. 홈의 "예약 설정 >"은 전체 화면 '기기 예약 설정'이고 [일괄 예약] 칩이 골라져 있다. 사육장 칩을 누르면 그 사육장의 예약(일괄 포함)이 모두 보인다.
+18. 홈의 "예약 설정 >"은 전체 화면 '기기 예약 설정'이고 [일괄 예약] 칩이 골라져 있다. 사육장 칩을 누르면 그 사육장의 예약이 모두 보인다. 여기서 끄거나 고치거나 지우면 그 사육장만 바뀐다.
 
 ## 근본 원인·전후 동작
 
@@ -273,6 +273,8 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 - [x] **Step 4:** 세 테스트 + `schedule_test.dart` PASS.
 - [x] **Step 5:** 커밋 `feat(home): 예약 겹침·일괄 묶음·표시 이름 규칙`.
 
+> **바뀜(R20, 2026-12-23):** 위의 `batch_id` 규칙은 Task 6에서 걷어 낸다. 아래 메모의 `batchId` 이야기도 그때 없어진다.
+>
 > **구현 메모(뒤 task가 알 것):** 묶는 키에 LED 밝기와 스마트 조건도 넣었다(값이 다르면 다른 줄). 일괄 저장은 모든 기기에 같은 payload를 싣는다. 시점 예약의 `contains`는 항상 false라, 짝 없는 옛 `fan_on` 낱개는 이력을 모를 때 '작동 중'으로 잡히지 않는다. `copyWith(batchId: null)`은 묶음을 지우지 않으므로 `setBatch(row, null)`은 PATCH 응답 값을 쓴다. 시작=종료 짝은 24시간이다.
 
 ### Task 3: 여러 기기에 보내고 결과 모으기
@@ -368,7 +370,7 @@ expect(repeatLabel(ScheduleKind.weekly, [2,3,4]), '화 수 목');
 | 연결 확인 중 | 잠김 | 잠김, "확인 중" | 잠김 | 잠김 |
 | 확인 대기 중 | 잠김 | 잠김 + shimmer | 가능 | 잠김 |
 
-  - **LED 실행 시간(R1, 서버 S4).** 이 task에서 만든다.
+  - **LED 실행 시간(R1, 서버 S3).** 이 task에서 만든다.
     - `Device.ledTimerMaxMs`(`capabilities.led_timer_max_ms`)와 `ledTimerMaxMsForProvider(id)`를 `fan2TimerMaxMs`와 같은 모양으로 더한다. `FanTimerDuration`에 `h3(180)`과 `static List<FanTimerDuration> ledChoices(int? ledTimerMaxMs)`를 더한다: null이면 빈 목록, 있으면 30분·1·2·3시간 중 상한 이하. 빈 목록이면 '실행 시간' 줄을 그리지 않는다.
     - `ledCommandPayload`에 `Duration? duration`을 더한다. 밝기를 못 바꾸는 LED도 시간은 싣는다.
     - 타이머 중 밝기 변경은 **남은 시간**을 `duration_ms`로 함께 싣는다. 안 실으면 서버가 '계속'으로 읽어 안 꺼진다. 남은 시간이 10초 미만이면 밝기를 보내지 않고 값을 되돌린다.
@@ -467,54 +469,56 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 
 **Files:**
 - Create: `lib/features/home/presentation/schedule_writer.dart`, `lib/features/home/presentation/schedule_actions.dart`, `widgets/control/control_schedule_tab.dart`, `widgets/control/schedule_group_card.dart`, `lib/features/home/presentation/schedule_target_screen.dart`
-- Modify: `lib/features/home/domain/schedule_window.dart`(`overlappingDays`), `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `lib/features/home/data/schedule_repository.dart`(`create`에 `batchId`), `control_sheet.dart`, `assets/l10n/ko.json`
-- Test: `test/features/home/schedule_window_test.dart`(추가), `schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
+- Modify: `lib/features/home/domain/schedule_window.dart`(`overlappingDays`), `lib/features/home/domain/schedule_batch.dart`·`schedule.dart`(`batchId` 제거), `lib/features/home/presentation/schedule_providers.dart`(쓰기 로직을 writer로 옮기고 위임), `control_sheet.dart`, `assets/l10n/ko.json`
+- Test: `test/features/home/schedule_window_test.dart`(추가), `schedule_batch_test.dart`(R20에 맞게 고침), `schedule_writer_test.dart`, `schedule_actions_test.dart`, `test/features/home/control/control_schedule_tab_test.dart`
 
 **Context:**
 - Depends on: Task 2, 3, 5
 - Produces:
-  - `class ScheduleWriter { ScheduleWriter(ScheduleRepository repo); Future<List<Schedule>> create(String deviceId, ScheduleDraft draft, {String? batchId}); Future<void> updateRow(Object row, ScheduleDraft draft); Future<void> setEnabled(Object row, bool enabled); Future<void> remove(Object row); Future<void> setBatch(Object row, String? batchId); }` — 구간은 지금의 되돌리기 규칙 그대로
+  - `class ScheduleWriter { ScheduleWriter(ScheduleRepository repo); Future<List<Schedule>> create(String deviceId, ScheduleDraft draft); Future<void> updateRow(Object row, ScheduleDraft draft); Future<void> setEnabled(Object row, bool enabled); Future<void> remove(Object row); }` — 구간은 지금의 되돌리기 규칙 그대로
   - `ScheduleWindow.overlappingDays(ScheduleWindow other) → List<int>`: 이 구간의 **시작 요일** 중 `other`와 겹치는 것(1=월). 자정을 넘기는 구간도 시작 요일로 센다. 기능이 다르거나 안 겹치면 빈 목록
   - `class ScheduleSaveResult { final List<String> saved; final Map<String, Object> failed; final List<String> overlapNotRemoved; }`
   - `final scheduleActionsProvider = Provider<ScheduleActions>`; `class ScheduleActions` — `Map<String, List<Object>> overlaps(ScheduleDraft draft, Iterable<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> save(ScheduleDraft draft, List<String> deviceIds, {ScheduleGroupRow? editing})`, `Future<ScheduleSaveResult> setEnabled(ScheduleGroupRow row, bool enabled)`, `Future<ScheduleSaveResult> remove(ScheduleGroupRow row)`
   - `Future<Set<String>?> openScheduleTargets(BuildContext context, {required ScheduleDevice device, required Set<String> selected})`
 - Must know:
   - 노드: 목록 `2379:11880`·`2481:16893`, 편집 `2481:14933`·`2481:16790`, 기기 선택 `2379:11931`. 겹치는 기기를 따로 막는 `2481:15530`은 쓰지 않는다(R4).
-  - **겹침 처리(R19):** 옛 예약에서 `overlappingDays`만 뺀다. '매일'은 남은 요일의 요일 지정으로 바꾸고, 남는 요일이 없으면 지운다. `ScheduleWriter.updateRow`로 쓴다. 요일은 **켜기 기준**이고, 자정을 넘기는 구간의 끄기 행은 지금 규칙(`offDays`)대로 하루 밀린다. 시각·밝기·스마트 조건은 그대로 둔다. 요일이 달라진 기기는 `groupSchedules`가 알아서 다른 줄로 나눈다(`batch_id`는 그대로). 아래의 "지운다"는 모두 이 규칙을 뜻한다.
+  - **겹침 처리(R19):** 옛 예약에서 `overlappingDays`만 뺀다. '매일'은 남은 요일의 요일 지정으로 바꾸고, 남는 요일이 없으면 지운다. `ScheduleWriter.updateRow`로 쓴다. 요일은 **켜기 기준**이고, 자정을 넘기는 구간의 끄기 행은 지금 규칙(`offDays`)대로 하루 밀린다. 시각·밝기·스마트 조건은 그대로 둔다. 요일이 달라진 기기는 `groupSchedules`가 알아서 다른 줄로 나눈다. 아래의 "지운다"는 모두 이 규칙을 뜻한다.
   - 저장 순서: 새 예약을 모든 대상에 만든다 → **만들기에 성공한 기기만** 겹친 옛 예약을 지운다. 대상 중 `AllSchedules.failed`에 든 기기가 있으면 저장하지 않고 이름을 밝힌다. 만들기에 실패한 기기의 옛 예약은 그대로 둔다. 겹침은 **켜진** 옛 예약만 본다.
-  - 기기 2대 이상이면 `batchId`(uuid v4), 1대면 null. 수정에서 기기를 더하면 그 기기에 새로 만들고(1대 → 여러 대면 **기존 행에도** 새 `batch_id`를 PATCH), 빼면 그 기기 것만 지운다. 1대가 되면 남은 행의 `batch_id`를 null로 바꾼다.
-  - 겹쳐서 지우는 대상이 다른 묶음의 한 기기면 그 기기 행만 지운다.
+  - **예약은 사육장마다 따로다(R20).** `Schedule.batchId`와 `batch_id` 전송을 없앤다. `groupSchedules`는 `batch_id` 대신 **내용이 같은 것**(동작·시작·길이·요일·분사 시간·LED 밝기·스마트 조건 + 켜기·끄기 행의 켜짐 여부)을 한 줄로 모은다. 켜짐이 키에 들어가므로 `isMixed`는 짝의 켜기·끄기가 어긋난 경우만 남는다. 따로 만들었어도 내용이 같으면 한 줄이다.
+  - 일괄 목록에서 고치면 그 줄의 기기에 모두 적용한다. 기기를 더하면 그 기기에 새로 만들고, 빼면 그 기기 것만 지운다. 저장하려는 기기에 내용이 똑같은 **켜진** 예약이 이미 있으면 만들지 않고 저장된 것으로 친다(겹침 창에도 넣지 않는다).
+  - 겹쳐서 빼거나 지우는 것은 그 기기의 행뿐이다.
   - 작동 중 판정 `isRowRunning(row, state, now)`: 예약 작동 중이고 (`originId`가 그 on 행 id, 또는 `originId`가 목록에 없고 그 구간이 지금을 포함). 이력을 모르면(`activityKnown=false`) 한 번 다시 읽고, 그래도 모르면 켜져 있고 구간이 지금을 포함할 때 작동 중으로 본다.
   - 작동 중인 예약을 **끄거나 지울 때**: 끄기 명령 → 성공 → 예약 쓰기. 끄기 실패면 그 기기의 예약은 바꾸지 않는다.
   - 작동 중인 예약을 **덮어쓰거나 시각을 바꿀 때**: 새 예약 저장(실패면 여기서 끝, 기기·옛 예약 그대로) → 새 구간이 지금을 포함하면 **기기를 끄지 않는다**(켜진 채 이어지고 새 끄기 예약이 끈다). 포함하지 않으면 끄기 명령 → 성공 → 옛 예약 삭제. 끄기 실패면 옛 예약을 남기고 알린다. 온열 매트 단건은 기기 타이머가 늘어나지 않으므로 "오늘은 {시각}에 꺼지고 다음부터 새 시간으로 켜져요"를 알린다. 기기가 오프라인이면 "연결돼 있지 않아 지금은 기기를 끌 수 없어요. 예약만 중지할까요?" 모달.
   - 겹침 창(문구 A5)은 [취소]/[예약 저장]이고 취소·창 밖 누르기는 전송 0건으로 편집기에 돌아온다. 꺼 둔 예약을 켤 때도 같은 창(B9). 분무는 끄기 명령이 없다.
-  - 개별 시트의 목록은 그 사육장에 걸린 모든 예약(일괄 포함). 일괄을 켜고 끄거나 고치면 묻지 않고 묶음 전체에 적용하고 `'{n}개 사육장에 함께 적용돼요'`(R20). 삭제 확인 창에는 `'{n}개 사육장에서 함께 삭제됩니다'`를 더한다. 일괄 시트에서 1대만 골라 저장하면 `'{이름} 예약으로 저장했어요'`(R21). 일괄 시트의 목록은 `isBatch`만.
+  - 개별 시트의 목록은 그 사육장에 걸린 모든 예약이고 `groupSchedules({deviceId: list})`로 만든다. 켜고 끄기·수정·삭제는 **그 사육장 행에만** 쓴다. 추가 안내도 삭제 확인 창의 추가 문구도 없고, 카드에 기기 수·이름·[자세히]를 그리지 않는다(R20, `2481:16893`과 다름). 일괄 시트에서 1대만 골라 저장하면 `'{이름} 예약으로 저장했어요'`(R21). 일괄 시트의 목록은 `isBatch`만.
   - 예약 기기 기본값: 개별 = 그 사육장, 일괄 = 전체(오프라인 포함. 예약은 서버가 가진다). 예약 기기 줄은 사육 모듈이 2대 이상일 때만 보인다.
   - 온열 매트 편집의 종료 선택지는 고른 기기 상한의 교집합. 비면 저장을 막고 이유를 보인다. 분무 9초는 `kMistSchedulesSupportLong`을 따른다.
   - 카드에는 지금 목록이 보이는 것을 유지한다: 마지막 실행 결과(`scheduleLastRunsForProvider(deviceId)`를 새로 만들고 기존 것은 껍데기. 일괄은 실패한 사육장 이름만)와 어긋난 켜짐 경고(`isMixed`).
-  - 카드의 기기 수: 그 기능을 쓸 수 있는 사육 모듈이 모두 들어 있으면 "전체", 아니면 "{n}개". 저장하는 것은 기기 목록이라 나중에 사육장을 더하면 "{n}개"로 바뀐다.
-  - 폰 알림: `batch_id`가 있는 예약은 알림 id를 `batch:<batch_id>:<on|off>:<요일>`로 만들어 한 번만 울린다. 한 대가 빠지면 남은 기기로 다시 맞춘다.
+  - 일괄 카드의 기기 수: 그 기능을 쓸 수 있는 사육 모듈이 모두 들어 있으면 "전체", 아니면 "{n}개". 저장하는 것은 기기 목록이라 나중에 사육장을 더하면 "{n}개"로 바뀐다.
+  - 폰 알림: 같은 동작·시각·요일이면 여러 사육장이어도 한 번만 울린다. 알림 id를 `same:<동작>:<시:분>:<요일>`로 만들고, 기기별이 아니라 전체 예약 목록으로 한 번에 다시 맞춘다(한 기기만 맞추면 다른 기기 몫의 알림까지 내려간다).
   - 쓰기 뒤 성공한 기기마다 `ScheduleNotificationSync.sync`, 그리고 `allSchedulesProvider`·`schedulesProvider` invalidate.
 - Acceptance: 아래 테스트 + 기존 `routine_settings_screen_test`·`schedule_test` 무수정 통과.
 
 - [ ] **Step 1: 실패하는 테스트** (REST 가짜 + 호출 순서 기록)
-  - 구간을 A·B·C에 저장 → POST 6건, `batch_id`가 모두 같고 `pair_id`는 기기마다 다름. A 1대 → `batch_id` 키 없음.
+  - 구간을 A·B·C에 저장 → POST 6건, `pair_id`는 기기마다 다르고 `batch_id` 키는 없음.
+  - 묶기: `batch_id` 없이 내용이 같은 A·B·C → 한 줄 3대. C만 종료 시각이 다르거나 꺼짐 → A·B 한 줄, C 한 줄(`isBatch` false).
   - B의 off 생성 실패 → B의 on 삭제, `saved == ['A','C']`, `failed.keys == ['B']`.
   - `overlappingDays`: 매일 10:00~14:00 vs 월 12:00~13:00 → `[1]`. 매일 22:00~04:00 vs 월 02:00~03:00 → `[7]`(일요일 밤에 시작한 것). 월·화 10:00~14:00 vs 매일 12:00~13:00 → `[1,2]`. 끝과 시작이 맞닿음 → `[]`.
   - C의 옛 예약이 매일 10:00~14:00, 새 예약이 월 12:00~13:00 → C의 켜기·끄기 행 PATCH `days_of_week: [2..7]`, DELETE 0건. 새 예약이 매일이면 PATCH 0건, DELETE. 옛 예약이 매일 22:00~04:00이고 새 예약이 월 02:00~03:00 → 켜기 행 `[1..6]`, 끄기 행 `[2..7]`.
   - 겹침 창에서 취소 → POST·PATCH·DELETE 0건, 편집기 값 그대로.
-  - 거실 시트에서 3대 묶음의 스위치 끄기 → PATCH가 3대 모두, 안내 `'3개 사육장에 함께 적용돼요'`. 일괄 시트에서 거실만 골라 저장 → `batch_id` 없음, 안내 `'거실 예약으로 저장했어요'`.
+  - 같은 예약이 A·거실·C에 있을 때 거실 시트에서 끄기·시각 변경·삭제 → 쓰기는 거실 행뿐이고 `'함께'`가 든 문구 없음. 그 뒤 일괄 목록의 줄은 A·C 2대. 일괄 시트에서 거실만 골라 저장 → 안내 `'거실 예약으로 저장했어요'`.
   - C에 모든 요일이 겹치는 옛 예약 → C에 대한 POST가 DELETE보다 먼저. C 생성 실패 → DELETE 0건.
-  - 겹친 옛 예약이 A·B·C 묶음이고 새 예약 대상이 C → 지운 행은 C 것뿐.
+  - 겹친 옛 예약이 A·B·C에 똑같이 있고 새 예약 대상이 C → 지운 행은 C 것뿐.
   - 작동 중 예약 끄기 → `fan_off` 다음 PATCH 순서. `fan_off`가 `busy` → PATCH 0건.
   - 작동 중이 아닌 예약 끄기 → 명령 0건.
   - 12:00에 도는 10:00~14:00을 10:00~18:00으로 덮기 → POST, DELETE만 있고 `fan_off` 0건. 15:00~18:00으로 덮기 → POST → `fan_off` → DELETE 순서. POST 실패 → `fan_off` 0건·DELETE 0건.
   - 옛 on 행을 덮어쓴 뒤(`originId`가 목록에 없음) 새 예약 끄기 → `fan_off` 먼저.
-  - 1대짜리를 A·B로 수정 → A 행 PATCH와 B 행 POST의 `batch_id`가 같음.
+  - 1대짜리를 A·B로 수정 → A 행 PATCH, B 행 POST. B에 똑같은 켜진 예약이 이미 있음 → B에 POST 0건, 겹침 창 없음.
   - B 목록 조회 실패 + 대상 A·B → 저장 0건, 안내에 B 이름.
   - 3대 일괄 예약 → 등록된 폰 알림이 켜기·끄기 1개씩.
-  - A·B·C 묶음에서 B·C를 빼고 저장 → B·C 행 삭제, A 행 `batch_id: null`.
-  - 화면: 개별에서 새 예약 → 예약 기기 줄이 그 사육장 이름, 일괄에서 → `'전체'`. 카드는 접힌 채 시작, [자세히] → `'크랑이 사육 ···, 레오파드 사 ···, 거실'`, 버튼은 `'숨기기'`.
+  - 일괄 목록의 A·B·C 줄에서 B·C를 빼고 저장 → B·C 행만 삭제.
+  - 화면: 개별에서 새 예약 → 예약 기기 줄이 그 사육장 이름, 일괄에서 → `'전체'`. 개별 카드에는 `'자세히'`·`'전체'` 없음. 일괄 카드는 접힌 채 시작, [자세히] → `'크랑이 사육 ···, 레오파드 사 ···, 거실'`, 버튼은 `'숨기기'`.
   - 모든 기기 조회 실패 → `'예약 없음'` 계열 문구가 없고 다시 시도 버튼.
 - [ ] **Step 2:** 세 파일 실행 → 실패.
 - [ ] **Step 3:** 구현.
@@ -534,7 +538,7 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - Must know: 노드 `2481:8733`(목록)·`2379:11597`·`2379:12090`(편집)·`2379:11931`(기기 선택). 칩은 [일괄 예약] + 사육장별, 홈 순서, 하나만 선택. 사육 모듈 1대면 칩 줄이 없다. 목록에는 네 기능이 섞여 나오고 기능 아이콘이 붙는다. 삭제는 지금의 휴지통 다중 선택 방식(새 Figma에 없지만 없애면 지울 길이 편집 화면뿐이다). 이 화면의 칩 선택은 홈의 현재 사육장을 바꾸지 않는다. 쿼리 없이 들어오면(예약 알림·서버 푸시·개별 사육장 화면) 지금처럼 현재 사육장 칩, 도크의 "예약 설정 >"은 `scope=bulk`. [예약 추가]의 기본 기기는 칩을 따른다(일괄 → 전체).
 - Acceptance: 아래 테스트.
 
-- [ ] **Step 1: 실패하는 테스트** — `scope=bulk`로 열면 [일괄 예약] 선택이고 1대짜리 예약은 안 보임 / 사육장 칩 → 그 사육장의 일괄·개별 예약 모두 / 1대 계정 → 칩 없음 / 쿼리 없이 열면 현재 사육장 칩이고 `selectedHomeDeviceIdProvider` 값 불변 / 삭제 모드에서 작동 중 예약 삭제 → `fan_off` 먼저 / 글자 2.0배 overflow 없음 / 스위치 꺼짐 → `RoutineSettingsScreen`.
+- [ ] **Step 1: 실패하는 테스트** — `scope=bulk`로 열면 [일괄 예약] 선택이고 1대짜리 예약은 안 보임 / 사육장 칩 → 그 사육장의 예약 모두, 삭제하면 그 사육장 것만 지워짐 / 1대 계정 → 칩 없음 / 쿼리 없이 열면 현재 사육장 칩이고 `selectedHomeDeviceIdProvider` 값 불변 / 삭제 모드에서 작동 중 예약 삭제 → `fan_off` 먼저 / 글자 2.0배 overflow 없음 / 스위치 꺼짐 → `RoutineSettingsScreen`.
 - [ ] **Step 2:** 실행 → 실패. **Step 3:** 구현. **Step 4:** PASS + 전체 `flutter test`.
 - [ ] **Step 5:** 커밋 `feat(home): 일괄 예약을 보는 기기 예약 설정 화면(스위치 뒤)`. **M-B 병합**, `/code-review` 요청.
 
@@ -610,15 +614,14 @@ expect(summary(off: ['a','b','c'], selected: {'a','b'}), '선택된 기기(2)');
 - Modify: `feature_flags.dart`, `bulk_control.dart`(`kBulkCommandSource` 기본값), 필요하면 `mist_duration.dart`(`kMistSchedulesSupportLong`), `pubspec.yaml`(minor), `CHANGELOG.md`, `.claude/rules/cage-control.md`, `docs/contracts/cage-control.md`, `CLAUDE.md`(제어 진입점 문장), `test/regression/redesign_baseline_guard_test.dart`(새 핵심 파일 추가), `docs/handoffs/README.md`
 
 **Context:**
-- Depends on: Task 1~9, 서버 S1·S2·S3·S4 운영 배포, 디자이너 회신 반영, 사용자 실기 확인
-- Must know: **서버 확인은 말이 아니라 결과로 한다.** 아래 표가 모두 '확인'이어야 스위치를 켠다. 운영 쓰기가 필요한 확인은 사용자의 기기와 승인으로 한다. S4(LED 자동 끄기)도 출시 조건이다(R1, 2026-12-23).
+- Depends on: Task 1~9, 서버 S1·S2·S3 운영 배포, 디자이너 회신 반영, 사용자 실기 확인
+- Must know: **서버 확인은 말이 아니라 결과로 한다.** 아래 표가 모두 '확인'이어야 스위치를 켠다. 운영 쓰기가 필요한 확인은 사용자의 기기와 승인으로 한다. S3(LED 자동 끄기)도 출시 조건이다(R1, 2026-12-23).
 
 | 확인 | 방법 |
 |---|---|
-| S1 | 시험 기기에 `batch_id`를 넣어 만들고 GET 응답에 같은 값. PATCH null도 |
-| S2 | 시험 기기에 일괄 타이머 30분 + 10분 뒤 예약 → 예약이 실행되지 않음. 중간에 끄면 실행됨 |
-| S3 | CHECK에 `bulk` 있음(읽기 조회), 앱에서 `source='bulk'` 명령 acked/ok |
-| S4 | 시험 기기의 LED를 30분으로 켬 → 30분 뒤 1분 안에 꺼지고 `source='timer'` 행이 있음. 도중에 껐다가 '계속'으로 다시 켬 → 처음 시각에 꺼지지 않음. 도중에 밝기 변경 → 원래 시각에 꺼짐 |
+| S1 | 시험 기기에 일괄 타이머 30분 + 10분 뒤 예약 → 예약이 실행되지 않음. 중간에 끄면 실행됨 |
+| S2 | CHECK에 `bulk` 있음(읽기 조회), 앱에서 `source='bulk'` 명령 acked/ok |
+| S3 | 시험 기기의 LED를 30분으로 켬 → 30분 뒤 1분 안에 꺼지고 `source='timer'` 행이 있음. 도중에 껐다가 '계속'으로 다시 켬 → 처음 시각에 꺼지지 않음. 도중에 밝기 변경 → 원래 시각에 꺼짐 |
 | 임의 시간 | 실기에서 남은 시간만큼 추가한 기기가 같은 때에 꺼짐 |
 
 - Acceptance: 위 표와 "사용자만 가능" 6항목이 RESULTS.md에 결과와 함께 있다. 스위치 켠 상태로 `flutter test` 전체 통과.
