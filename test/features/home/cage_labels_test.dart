@@ -18,9 +18,10 @@ void main() {
   });
 
   group('shortCageName', () {
-    test('띄어쓰기를 세어 6글자까지 보여 준다', () {
-      expect(shortCageName('크랑이 사육장'), '크랑이 사육 ···');
-      expect(shortCageName('레오파드 사육장'), '레오파드 사 ···');
+    test('띄어쓰기는 세지 않고 6글자까지 보여 준다', () {
+      expect(shortCageName('크랑이 사육장'), '크랑이 사육장');
+      expect(shortCageName('레오파드 사육장'), '레오파드 사육 ···');
+      expect(shortCageName('우리 집 큰 도마뱀'), '우리 집 큰 도마 ···');
     });
 
     test('6글자 이하는 그대로', () {
@@ -30,7 +31,8 @@ void main() {
     });
 
     test('자른 끝이 공백이면 떼고 말줄임을 붙인다', () {
-      expect(shortCageName('레오파드집 큰방'), '레오파드집 ···');
+      expect(shortCageName('레오파드집사 큰방'), '레오파드집사 ···');
+      expect(shortCageName('레오파드집사 '), '레오파드집사');
     });
 
     test('이모지를 반으로 자르지 않는다', () {
@@ -39,8 +41,8 @@ void main() {
   });
 
   test('targetNames는 줄인 이름을 쉼표로 잇는다', () {
-    expect(targetNames(['크랑이 사육장', '레오파드 사육장', '거실']),
-        '크랑이 사육 ···, 레오파드 사 ···, 거실');
+    expect(
+        targetNames(['크랑이 사육장', '레오파드 사육장', '거실']), '크랑이 사육장, 레오파드 사육 ···, 거실');
     expect(targetNames(const []), '');
   });
 
