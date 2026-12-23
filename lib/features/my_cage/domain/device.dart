@@ -99,6 +99,14 @@ class Device {
     return v is int && v > 0 ? v : null;
   }
 
+  /// LED 자동 끄기 상한 ms(`capabilities.led_timer_max_ms`). 읽는 규칙은
+  /// [fan2TimerMaxMs]와 같다. null = 시간을 보내도 `ok`만 오고 꺼지지 않는
+  /// 기기 — LED 명령에 `duration_ms`를 싣지 않는다.
+  int? get ledTimerMaxMs {
+    final v = capabilities?['led_timer_max_ms'];
+    return v is int && v > 0 ? v : null;
+  }
+
   /// `relay` / `mosfet` / null(미보고).
   String? get boardType => capabilities?['board'] as String?;
 

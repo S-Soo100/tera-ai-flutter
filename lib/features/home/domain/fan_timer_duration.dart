@@ -13,6 +13,7 @@ enum FanTimerDuration {
   m30(30),
   h1(60),
   h2(120),
+  h3(180),
   h6(360),
   h8(480),
   h12(720);
@@ -29,6 +30,15 @@ enum FanTimerDuration {
 
   /// 환기팬 시트 칩(10분·30분·1시간·2시간) — 계약 상한 2h.
   static const ventilationChoices = [m10, m30, h1, h2];
+
+  /// LED 시간 선택지(30분·1·2·3시간 중 상한 이하, 2026-12-23 사용자 결정).
+  /// 시간이 되면 서버가 끈다. [ledTimerMaxMs]가 null이면 그 기능이 없는 기기라
+  /// 빈 목록이고, 화면은 시간 줄을 그리지 않는다 — 시간을 보내도 꺼지지 않는다.
+  static List<FanTimerDuration> ledChoices(int? ledTimerMaxMs) => [
+        if (ledTimerMaxMs != null)
+          for (final d in const [m30, h1, h2, h3])
+            if (d.minutes * 60000 <= ledTimerMaxMs) d
+      ];
 
   /// 히터(fan2) 시간 선택지(최종 사양 2026-11-30 §1). [fan2TimerMaxMs]가 있으면
   /// (새 허브) 6·8·12시간 중 상한 이하, 없으면(옛 허브) 1·2시간. "계속"은

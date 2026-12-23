@@ -175,6 +175,11 @@ final heaterAvailableForProvider =
 final fan2TimerMaxMsForProvider = Provider.autoDispose.family<int?, String>(
     (ref, deviceId) => _deviceById(ref, deviceId)?.fan2TimerMaxMs);
 
+/// [deviceId]의 LED 자동 끄기 상한 ms([Device.ledTimerMaxMs]). null = 시간을
+/// 지원하지 않거나 기기 목록 미확인 → LED 시간 줄을 그리지 않는다.
+final ledTimerMaxMsForProvider = Provider.autoDispose.family<int?, String>(
+    (ref, deviceId) => _deviceById(ref, deviceId)?.ledTimerMaxMs);
+
 /// 현재 사육장의 [heaterAvailableForProvider].
 final heaterAvailableProvider = Provider<bool>((ref) {
   final id = ref.watch(currentDeviceIdProvider).valueOrNull;

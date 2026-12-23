@@ -617,12 +617,20 @@ bool cancelPendingMist(String deviceId) {
 
 /// LED 명령 payload. 릴레이 보드엔 brightness를 싣지 않는다 — 서버·펌웨어가
 /// 무시하긴 하지만 실DB `led_*` 이력에 의미 없는 payload를 남기지 않는다.
-/// 끄기·비대상이면 null. `duration_ms`는 싣지 않는다 — 펌웨어가 LED에서는
-/// 읽지 않고 그냥 켠 뒤 `ok`를 보내 아무도 "안 꺼짐"을 알 수 없다(2026-09-16
-/// 회신 §1.4, A안 확정).
+/// 끄기이거나 실을 것이 없으면 null.
+///
+/// [duration]은 `capabilities.led_timer_max_ms`를 보고한 기기에만 넘긴다. 그
+/// 밖의 기기는 `duration_ms`를 읽지 않고 그냥 켠 뒤 `ok`를 보내 아무도 "안
+/// 꺼짐"을 알 수 없다(2026-09-16 회신 §1.4). 밝기를 못 바꾸는 LED도 시간은 싣는다.
 Map<String, dynamic>? ledCommandPayload(
-    {required bool on, required bool dimmable, int? brightness}) {
+    {required bool on,
+    required bool dimmable,
+    int? brightness,
+    Duration? duration}) {
   if (!on) return null;
-  if (!dimmable || brightness == null) return null;
-  return {'brightness': brightness};
+  final payload = {
+    if (dimmable && brightness != null) 'brightness': brightness,
+    if (duration != null) 'duration_ms': duration.inMilliseconds,
+  };
+  return payload.isEmpty ? null : payload;
 }
