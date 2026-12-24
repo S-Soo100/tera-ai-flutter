@@ -473,6 +473,9 @@ String scheduleLastRunLabel(ScheduleLastRun run, {DateTime? now}) {
   if (failure != null) {
     return 'schedule_last_run_failed'.tr(args: [when, failure.tr()]);
   }
+  if (run.bulkSkipped) {
+    return 'schedule_last_run_bulk_skipped'.tr(args: [when]);
+  }
   if (run.pending) return 'schedule_last_run_pending'.tr(args: [when]);
   return 'schedule_last_run'.tr(args: [when]);
 }

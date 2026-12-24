@@ -153,6 +153,10 @@ void main() {
     final runs = await c.read(scheduleLastRunsForProvider('B').future);
     expect(runs['B-on']!.failureKey, 'schedule_run_busy');
     expect(commandReads.single.queryParameters['device_id'], 'eq.B');
+    // 건너뛴 예약은 서버가 `source='guard'`로 남긴다. 스마트 조건으로 건너뛴
+    // 기록(guard_skipped)은 지금처럼 읽지 않는다.
+    expect(commandReads.single.queryParameters['or'],
+        '(source.eq.schedule,and(source.eq.guard,result.eq.bulk_skipped))');
     c.invalidate(allSchedulesProvider);
     await pumpEventQueue();
     await c.read(scheduleLastRunsForProvider('B').future);

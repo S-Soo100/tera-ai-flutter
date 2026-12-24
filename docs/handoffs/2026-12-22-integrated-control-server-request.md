@@ -40,7 +40,7 @@ Figma 안내 문구가 "일부 사육장의 기존 예약과 실행 시간이 �
 - 분무 예약, 개별 사육장에서 건 타이머(`source='manual'`)는 지금 동작 그대로입니다.
 - 일괄 타이머 도중 기기가 재부팅되면 펌웨어 타이머가 사라집니다. **서버가 재부팅을 감지하면 건너뛰기를 해제합니다.** 건너뛴 예약도 `restore`(예약 복원) 대상입니다.
 
-건너뛴 기록은 `status='skipped'`, `source='guard'`, `source_id=schedules.id`, `result='bulk_skipped'`(값은 구현 때 확정)로 남깁니다. 값이 정해지면 알려 주세요.
+건너뛴 기록은 `status='skipped'`, `source='guard'`, `source_id=schedules.id`, `result='bulk_skipped'`로 남깁니다(2026-12-24 서버 PR 82에서 확정). 앱은 이 값으로 "일괄 제어로 건너뜀"을 표시합니다.
 
 ## 3. S2 — `commands.source = 'bulk'`
 

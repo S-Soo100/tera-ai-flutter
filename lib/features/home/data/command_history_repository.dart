@@ -21,14 +21,18 @@ class CommandHistoryRepository {
   final SupabaseClient client;
   static const pageSize = 500;
 
-  /// 예약이 낸 명령(`source='schedule'`) 최근 [since]부터, 최신순 최대 200건.
+  /// 예약이 낸 명령(`source='schedule'`)과 일괄 제어 때문에 서버가 건너뛴 예약
+  /// 기록 — 최근 [since]부터, 최신순 최대 200건.
+  ///
+  /// 건너뛴 기록은 스마트 조건과 같은 `source='guard'`라 `result`로 가린다.
   Future<List<CommandHistoryRow>> recentScheduleRuns(String deviceId,
       {required DateTime since}) async {
     final rows = await client
         .from('commands')
         .select('source_id,status,result,issued_at')
         .eq('device_id', deviceId)
-        .eq('source', 'schedule')
+        .or('source.eq.schedule,'
+            'and(source.eq.guard,result.eq.bulk_skipped)')
         .gte('issued_at', since.toUtc().toIso8601String())
         .order('issued_at', ascending: false)
         .limit(200);
