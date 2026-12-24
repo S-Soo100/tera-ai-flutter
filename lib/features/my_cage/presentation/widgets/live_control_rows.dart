@@ -182,9 +182,8 @@ class LivePowerSegment extends StatelessWidget {
           width: 56.5,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              border: Border(
-                  right: BorderSide(
-                      color: dimmed ? glass.overlay : glass.border))),
+              // 흐린 상태에선 면과 같은 색이라 선이 안 보인다(Figma 2619:28966).
+              border: Border(right: BorderSide(color: glass.border))),
           child: Text('management_on'.tr(), maxLines: 1, style: style),
         ),
         Expanded(

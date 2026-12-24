@@ -95,6 +95,9 @@ class WebRtcLiveView extends ConsumerStatefulWidget {
     'crecam_live_error_stalled',
   };
   static const limitActionKey = Key('webrtc_live_limit_action');
+  static const sleepKey = Key('webrtc_live_sleep');
+  static const sleepBodyKey = Key('webrtc_live_sleep_body');
+  static const sleepAgainKey = Key('webrtc_live_sleep_again');
   static const offlineKey = Key('webrtc_live_offline');
 
   static const offlineErrorKey = 'crecam_live_error_camera_offline';
@@ -434,34 +437,29 @@ class _LimitedView extends ConsumerWidget {
           actionLabel: 'crecam_live_watch_again'.tr(),
           onAction: onRetry,
         ),
-      LiveLimitKind.cooldown || LiveLimitKind.rateLimited => Builder(
-          builder: (context) {
-            // 기다리는 동안만 1초씩 다시 그린다.
-            final now =
-                ref.watch(secondTickProvider).valueOrNull ?? DateTime.now();
-            final cooldown = limit.kind == LiveLimitKind.cooldown;
-            final left = limit.remaining(now);
-            final waiting = left > Duration.zero;
-            return LiveSurfaceNotice(
-              title: (cooldown
-                      ? 'crecam_live_cooldown_title'
-                      : 'crecam_live_rate_limited_title')
-                  .tr(),
-              detail: waiting
-                  ? (cooldown
-                          ? 'crecam_live_cooldown_wait'
-                          : 'crecam_live_rate_limited_wait')
-                      .tr(args: [formatCountdown(left)])
-                  : null,
-              // 기다리는 동안은 버튼이 없다 — 눌러도 서버가 같은 이유로 거절한다.
-              actionLabel: waiting
-                  ? null
-                  : (cooldown ? 'crecam_live_watch_again' : 'crecam_live_retry')
-                      .tr(),
-              onAction: waiting ? null : onRetry,
-            );
-          },
-        ),
+      LiveLimitKind.cooldown ||
+      LiveLimitKind.rateLimited =>
+        Builder(builder: (context) {
+          // 기다리는 동안만 1초씩 다시 그린다. 그동안은 버튼이 없다 — 눌러도
+          // 서버가 같은 이유로 거절한다.
+          final now =
+              ref.watch(secondTickProvider).valueOrNull ?? DateTime.now();
+          final left = limit.remaining(now);
+          final waiting = left > Duration.zero;
+          if (limit.kind == LiveLimitKind.cooldown) {
+            return _SleepView(
+                remaining: waiting ? left : null, onWatchAgain: onRetry);
+          }
+          return LiveSurfaceNotice(
+            title: 'crecam_live_rate_limited_title'.tr(),
+            detail: waiting
+                ? 'crecam_live_rate_limited_wait'
+                    .tr(args: [formatCountdown(left)])
+                : null,
+            actionLabel: waiting ? null : 'crecam_live_retry'.tr(),
+            onAction: waiting ? null : onRetry,
+          );
+        }),
     };
     return ColoredBox(
       color: AppTheme.liveSurface,
@@ -553,6 +551,95 @@ class _FailedView extends ConsumerWidget {
   }
 }
 
+// ── 어두운 안내 면 (오프라인·절전 모드 공용) ─────────────────────────────────
+
+const _darkNoticeText = TextStyle(
+    fontFamily: 'Pretendard',
+    fontSize: 14,
+    height: 19.6 / 14,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.28,
+    color: AppTheme.liveOfflineText);
+
+/// 면이 낮거나(홈 369:271) 글자가 크면 안에서 스크롤 — 버튼을 줄이지 않는다
+/// ([LiveSurfaceNotice]와 같은 문법). 넉넉하면 minHeight로 세로 가운데.
+class _DarkNoticeSurface extends StatelessWidget {
+  const _DarkNoticeSurface({required this.surfaceKey, required this.child});
+
+  final Key surfaceKey;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        key: surfaceKey,
+        color: AppTheme.liveOfflineSurface,
+        child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
+                        minHeight: constraints.hasBoundedHeight
+                            ? constraints.maxHeight
+                            : 0),
+                    child: Center(child: child)))),
+      );
+}
+
+// ── 라이브 절전 모드 (Figma 2619:28928) ───────────────────────────────────────
+
+/// 면 #1E1E1E 위 세로 가운데: 아이콘 62 → 8 → 제목 16/500 → 4 → 안내 14/500 두
+/// 줄. 쉬는 시간이 끝나면 남은 시간 줄 대신 [다시 보기]가 나온다(Figma에 없는
+/// 상태라 오프라인 면의 버튼 모양을 쓴다). 저절로 다시 연결하지 않는다.
+class _SleepView extends StatelessWidget {
+  const _SleepView({required this.remaining, required this.onWatchAgain});
+
+  /// 다시 볼 수 있을 때까지 남은 시간. null이면 끝났다.
+  final Duration? remaining;
+  final VoidCallback onWatchAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    return _DarkNoticeSurface(
+      surfaceKey: WebRtcLiveView.sleepKey,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const LiveRasterIcon('energy_program_saving',
+              size: 62, color: AppTheme.liveSleepIcon),
+          const SizedBox(height: 8),
+          Text('crecam_live_cooldown_title'.tr(),
+              textAlign: TextAlign.center,
+              style: _darkNoticeText.copyWith(
+                  fontSize: 16,
+                  height: 22.4 / 16,
+                  letterSpacing: -0.32,
+                  color: AppTheme.liveSleepTitle)),
+          const SizedBox(height: 4),
+          Text.rich(
+              wordJoinerSpan(keepAllWords('crecam_live_cooldown_body'.tr())),
+              key: WebRtcLiveView.sleepBodyKey,
+              textAlign: TextAlign.center,
+              style: _darkNoticeText),
+          if (remaining case final left?)
+            Text(
+                'crecam_live_cooldown_wait'.tr(args: [formatCountdown(left)]),
+                textAlign: TextAlign.center,
+                style: _darkNoticeText.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()]))
+          else ...[
+            const SizedBox(height: 16),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _OfflineView._button(WebRtcLiveView.sleepAgainKey,
+                  'crecam_live_watch_again', onWatchAgain),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 // ── 카메라 오프라인 (Figma 1525:10689 카메라 탭 · 1523:5213 확대 세로) ─────────
 
 /// 면 #1E1E1E(라이브 면 크기 그대로, 모서리는 감싸는 면이 r12로 자른다) 위에
@@ -583,13 +670,7 @@ class _OfflineView extends StatelessWidget {
         Text.rich(
             wordJoinerSpan(keepAllWords('crecam_live_offline_title'.tr())),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontFamily: 'Pretendard',
-                fontSize: 14,
-                height: 19.6 / 14,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -0.28,
-                color: AppTheme.liveOfflineText)),
+            style: _darkNoticeText),
         const SizedBox(height: 24),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _button(
@@ -602,22 +683,8 @@ class _OfflineView extends StatelessWidget {
         ]),
       ]),
     );
-    // 면이 낮거나(홈 369:271) 글자가 크면 안에서 스크롤 — 버튼을 줄이지 않는다
-    // ([LiveSurfaceNotice]와 같은 문법). 넉넉하면 minHeight로 세로 가운데.
-    return ColoredBox(
-      key: WebRtcLiveView.offlineKey,
-      color: AppTheme.liveOfflineSurface,
-      child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                      minWidth: constraints.maxWidth,
-                      minHeight: constraints.hasBoundedHeight
-                          ? constraints.maxHeight
-                          : 0),
-                  child: Center(child: content)))),
-    );
+    return _DarkNoticeSurface(
+        surfaceKey: WebRtcLiveView.offlineKey, child: content);
   }
 
   static Widget _button(Key key, String labelKey, VoidCallback onTap) =>

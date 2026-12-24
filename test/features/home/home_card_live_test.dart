@@ -467,8 +467,8 @@ void main() {
       (
         '15분 뒤 쉬는 시간',
         const LiveCooldownException(Duration(seconds: 90)),
-        '녹화 진행을 위해',
-        '뒤 다시 볼 수 있어요'
+        '라이브 절전 모드',
+        '뒤 다시 시청 가능'
       ),
       (
         '시도 과다',
