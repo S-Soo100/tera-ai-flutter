@@ -62,7 +62,11 @@ class ClipSelectionFlow {
   /// 있으면 "영상 N/전체개 … 완료", 없으면 "작업을 취소했습니다". 공유는 다
   /// 받은 뒤에야 공유 창을 여니 취소하면 공유된 것이 없다.
   static String cancelledMessageKey(ClipBatchKind kind, int done) {
-    if (done <= 0) return 'clip_select_job_cancelled';
+    if (done <= 0) {
+      return kind == ClipBatchKind.save
+          ? 'clip_select_download_cancelled'
+          : 'clip_select_job_cancelled';
+    }
     return switch (kind) {
       ClipBatchKind.save => 'clip_select_download_partial_done',
       ClipBatchKind.bookmarkAdd => 'clip_select_bookmark_partial_done',

@@ -51,10 +51,16 @@ class DeviceManagementScreen extends ConsumerWidget {
                                               borderRadius:
                                                   BorderRadius.circular(12)),
                                           child: Text(
-                                              'management_no_groups'.tr(),
+                                              // 묶을 기기가 있으면 아래 [그룹
+                                              // 추가]를 안내한다(982:3947).
+                                              (inventory.canAddGroup
+                                                      ? 'management_no_groups_add'
+                                                      : 'management_no_groups')
+                                                  .tr(),
                                               style: managementStyle(context,
-                                                  color: context
-                                                      .glass.textTertiary)))
+                                                      color: context
+                                                          .glass.textTertiary)
+                                                  .copyWith(height: 28 / 16)))
                                     else
                                       for (final (index, group)
                                           in inventory.groups.indexed) ...[

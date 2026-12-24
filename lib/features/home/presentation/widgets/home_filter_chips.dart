@@ -108,7 +108,8 @@ class _HomeFilterChipsState extends ConsumerState<HomeFilterChips> {
           child: _Chip(
             key: HomeFilterChips.allKey,
             label: 'home_chip_all'.tr(),
-            semantics: (all ? 'home_chip_all_reorder' : 'home_chip_all_show').tr(),
+            semantics:
+                (all ? 'home_chip_all_reorder' : 'home_chip_all_show').tr(),
             selected: all,
             icon: true,
             onTap: all
@@ -161,8 +162,11 @@ class _Chip extends StatelessWidget {
                     maxLines: 1,
                     semanticsLabel: semantics,
                     style: managementStyle(context,
-                        weight: selected ? FontWeight.w600 : FontWeight.w500,
-                        color: foreground)),
+                            weight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: foreground)
+                        // Figma 2303:19522 — 안 고른 칩만 자간 -4%.
+                        .copyWith(letterSpacing: selected ? -.32 : -.64)),
                 if (icon) ...[
                   const SizedBox(width: 4),
                   Icon(Icons.swap_vert, size: 20, color: foreground),

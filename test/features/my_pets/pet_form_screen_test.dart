@@ -46,6 +46,10 @@ class _Strings extends AssetLoader {
         'pet_form_photo_remove': '사진 삭제',
         'pet_form_discard_title': '입력을 취소할까요?',
         'pet_form_discard_body': '저장하지 않은 변경사항이 사라집니다.',
+        'pet_form_add_discard':
+            '개체 추가를 중단하시겠습니까?\n진행한 내용은 저장되지 않습니다.',
+        'pet_form_add_keep': '이어서 작성',
+        'pet_form_add_stop': '중단',
         'pet_form_keep': '계속 입력',
         'pet_form_discard': '나가기',
         'pet_form_save_failed': '저장하지 못했습니다.',
@@ -114,13 +118,19 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('pet-form-name')), '도도');
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
-    expect(find.text('입력을 취소할까요?'), findsOneWidget);
-    await tester.tap(find.text('계속 입력'));
+    // Figma 1043:3870 — 확인창 문구 18/500, 두 버튼.
+    final message =
+        tester.widget<Text>(find.byKey(const Key('viva_modal_message')));
+    expect(message.textSpan!.toPlainText().replaceAll('\u2060', ''),
+        '개체 추가를 중단하시겠습니까?\n진행한 내용은 저장되지 않습니다.');
+    expect(message.style!.fontSize, 18);
+    expect(message.style!.fontWeight, FontWeight.w500);
+    await tester.tap(find.text('이어서 작성'));
     await tester.pumpAndSettle();
     expect(find.text('도도'), findsOneWidget);
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('나가기'));
+    await tester.tap(find.text('중단'));
     await tester.pumpAndSettle();
     expect(find.text('open'), findsOneWidget);
     expect(find.byType(PetFormScreen), findsNothing);

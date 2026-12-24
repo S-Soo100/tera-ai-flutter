@@ -98,4 +98,42 @@ void main() {
 
     expect(results, [true, false, false, false]);
   });
+
+  testWidgets('본문이 있으면 제목 18/700·본문 18/500·사이 8 (Figma 2303:19388)',
+      (tester) async {
+    await _open(
+        tester, (c) => showVivaModal(c, message: 'title', detail: 'body'));
+    final title =
+        tester.widget<Text>(find.byKey(const Key('viva_modal_message')));
+    final body =
+        tester.widget<Text>(find.byKey(const Key('viva_modal_detail')));
+    expect(title.style!.fontSize, 18);
+    expect(title.style!.fontWeight, FontWeight.w700);
+    expect(body.style!.fontSize, 18);
+    expect(body.style!.fontWeight, FontWeight.w500);
+    expect(body.style!.color, title.style!.color);
+    expect(
+        tester.getTopLeft(find.byKey(const Key('viva_modal_detail'))).dy -
+            tester
+                .getBottomLeft(find.byKey(const Key('viva_modal_message')))
+                .dy,
+        8);
+  });
+
+  testWidgets('headline이면 제목 20/700·사이 12 (Figma 1323:6611)', (tester) async {
+    await _open(
+        tester,
+        (c) =>
+            showVivaModal(c, message: 'title', detail: 'body', headline: true));
+    final title =
+        tester.widget<Text>(find.byKey(const Key('viva_modal_message')));
+    expect(title.style!.fontSize, 20);
+    expect(title.style!.fontWeight, FontWeight.w700);
+    expect(
+        tester.getTopLeft(find.byKey(const Key('viva_modal_detail'))).dy -
+            tester
+                .getBottomLeft(find.byKey(const Key('viva_modal_message')))
+                .dy,
+        12);
+  });
 }

@@ -12,8 +12,9 @@ import 'word_joiner_span.dart';
 /// 또는 둘(취소 검정 + 확인 [confirmColor], 사이 13). 버튼 모서리는 12 — Figma의
 /// 두 버튼 모달 28곳 중 27곳이 12다(2026-10-20 대조, 옛 시안 987:4507만 8).
 ///
-/// [detail]은 문구 아래 보조 설명(Figma 밖, 2026-09-30 시청 기기 전환에서 추가 —
-/// 제목만으론 결과를 알 수 없을 때).
+/// [detail]은 제목 아래 본문이다. 있으면 [message]는 제목(18/700)이 되고 본문은
+/// 18/500, 사이 8(Figma 2303:19388·2531:19709). [headline]이면 제목 20/700에 사이
+/// 12(시청 기기 전환하기 1323:6611).
 ///
 /// [footer]는 버튼 16 아래에 붙는 줄(Figma 밖 공통 규격 아님 — 신호 약함 모달
 /// 2020:11196의 "알림 다시 보지 않기" 체크, 2026-11-19).
@@ -36,6 +37,7 @@ Future<bool> showVivaModal(
   Key? confirmKey,
   Future<void>? dismissOn,
   Widget? footer,
+  bool headline = false,
 }) async =>
     await showVivaModalChoice(context,
         message: message,
@@ -45,7 +47,8 @@ Future<bool> showVivaModal(
         confirmColor: confirmColor,
         confirmKey: confirmKey,
         dismissOn: dismissOn,
-        footer: footer) ==
+        footer: footer,
+        headline: headline) ==
     VivaModalResult.confirm;
 
 /// [showVivaModalChoice]의 결과.
@@ -73,6 +76,7 @@ Future<VivaModalResult> showVivaModalChoice(
   Key? confirmKey,
   Future<void>? dismissOn,
   Widget? footer,
+  bool headline = false,
 }) async {
   final result = await showDialog<VivaModalResult>(
     context: context,
@@ -96,8 +100,7 @@ Future<VivaModalResult> showVivaModalChoice(
                       textStyle: managementStyle(ctx, weight: FontWeight.w600)
                           .copyWith(height: 28 / 16)),
                   // 글자를 키우면 긴 라벨이 줄바꿈돼 뒷말이 잘려, 모자랄 때만 줄인다.
-                  child:
-                      FittedBox(fit: BoxFit.scaleDown, child: Text(label))));
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))));
       // 그림자는 Figma 떠 있는 면 공통(X0 Y0 Blur20 #919497 30%) — Dialog
       // 기본 elevation(아래로 치우친 검은 그림자) 대신 면에 직접 단다.
       final dialog = Dialog(
@@ -121,21 +124,37 @@ Future<VivaModalResult> showVivaModalChoice(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text.rich(wordJoinerSpan(message),
-                                key: const Key('viva_modal_message'),
-                                textAlign: TextAlign.center,
-                                style: managementStyle(ctx,
-                                        size: 18, color: glass.textPrimary)
-                                    .copyWith(height: 28 / 18)),
-                            if (detail != null) ...[
-                              const SizedBox(height: 8),
-                              Text.rich(wordJoinerSpan(detail),
-                                  key: const Key('viva_modal_detail'),
-                                  textAlign: TextAlign.center,
-                                  style: managementStyle(ctx,
-                                          size: 14, color: glass.bodySecondary)
-                                      .copyWith(height: 20 / 14)),
-                            ],
+                            // 작은 폰에서 글자를 키우면 문구만 스크롤한다 —
+                            // 버튼은 늘 보인다.
+                            Flexible(
+                                child: SingleChildScrollView(
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                  Text.rich(wordJoinerSpan(message),
+                                      key: const Key('viva_modal_message'),
+                                      textAlign: TextAlign.center,
+                                      style: managementStyle(ctx,
+                                              size: headline ? 20 : 18,
+                                              weight: detail == null
+                                                  ? FontWeight.w500
+                                                  : FontWeight.w700,
+                                              color: glass.textPrimary)
+                                          .copyWith(
+                                              height:
+                                                  28 / (headline ? 20 : 18))),
+                                  if (detail != null) ...[
+                                    SizedBox(height: headline ? 12 : 8),
+                                    Text.rich(wordJoinerSpan(detail),
+                                        key: const Key('viva_modal_detail'),
+                                        textAlign: TextAlign.center,
+                                        style: managementStyle(ctx,
+                                                size: 18,
+                                                color: glass.textPrimary)
+                                            .copyWith(height: 28 / 18)),
+                                  ],
+                                ]))),
                             const SizedBox(height: 24),
                             if (!two)
                               button(

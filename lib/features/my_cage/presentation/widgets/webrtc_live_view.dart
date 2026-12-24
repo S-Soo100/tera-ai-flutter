@@ -206,6 +206,7 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
       context,
       message: 'crecam_live_in_use_title'.tr(),
       detail: keepAllWords('crecam_live_in_use_body'.tr()),
+      headline: true,
       cancelLabel: 'common_cancel'.tr(),
       confirmLabel: 'crecam_live_in_use_confirm'.tr(),
     );
@@ -229,8 +230,8 @@ class _WebRtcLiveViewState extends ConsumerState<WebRtcLiveView> {
   @override
   Widget build(BuildContext context) {
     final keepOn = ref.watch(webrtcLiveControllerProvider(widget.cameraUuid)
-        .select((s) =>
-            widget.quiet ? s.phase.hasVideo : s.phase.keepsScreenOn));
+        .select(
+            (s) => widget.quiet ? s.phase.hasVideo : s.phase.keepsScreenOn));
     return KeepScreenOn(active: keepOn, child: _buildLive(context));
   }
 
@@ -426,15 +427,15 @@ class _LimitedView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Widget body = switch (limit.kind) {
-      LiveLimitKind.inUse => LiveSurfaceNotice(
-          title: 'crecam_live_in_use_surface'.tr(),
-          detail: 'crecam_live_in_use_surface_detail'.tr(),
-          actionLabel: 'crecam_live_in_use_confirm'.tr(),
+      LiveLimitKind.inUse => _InUseView(
+          titleKey: 'crecam_live_in_use_surface',
+          detailKey: 'crecam_live_in_use_surface_detail',
+          actionKey: 'crecam_live_in_use_confirm',
           onAction: onTakeover,
         ),
-      LiveLimitKind.takenOver => LiveSurfaceNotice(
-          title: 'crecam_live_taken_over'.tr(),
-          actionLabel: 'crecam_live_watch_again'.tr(),
+      LiveLimitKind.takenOver => _InUseView(
+          titleKey: 'crecam_live_taken_over',
+          actionKey: 'crecam_live_watch_again',
           onAction: onRetry,
         ),
       LiveLimitKind.cooldown ||
@@ -561,6 +562,14 @@ const _darkNoticeText = TextStyle(
     letterSpacing: -0.28,
     color: AppTheme.liveOfflineText);
 
+const _darkNoticeTitle = TextStyle(
+    fontFamily: 'Pretendard',
+    fontSize: 16,
+    height: 22.4 / 16,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.32,
+    color: AppTheme.liveSleepTitle);
+
 /// 면이 낮거나(홈 369:271) 글자가 크면 안에서 스크롤 — 버튼을 줄이지 않는다
 /// ([LiveSurfaceNotice]와 같은 문법). 넉넉하면 minHeight로 세로 가운데.
 class _DarkNoticeSurface extends StatelessWidget {
@@ -583,6 +592,48 @@ class _DarkNoticeSurface extends StatelessWidget {
                             ? constraints.maxHeight
                             : 0),
                     child: Center(child: child)))),
+      );
+}
+
+// ── 다른 기기에서 시청 중 (Figma 1582:6806) ───────────────────────────────────
+
+/// 제목 16/500 → 4 → 안내 14/500 → 24 → 버튼 175×44. 시청이 다른 기기로 넘어간
+/// 뒤(그림 없음)도 같은 모양이고 안내 줄만 없다.
+class _InUseView extends StatelessWidget {
+  const _InUseView({
+    required this.titleKey,
+    this.detailKey,
+    required this.actionKey,
+    required this.onAction,
+  });
+
+  static const surfaceKey = Key('webrtc_live_in_use');
+  static const buttonKey = Key('webrtc_live_in_use_action');
+
+  final String titleKey;
+  final String? detailKey;
+  final String actionKey;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) => _DarkNoticeSurface(
+        surfaceKey: surfaceKey,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(keepAllWords(titleKey.tr()),
+                textAlign: TextAlign.center, style: _darkNoticeTitle),
+            if (detailKey case final key?) ...[
+              const SizedBox(height: 4),
+              Text(keepAllWords(key.tr()),
+                  textAlign: TextAlign.center, style: _darkNoticeText),
+            ],
+            const SizedBox(height: 24),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _OfflineView._button(buttonKey, actionKey, onAction),
+            ]),
+          ]),
+        ),
       );
 }
 
@@ -609,12 +660,7 @@ class _SleepView extends StatelessWidget {
               size: 62, color: AppTheme.liveSleepIcon),
           const SizedBox(height: 8),
           Text('crecam_live_cooldown_title'.tr(),
-              textAlign: TextAlign.center,
-              style: _darkNoticeText.copyWith(
-                  fontSize: 16,
-                  height: 22.4 / 16,
-                  letterSpacing: -0.32,
-                  color: AppTheme.liveSleepTitle)),
+              textAlign: TextAlign.center, style: _darkNoticeTitle),
           const SizedBox(height: 4),
           Text.rich(
               wordJoinerSpan(keepAllWords('crecam_live_cooldown_body'.tr())),
@@ -622,8 +668,7 @@ class _SleepView extends StatelessWidget {
               textAlign: TextAlign.center,
               style: _darkNoticeText),
           if (remaining case final left?)
-            Text(
-                'crecam_live_cooldown_wait'.tr(args: [formatCountdown(left)]),
+            Text('crecam_live_cooldown_wait'.tr(args: [formatCountdown(left)]),
                 textAlign: TextAlign.center,
                 style: _darkNoticeText.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()]))

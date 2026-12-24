@@ -188,7 +188,8 @@ class ControlScheduleTabState extends ConsumerState<ControlScheduleTab> {
                   style: TextButton.styleFrom(
                       foregroundColor: context.glass.navSelected,
                       textStyle: managementStyle(context,
-                          size: 18, weight: FontWeight.w600)),
+                              size: 18, weight: FontWeight.w600)
+                          .copyWith(height: 28 / 18)),
                   child: Text('routine_delete_title'.tr()),
                 ),
               ),

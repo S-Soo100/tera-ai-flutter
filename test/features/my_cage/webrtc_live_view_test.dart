@@ -326,7 +326,7 @@ void main() {
 
   Finder limitButton() => find.descendant(
       of: find.byKey(WebRtcLiveView.limitActionKey),
-      matching: find.byType(OutlinedButton));
+      matching: find.byKey(const Key('webrtc_live_in_use_action')));
 
   testWidgets('다른 기기 시청 중 — 면 안내의 [이 기기로 시청]은 가져오기', (tester) async {
     final c = await _pump(
@@ -336,6 +336,12 @@ void main() {
             limit: LiveLimit(LiveLimitKind.inUse)));
     expect(find.text('crecam_live_in_use_surface'), findsOneWidget);
     expect(find.text('crecam_live_in_use_surface_detail'), findsOneWidget);
+    // Figma 1582:6825·6876·6828 — 제목 16/500, 안내 14/500, 버튼 175×44.
+    TextStyle style(String t) => tester.widget<Text>(find.text(t)).style!;
+    expect(style('crecam_live_in_use_surface').fontSize, 16);
+    expect(style('crecam_live_in_use_surface').fontWeight, FontWeight.w500);
+    expect(style('crecam_live_in_use_surface_detail').fontSize, 14);
+    expect(tester.getSize(limitButton()), const Size(175, 44));
     await tester.tap(limitButton());
     await tester.pump();
     expect(c.takeovers, 1);

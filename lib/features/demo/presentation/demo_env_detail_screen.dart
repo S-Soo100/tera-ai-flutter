@@ -131,6 +131,7 @@ class _DemoEnvDetailScreenState extends ConsumerState<DemoEnvDetailScreen> {
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 16 * -0.02,
+                  height: 1.193359375,
                   color: glass.textPrimary,
                 ),
               ),

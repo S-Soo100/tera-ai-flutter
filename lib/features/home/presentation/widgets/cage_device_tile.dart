@@ -103,6 +103,7 @@ class CageDeviceTile extends StatelessWidget {
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               letterSpacing: 16 * -0.02,
+                              height: 1.193359375,
                               color: glass.textSecondary,
                             ),
                           ),
@@ -123,6 +124,7 @@ class CageDeviceTile extends StatelessWidget {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
                                 letterSpacing: 14 * -0.02,
+                                height: 1.193359375,
                                 color: active
                                     ? glass.textSecondary
                                     : glass.textTertiary,
@@ -139,8 +141,7 @@ class CageDeviceTile extends StatelessWidget {
           ),
           if (loading)
             ControlLoadingOverlay(
-                key: loadingKey,
-                borderRadius: BorderRadius.circular(12)),
+                key: loadingKey, borderRadius: BorderRadius.circular(12)),
         ],
       ),
     );

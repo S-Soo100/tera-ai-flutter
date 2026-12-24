@@ -625,6 +625,7 @@ class _EntryCard extends StatelessWidget {
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 16 * -0.02,
+                          height: 1.193359375,
                           color: glass.textSecondary,
                         ),
                       ),
@@ -648,6 +649,7 @@ class _EntryCard extends StatelessWidget {
       fontSize: 14,
       fontWeight: FontWeight.w500,
       letterSpacing: 14 * -0.02,
+      height: 1.193359375,
       color: glass.textTertiary,
     );
     if (label case final text?) {

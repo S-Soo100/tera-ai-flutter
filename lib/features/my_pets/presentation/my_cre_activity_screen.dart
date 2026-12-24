@@ -387,6 +387,7 @@ class _Summary extends StatelessWidget {
           Text(label,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontSize: 14,
+                  height: 1.193359375,
                   fontWeight: FontWeight.w500,
                   letterSpacing: -.28,
                   color: context.glass.textTertiary)),

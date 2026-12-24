@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../core/theme/viva_colors.dart';
 import '../../../../shared/widgets/figma_icon.dart';
+import '../../../../shared/widgets/viva_modal.dart';
 import '../../../my_cage/domain/redesign_management.dart';
 import '../../../my_cage/presentation/widgets/link_confirm_screen.dart';
 import '../../../my_cage/presentation/widgets/link_flow_layout.dart';
@@ -77,22 +78,18 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
     if (state.saving || _exitDialogOpen) return;
     if (!state.saved && !state.draft.sameInput(_session.initial)) {
       _exitDialogOpen = true;
-      final discard = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-                title: Text('pet_form_discard_title'.tr()),
-                content: Text('pet_form_discard_body'.tr()),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: Text('pet_form_keep'.tr())),
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: Text('pet_form_discard'.tr()))
-                ],
-              ));
+      // 추가 중단은 Figma 1043:3870. 수정은 그림이 없어 같은 창에 기존 문구를 쓴다.
+      final adding = widget.original == null;
+      final discard = await showVivaModal(context,
+          message: adding
+              ? 'pet_form_add_discard'.tr()
+              : '${'pet_form_discard_title'.tr()}\n'
+                  '${'pet_form_discard_body'.tr()}',
+          cancelLabel: (adding ? 'pet_form_add_keep' : 'pet_form_keep').tr(),
+          confirmLabel:
+              (adding ? 'pet_form_add_stop' : 'pet_form_discard').tr());
       _exitDialogOpen = false;
-      if (discard != true || !mounted) return;
+      if (!discard || !mounted) return;
     }
     if (!mounted) return;
     ref.read(petFormProvider(_session).notifier).confirmExit();
@@ -328,9 +325,8 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
           Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
               builder: (_) => _PetRegisteredScreen(
                   links: links,
-                  onLink: pet == null
-                      ? null
-                      : (group) => persist(pet, group.id))));
+                  onLink:
+                      pet == null ? null : (group) => persist(pet, group.id))));
         } else {
           Navigator.of(context).pop();
         }

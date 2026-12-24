@@ -95,6 +95,7 @@ class CrecamDetailTopBar extends StatelessWidget {
                       // Figma 668:670 — Bold + #1E1E1E(textPrimary).
                       fontWeight: FontWeight.w700,
                       letterSpacing: 16 * -0.02,
+                      height: 1.193359375,
                       color: glass.textPrimary,
                     ),
                   ),

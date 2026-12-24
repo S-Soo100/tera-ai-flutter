@@ -173,6 +173,7 @@ class _DemoScheduleSection extends StatelessWidget {
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 16 * -0.02,
+                          height: 1.193359375,
                           color: glass.textSecondary,
                         ),
                       ),
