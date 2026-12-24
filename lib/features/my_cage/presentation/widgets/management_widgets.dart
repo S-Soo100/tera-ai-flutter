@@ -114,7 +114,8 @@ class ManagementButton extends StatelessWidget {
   final bool grey;
   final bool compact;
 
-  /// 글자 앞 24 그림(Figma restart_alt 등) — 간격 4.
+  /// 글자 앞 24 틀의 그림(Figma restart_alt) — 간격 4. 파일은 그림 크기(16×18)로
+  /// 잘려 있어 틀 안 제자리(x4 y2.75)에 원래 크기로 그린다(Figma 2619:22928).
   final String? icon;
 
   /// 비활성일 때 글자·그림 색. 기본(null)은 Figma 원본(회색 바탕에 흰 글자)
@@ -149,7 +150,10 @@ class ManagementButton extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon case final asset?) ...[
-                FigmaIcon.tinted(asset, size: 24, color: foreground),
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 2.75, 4, 3.25),
+                    child: FigmaIcon.tinted(asset,
+                        size: 18, color: foreground)),
                 const SizedBox(width: 4),
               ],
               Flexible(

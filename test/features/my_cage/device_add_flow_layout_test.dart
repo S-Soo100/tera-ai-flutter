@@ -130,6 +130,14 @@ void main() {
             matching: find.byWidgetPredicate(
                 (w) => w is FigmaIcon && w.name == 'redesign_v2/restart_alt')),
         findsOneWidget);
+    // Figma 2619:22927 — 24 틀 x149.5 y712 안에 그림 16×18(x+4, y+2.75), 글자
+    // x177.5.
+    final art = tester.getRect(find.byWidgetPredicate(
+        (w) => w is FigmaIcon && w.name == 'redesign_v2/restart_alt'));
+    expect(art.size, const Size(16, 18));
+    expect(art.left, closeTo(149.5 + 4, 1));
+    expect(art.top, 712 + 2.75);
+    expect(tester.getRect(find.text('다시 스캔')).left - art.right, 4 + 4);
     expect(find.byKey(const Key('device_add_selection_hint')), findsNothing);
     expect(find.byKey(const Key('device_add_continue')), findsNothing);
     // 제목 y122 18/600, 부제 y151, 목록 y184 행 64.
