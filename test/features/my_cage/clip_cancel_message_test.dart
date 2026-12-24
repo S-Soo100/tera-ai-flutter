@@ -5,8 +5,14 @@ import 'package:vivanaut/features/my_cage/presentation/widgets/clip_selection_fl
 /// 디자이너 피드백(2026-10-21): 작업 취소 시 N≥1이면 "영상 N/전체개 … 완료",
 /// N=0이면 "작업을 취소했습니다". (EasyLocalization 없이 키를 그대로 본다.)
 void main() {
-  test('하나도 못 했으면 작업을 취소했습니다', () {
+  test('하나도 못 받고 멈춘 다운로드는 Figma 문구(1497:11916)', () {
+    expect(ClipSelectionFlow.cancelledMessageKey(ClipBatchKind.save, 0),
+        'clip_select_download_cancelled');
+  });
+
+  test('그 밖에 하나도 못 했으면 작업을 취소했습니다', () {
     for (final kind in ClipBatchKind.values) {
+      if (kind == ClipBatchKind.save) continue;
       expect(ClipSelectionFlow.cancelledMessageKey(kind, 0),
           'clip_select_job_cancelled');
     }

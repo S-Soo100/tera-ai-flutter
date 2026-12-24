@@ -291,7 +291,7 @@ void main() {
     final icon = find.byWidgetPredicate(
         (w) => w is FigmaIcon && w.name == 'redesign_v2/check_circle');
     expect(tester.getRect(icon), const Rect.fromLTWH(164.5, 308, 64, 64));
-    expect(tester.getRect(find.text('사육장 추가완료')).top, 396);
+    expect(tester.getRect(find.text('모듈 추가완료')).top, 396);
     expect(
         tester.getRect(find.text('이어서 카메라를 추가해 주세요')).top, closeTo(425, 0.5));
     expect(rectOf(tester, const Key('device_add_continue_kind')),
