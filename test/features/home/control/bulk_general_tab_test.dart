@@ -1307,7 +1307,11 @@ void main() {
           settings: const DeviceSettings(deviceId: 'b'),
           ignoresAutoFields: true);
       await openBulk(tester, w, _mist);
-      expect(find.text('기기별 적정 습도 미만으로 내려가면 자동으로 1회 분무'), findsOneWidget);
+      expect(
+          find.text(
+              '기기별 적정 습도 미만으로 내려가면 자동으로 1회 분무'
+              '. 최근 24 시간 기준 최대 6회 (분무 시간 6초 고정)'),
+          findsOneWidget);
       await _tap(tester, find.byKey(AutoEnvToggle.rowKey));
       await _finish(tester);
       expect(find.text("'B 사육장' 자동 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요"),
@@ -1366,11 +1370,11 @@ void main() {
       await drainBulk(tester);
     });
 
-    testWidgets('2481:5952 분무 — 높이 366', (tester) async {
+    testWidgets('2481:8881 분무(자동 분무 설명 두 줄) — 높이 383', (tester) async {
       final w = BulkWorld(['a', 'b'])..autoEnv = true;
       await openBulk(tester, w, _mist);
       expect(tester.getSize(find.byKey(DeviceSheetKeys.surface)).height,
-          closeTo(366, 1));
+          closeTo(383, 1));
       expect(at(tester, find.byType(DeviceSheetCta)),
           const Rect.fromLTWH(24, 184, 345, 44));
       await drainBulk(tester);

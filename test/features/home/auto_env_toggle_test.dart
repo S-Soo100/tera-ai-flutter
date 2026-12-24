@@ -249,7 +249,11 @@ void main() {
           settings: const DeviceSettings(
               deviceId: 'd', targetHumidMin: 45, targetHumidMax: 80));
       expect(find.text('자동 분무'), findsOneWidget);
-      expect(find.text('습도가 45% 미만으로 내려가면 자동으로 1회 분무'), findsOneWidget);
+      expect(
+          find.text(
+              '습도가 45% 미만으로 내려가면 자동으로 1회 분무'
+              '. 최근 24 시간 기준 최대 6회 (분무 시간 6초 고정)'),
+          findsOneWidget);
     });
 
     testWidgets('환기 배치 — 칩 아래 24 → 1px 선 → 20 → 자동 환기 줄', (t) async {
