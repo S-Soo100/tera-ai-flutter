@@ -326,7 +326,8 @@ class _RecFeedback extends ControlFeedback {
 
   @override
   VoidCallback show(String text,
-      {String? actionLabel,
+      {String? detail,
+      String? actionLabel,
       VoidCallback? onAction,
       Duration duration = const Duration(seconds: 4)}) {
     shown.add(text);

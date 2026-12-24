@@ -1079,6 +1079,7 @@
   "home_sheet_save_schedule": "예약 저장",
   "home_mist_start_once": "1회 분사 시작",
   "home_mist_pending": "잠시 후 분무가 실행됩니다",
+  "home_mist_pending_seconds": "{}초",
   "home_mist_undo": "실행 취소",
   "home_mist_done_toast": "분무가 실행되었습니다",
   "home_mist_cancelled_toast": "분무 실행을 취소했습니다",

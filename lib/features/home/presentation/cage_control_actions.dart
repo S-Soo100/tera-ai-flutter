@@ -130,10 +130,7 @@ Future<ControlOutcome> sendCageCommandQuiet(
   String? sourceId,
 }) async {
   final r = await dispatchCageCommand(container, deviceId, action,
-      device: device,
-      expectOn: expectOn,
-      payload: payload,
-      sourceId: sourceId);
+      device: device, expectOn: expectOn, payload: payload, sourceId: sourceId);
   if (r.command case final command?) {
     unawaited(_afterConfirm(container, command).catchError((Object e) {
       debugPrint('[cage-control] after-confirm skipped: $e');
@@ -646,6 +643,8 @@ Future<bool> awaitMistUndo(
     if (!done.isCompleted) done.complete(false);
   });
   final close = feedback.show('home_mist_pending'.tr(),
+      detail: 'home_mist_pending_seconds'
+          .tr(args: ['${kMistUndoWindow.inSeconds}']),
       actionLabel: 'home_mist_undo'.tr(),
       duration: kMistUndoWindow, onAction: () {
     if (!done.isCompleted) done.complete(true);
