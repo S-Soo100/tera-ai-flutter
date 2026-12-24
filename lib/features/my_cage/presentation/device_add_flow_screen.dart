@@ -195,7 +195,7 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
               failureText: (e) => e is ManagementFailure
                   ? e.key.tr()
                   : 'management_save_failed'.tr(),
-              onPrimary: () async {
+              onPrimary: (_) async {
                 final repo = ref.read(redesignGroupRepositoryProvider);
                 final lcdSync = ref.read(lcdNameSyncProvider);
                 if (repo == null) {
@@ -946,22 +946,39 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     final hubNew = isNew(PairTargetKind.camera) &&
         state.resultOf(PairTargetKind.camera)!.candidate.isHub;
     final hubDone = confirmed == 1 && (hubNew || state.groupId != null);
-    final titleKey = confirmed == 2
-        ? (hubNew ? 'device_add_hub_device_done' : 'device_add_both_done')
-        : hubDone
-            ? 'device_add_hub_done'
-            : confirmed == 1
-                ? (isNew(PairTargetKind.device)
-                    ? 'device_add_device_done'
-                    : 'device_add_camera_done')
-                : 'device_add_results';
+    final canAddPet = (confirmed == 2 && !state.groupError) ||
+        hubDone ||
+        (_joinedGroupId != null && !_joinedGroupHasPet);
+    // Figma 2619:22995(2026-12-24) — [도마뱀 등록하기]만 남은 완료 화면. 실패·
+    // 대기·묶기 실패나 Wi-Fi만 바꾼 기기가 섞이면 아래의 종류별 제목을 쓴다.
+    final allDone = canAddPet &&
+        !state.groupError &&
+        state.results.values
+            .every((r) => r.outcome == DeviceAddOutcome.registered);
+    final titleKey = allDone
+        ? 'device_add_all_done'
+        : confirmed == 2
+            ? (hubNew ? 'device_add_hub_device_done' : 'device_add_both_done')
+            : hubDone
+                ? 'device_add_hub_done'
+                : confirmed == 1
+                    ? (isNew(PairTargetKind.device)
+                        ? 'device_add_device_done'
+                        : 'device_add_camera_done')
+                    : 'device_add_results';
     final topBar = state.results.values.any((r) => !_succeeded(r));
     final body = [
       // Figma 982:3643 — 체크 64 y308(상단바 없음: 62+16+230), 제목 y396(+24),
-      // 부제 y425(+8). 작은 화면은 비율로 줄인다.
+      // 부제 y425(+8). 완료 화면(2619:22995)은 체크 y298·제목 y386(+220).
+      // 작은 화면은 비율로 줄인다.
       SizedBox(
           height: math.min(
-              topBar ? 186 : 230, MediaQuery.sizeOf(context).height * 0.27)),
+              allDone
+                  ? 220
+                  : topBar
+                      ? 186
+                      : 230,
+              MediaQuery.sizeOf(context).height * 0.27)),
       Center(
           child: FigmaIcon.tinted(
               confirmed > 0
@@ -984,18 +1001,13 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
       // 뜨면 모순된다(2026-09-22).
       if (!retry && !pending && !updated && confirmed > 0 && !state.groupError)
         Text(
-            (hubDone
-                    // "한 그룹에 묶었어요"는 실제로 묶였을 때만.
-                    ? (state.groupId != null
-                        ? 'device_add_hub_done_subtitle'
-                        : 'device_add_done_subtitle')
-                    : _joinedGroupId != null && _joinedGroupHasPet
+            (allDone
+                    ? 'device_add_done_subtitle'
+                    : _joinedGroupId != null
                         ? 'device_add_joined_subtitle'
-                        : confirmed == 2 || _joinedGroupId != null
-                            ? 'device_add_done_subtitle'
-                            : isNew(PairTargetKind.device)
-                                ? 'device_add_continue_camera_subtitle'
-                                : 'device_add_continue_device_subtitle')
+                        : isNew(PairTargetKind.device)
+                            ? 'device_add_continue_camera_subtitle'
+                            : 'device_add_continue_device_subtitle')
                 .tr(),
             textAlign: TextAlign.center,
             style: managementStyle(context, color: context.glass.bodySecondary)
@@ -1061,9 +1073,7 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
                     : 'device_add_continue_device')
                 .tr(),
             onPressed: state.busy ? null : controller.continueAdding),
-      if ((confirmed == 2 && !state.groupError) ||
-          hubDone ||
-          (_joinedGroupId != null && !_joinedGroupHasPet))
+      if (canAddPet)
         ManagementButton(
             key: const Key('device_add_pet'),
             label: 'device_add_pet'.tr(),
@@ -1461,9 +1471,14 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
     context.go('/home');
   }
 
-  /// 기기 종류 표시 — 허브는 "허브모듈"(새 등록 기본 이름 접두와 같은 키).
-  String _kindLabel(DeviceAddCandidate candidate) =>
-      deviceAddNamePrefixKey(candidate).tr();
+  /// 기기 종류 이름표(Figma 2619:22925, 2026-12-24) — 통합 모듈·사육 모듈·크레캠.
+  /// 새로 등록하는 기기의 기본 이름 접두([deviceAddNamePrefixKey])와는 다르다.
+  String _kindLabel(DeviceAddCandidate candidate) => (candidate.isHub
+          ? 'home_card_kind_integrated'
+          : candidate.kind == PairTargetKind.device
+              ? 'home_card_kind_cage_only'
+              : 'home_card_kind_cam_only')
+      .tr();
 }
 
 class _PairingProgress extends StatefulWidget {

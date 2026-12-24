@@ -971,7 +971,7 @@ void main() {
               rows: rows,
               primaryLabel: primary,
               secondaryLabel: secondary,
-              onPrimary: () async {})));
+              onPrimary: (_) async {})));
       await capture(tester, boundary, name);
     }
     debugDisableShadows = true;

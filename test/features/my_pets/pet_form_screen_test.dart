@@ -231,6 +231,44 @@ void main() {
     expect(pet.birthDate, DateTime(2026, 1, 12));
   });
 
+  // Figma 2619:23018·23028·23038(2026-12-24) — 선택 칸 빨강, 바깥 모서리 12, 앞의
+  // 두 칸 오른쪽에 선 1(선택 여부와 무관).
+  testWidgets('성별 — 선택 칸은 #C00306, 바깥 모서리 12, 칸 사이 선', (tester) async {
+    await _pump(tester);
+    Finder cell(String label) => find
+        .ancestor(of: find.text(label), matching: find.byType(Container))
+        .first;
+    BoxDecoration decoration(String label) =>
+        tester.widget<Container>(cell(label)).decoration! as BoxDecoration;
+    const labels = ['수컷', '암컷', '미구분'];
+    await tester.ensureVisible(find.text('수컷'));
+    await tester.pumpAndSettle();
+    final clip = tester.widget<ClipRRect>(find
+        .ancestor(of: find.text('수컷'), matching: find.byType(ClipRRect))
+        .first);
+    expect(clip.borderRadius, BorderRadius.circular(12));
+    for (final selected in labels) {
+      await tester.tap(find.text(selected));
+      await tester.pumpAndSettle();
+      for (final label in labels) {
+        final on = label == selected;
+        expect(decoration(label).color,
+            on ? const Color(0xFFC00306) : const Color(0xFFF4F4F4),
+            reason: '$selected 선택 → $label');
+        expect(tester.widget<Text>(find.text(label)).style!.color,
+            on ? const Color(0xFFFAFAFA) : const Color(0xFF3C3C3C));
+        final border = decoration(label).border as Border?;
+        if (label == '미구분') {
+          expect(border, isNull);
+        } else {
+          expect(border!.right.color, const Color(0xFFE3E3E3));
+          expect(border.right.width, 1);
+        }
+        expect(tester.getSize(cell(label)).height, 40);
+      }
+    }
+  });
+
   testWidgets('weight unit stays display-only and decimal precision is saved',
       (tester) async {
     Pet? saved;

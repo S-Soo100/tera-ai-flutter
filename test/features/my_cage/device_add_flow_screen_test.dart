@@ -545,7 +545,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('네트워크 변경'), findsOneWidget);
       expect(find.text('추가할 기기 선택'), findsOneWidget);
-      expect(find.text('사육장 모듈 전원을 켜고 스마트폰 가까이 대어 주세요'), findsOneWidget);
+      expect(find.text('모듈 전원을 켜고 스마트폰 가까이 대어 주세요'), findsOneWidget);
       expect(find.text('사육장 3 찾기'), findsNothing);
       expect(find.byKey(const Key('device_wifi_matched_physical-a')),
           findsNothing);
@@ -1118,6 +1118,17 @@ void main() {
     }
   });
 
+  // Figma 2619:28567 / 2619:28614(2026-12-24) — 홈·카메라 빈 화면.
+  test('빈 화면 문구는 "기기를 추가하고"로 시작한다', () {
+    final Object? raw =
+        jsonDecode(File('assets/l10n/ko.json').readAsStringSync());
+    final strings = raw! as Map<String, Object?>;
+    expect(strings['redesign_empty_enclosure'], '기기를 추가하고\n온습도를 원격으로 관리하세요');
+    expect(strings['redesign_empty_camera'],
+        '기기를 추가하고\n밤 사이의 하이라이트 영상을 받아보세요');
+    expect(strings.containsKey('device_add_hub_done_subtitle'), isFalse);
+  });
+
   // 허브(2026-11-30): 카메라 하나만 등록됐어도 Route가 짝 사육장과 함께 새
   // 그룹으로 묶었으면(groupId) 허브 완료 화면 — 이어 추가·기존 연결 대신 도마뱀.
   Future<Controller> pumpFlow(WidgetTester tester, DeviceAddState initial,
@@ -1172,8 +1183,9 @@ void main() {
             groupSettled: true,
             results: {'physical-b': cameraRegistered}));
     expect(tester.takeException(), isNull);
-    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
-    expect(find.text('device_add_hub_done_subtitle'.tr()), findsOneWidget);
+    expect(find.text('기기 추가 완료'), findsOneWidget);
+    expect(find.text('이 사육 환경에서 지낼 도마뱀을 등록해 주세요'), findsOneWidget);
+    expect(find.text('device_add_hub_done'.tr()), findsNothing);
     expect(find.text('device_add_camera_done'.tr()), findsNothing);
     expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
@@ -1201,7 +1213,7 @@ void main() {
           of: find.byKey(Key('device_add_candidate_$physicalId')),
           matching: find.byType(ManagementItemIcon)));
 
-  testWidgets('스캔 목록 — 허브 줄은 허브모듈, 일반 카메라 줄은 그대로', (tester) async {
+  testWidgets('스캔 목록 — 종류 이름표는 통합 모듈·크레캠·사육 모듈', (tester) async {
     await pumpFlow(tester,
         const DeviceAddState(candidates: [hubCandidate, camera, device]));
     expect(tester.takeException(), isNull);
@@ -1209,10 +1221,16 @@ void main() {
         find.byKey(Key('device_add_candidate_${hubCandidate.physicalId}'));
     final cameraRow =
         find.byKey(Key('device_add_candidate_${camera.physicalId}'));
-    expect(find.descendant(of: hubRow, matching: find.text('허브모듈')),
+    expect(find.descendant(of: hubRow, matching: find.text('통합 모듈')),
         findsOneWidget);
     expect(iconIn(tester, hubCandidate.physicalId).hub, isTrue);
-    expect(find.descendant(of: cameraRow, matching: find.text('카메라')),
+    expect(find.descendant(of: cameraRow, matching: find.text('크레캠')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find
+                .byKey(Key('device_add_candidate_${device.physicalId}')),
+            matching: find.text('사육 모듈')),
         findsOneWidget);
     expect(iconIn(tester, camera.physicalId).hub, isFalse);
     expect(iconIn(tester, camera.physicalId).kind, ManagementKind.camera);
@@ -1221,8 +1239,8 @@ void main() {
     await tester.pump();
   });
 
-  // 자동 묶기가 실패해(groupId 없음) 혼자 남은 허브도 허브모듈 완료 화면이다 —
-  // 제목·[사육장 추가하기] 숨김은 후보 기준, "한 그룹에 묶었어요"만 groupId 기준.
+  // 짝 사육장이 아직 안 보여(groupId 없음) 혼자 남은 허브도 완료 화면이다 —
+  // [사육장 추가하기] 숨김은 후보(BLE 이름) 기준.
   testWidgets('허브 결과 — 묶기 실패해도 사육장 추가하기 없음', (tester) async {
     await pumpFlow(
         tester,
@@ -1232,8 +1250,8 @@ void main() {
             groupSettled: true,
             results: {'physical-h': hubRegistered}));
     expect(tester.takeException(), isNull);
-    expect(find.text('허브모듈을 등록했어요'), findsOneWidget);
-    expect(find.text('device_add_hub_done_subtitle'.tr()), findsNothing);
+    expect(find.text('기기 추가 완료'), findsOneWidget);
+    expect(find.text('허브모듈을 등록했어요'), findsNothing);
     expect(find.text('device_add_continue_device_subtitle'.tr()), findsNothing);
     expect(find.text('device_add_done_subtitle'.tr()), findsOneWidget);
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
@@ -1243,7 +1261,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('허브 결과 — 묶였으면 한 그룹 부제', (tester) async {
+  testWidgets('허브 결과 — 묶였어도 같은 완료 화면', (tester) async {
     await pumpFlow(
         tester,
         const DeviceAddState(
@@ -1252,8 +1270,8 @@ void main() {
             groupId: 'g-hub',
             groupSettled: true,
             results: {'physical-h': hubRegistered}));
-    expect(find.text('허브모듈을 등록했어요'), findsOneWidget);
-    expect(find.text('device_add_hub_done_subtitle'.tr()), findsOneWidget);
+    expect(find.text('기기 추가 완료'), findsOneWidget);
+    expect(find.text('이 사육 환경에서 지낼 도마뱀을 등록해 주세요'), findsOneWidget);
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
     expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -1277,13 +1295,14 @@ void main() {
                   registeredName: '사육장 9',
                   wifiConnected: true),
             }));
-    expect(find.text('허브모듈, 사육장 추가완료'), findsOneWidget);
+    expect(find.text('기기 추가 완료'), findsOneWidget);
+    expect(find.text('허브모듈, 사육장 추가완료'), findsNothing);
     expect(find.text('device_add_both_done'.tr()), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
 
-  testWidgets('허브 결과 줄은 허브모듈로 적는다', (tester) async {
+  testWidgets('허브 결과 줄은 통합 모듈로 적는다', (tester) async {
     await pumpFlow(
         tester,
         const DeviceAddState(
@@ -1297,11 +1316,85 @@ void main() {
                   registeredName: '허브모듈 1',
                   wifiConnected: true),
             }));
-    expect(find.textContaining('허브모듈 · '), findsOneWidget);
-    expect(find.textContaining('카메라 · '), findsNothing);
+    expect(find.textContaining('통합 모듈 · '), findsOneWidget);
+    expect(find.textContaining('크레캠 · '), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
+
+  // 하나라도 끝나지 않았으면 "기기 추가 완료"라고 하지 않는다(2026-12-24).
+  const deviceRegistered = DeviceAddResult(
+      candidate: device,
+      outcome: DeviceAddOutcome.registered,
+      registeredId: 'd9',
+      registeredName: '사육장 9',
+      wifiConnected: true);
+  for (final (name, titleKey, state) in [
+    (
+      '허브 성공 + 사육장 실패',
+      'device_add_hub_done',
+      const DeviceAddState(groupId: 'g-hub', results: {
+        'physical-h': hubRegistered,
+        'physical-a': DeviceAddResult(
+            candidate: device, outcome: DeviceAddOutcome.failed),
+      })
+    ),
+    (
+      '허브 성공 + 사육장 등록 대기',
+      'device_add_hub_done',
+      const DeviceAddState(groupId: 'g-hub', results: {
+        'physical-h': hubRegistered,
+        'physical-a': DeviceAddResult(
+            candidate: device,
+            outcome: DeviceAddOutcome.registrationPending,
+            wifiConnected: true),
+      })
+    ),
+    (
+      '허브 성공 + 사육장 Wi-Fi만 변경',
+      'device_add_hub_done',
+      const DeviceAddState(groupId: 'g-hub', results: {
+        'physical-h': hubRegistered,
+        'physical-a': DeviceAddResult(
+            candidate: device,
+            outcome: DeviceAddOutcome.wifiUpdated,
+            reconnect: CameraReconnect.online),
+      })
+    ),
+    (
+      '사육장 + 카메라 묶기 실패',
+      'device_add_both_done',
+      const DeviceAddState(groupError: true, results: {
+        'physical-a': deviceRegistered,
+        'physical-b': cameraRegistered,
+      })
+    ),
+    (
+      '허브 + 사육장 묶기 실패',
+      'device_add_hub_device_done',
+      const DeviceAddState(groupError: true, results: {
+        'physical-a': deviceRegistered,
+        'physical-h': hubRegistered,
+      })
+    ),
+    (
+      '사육장 하나',
+      'device_add_device_done',
+      const DeviceAddState(results: {'physical-a': deviceRegistered})
+    ),
+  ]) {
+    testWidgets('결과 제목 유지 — $name', (tester) async {
+      await pumpFlow(
+          tester,
+          state.copyWith(
+              step: DeviceAddStep.results, ssid: 'home', groupSettled: true));
+      expect(tester.takeException(), isNull);
+      expect(find.text('기기 추가 완료'), findsNothing);
+      expect(find.text(titleKey.tr()), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+  }
 
   testWidgets('카메라 단독(묶이지 않음) 결과는 지금처럼 이어 추가', (tester) async {
     await pumpFlow(

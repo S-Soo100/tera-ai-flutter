@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
@@ -7,12 +8,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vivanaut/core/theme/app_theme.dart';
+import 'package:vivanaut/features/home/domain/enclosure_set.dart';
+import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
+import 'package:vivanaut/features/my_cage/domain/enclosure.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
+import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
+import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/management_widgets.dart';
 import 'package:vivanaut/features/my_pets/data/pet_repository.dart';
 import 'package:vivanaut/features/my_pets/domain/pet.dart';
 import 'package:vivanaut/features/my_pets/domain/pet_form_state.dart';
 import 'package:vivanaut/features/my_pets/presentation/my_pets_providers.dart';
+import 'package:vivanaut/features/my_pets/presentation/pet_add_screen.dart';
+import 'package:vivanaut/features/my_pets/presentation/pet_form_providers.dart';
+import 'package:vivanaut/features/my_pets/presentation/pet_form_route.dart';
 import 'package:vivanaut/features/my_pets/presentation/widgets/pet_form_screen.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
 
@@ -37,7 +46,8 @@ const _groups = [
   PetFormGroupOption(id: 'g2', name: '도도도의 집', number: 2, hasDevice: true),
 ];
 
-/// Figma 1043:3649(그룹 선택) / 1035:2735(등록 완료) 실측 좌표.
+/// Figma 1043:3649(그룹 선택) / 2619:23431(등록 완료) / 2619:23048(기기 한 대) /
+/// 2619:23317(기기 여러 대) 실측 좌표.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -51,9 +61,27 @@ void main() {
   });
 
   final saved = <(Pet, String?)>[];
+
+  /// 다음 배정(그룹 있는 저장)이 실패할 횟수.
+  var linkFailures = 0;
+
+  /// 있으면 배정이 이것을 기다린다 — 저장 중 연속 누름 확인용.
+  Completer<void>? linkGate;
+  Future<void> persist(Pet pet, String? group) async {
+    saved.add((pet, group));
+    if (group == null) return;
+    await linkGate?.future;
+    if (linkFailures > 0) {
+      linkFailures--;
+      throw const PetFormValidationException('management_save_failed');
+    }
+  }
+
   Future<void> pump(WidgetTester tester,
       {List<PetFormGroupOption> groups = _groups}) async {
     saved.clear();
+    linkFailures = 0;
+    linkGate = null;
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -83,7 +111,7 @@ void main() {
                             body: TextButton(
                                 onPressed: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
-                                        builder: (_) => PetFormScreen(groups: groups, onSave: (pet, group) async => saved.add((pet, group))))),
+                                        builder: (_) => PetFormScreen(groups: groups, onSave: persist))),
                                 child: const Text('open')))))))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
@@ -160,7 +188,10 @@ void main() {
 
   testWidgets('new pet save shows the completion screen, edit just closes',
       (tester) async {
-    await pump(tester);
+    // 기기가 든 그룹이 없다 — 그룹 없는 기기는 후보에 넣지 않는다(2026-12-24 결정).
+    await pump(tester, groups: const [
+      PetFormGroupOption(id: 'g1', name: '빈 집', number: 1),
+    ]);
     await tester.enterText(find.byKey(const ValueKey('pet-form-name')), '도도');
     await tester.tap(find.byKey(const ValueKey('pet-form-species')));
     await tester.pumpAndSettle();
@@ -172,9 +203,13 @@ void main() {
     expect(find.byType(PetFormScreen), findsNothing);
     final icon = find.byWidgetPredicate(
         (w) => w is FigmaIcon && w.name == 'redesign_v2/check_circle');
-    expect(tester.getRect(icon), const Rect.fromLTWH(164.5, 308, 64, 64));
-    expect(tester.getRect(find.text('도마뱀 추가 완료')).top, 396);
-    expect(tester.getRect(find.text('이어서 사육장과 카메라를 추가해 주세요')).top, 425);
+    // Figma 2619:23431 — 체크 y298, 제목 y386, 부제 y415.
+    final iconRect = tester.getRect(icon);
+    expect((iconRect.left, iconRect.size), (164.5, const Size(64, 64)));
+    expect(iconRect.top, closeTo(298, 0.5));
+    expect(tester.getRect(find.text('도마뱀 추가 완료')).top, closeTo(386, 0.5));
+    expect(
+        tester.getRect(find.text('이어서 기기를 추가해 주세요')).top, closeTo(415, 0.5));
     expect(tester.getRect(find.byKey(const ValueKey('pet-form-done-devices'))),
         const Rect.fromLTWH(12, 696, 369, 56));
     expect(
@@ -215,33 +250,273 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('기기가 있는 그룹이 하나면 등록 뒤 연결 카드(994:13307) — 좌표·배정', (tester) async {
+  Finder checkBox(String name) => find.byWidgetPredicate(
+      (w) => w is FigmaIcon && w.name.startsWith('redesign_v2/$name'));
+  final confirm = find.byKey(const ValueKey('pet-form-link-confirm'));
+  VoidCallback? confirmAction(WidgetTester tester) => tester
+      .widget<FilledButton>(
+          find.descendant(of: confirm, matching: find.byType(FilledButton)))
+      .onPressed;
+
+  testWidgets('기기가 한 대면 등록 뒤 연결 확인(2619:23048) — 좌표·배정', (tester) async {
     await pump(tester, groups: singleGroup);
     await register(tester);
     expect(saved.length, 1);
     expect(find.byKey(const ValueKey('pet-form-done-devices')), findsNothing);
-    expect(tester.getRect(find.text('도마뱀과 기기를 연결합니다')).top, 266);
+    expect(tester.getRect(find.text('도마뱀과 기기를 연결합니다')).top,
+        closeTo(298, 0.5));
     expect(tester.getRect(find.text('도마뱀의 활동 리포트를 받아볼수 있어요')).top,
-        closeTo(295, 0.5));
-    final device = tester.getRect(find.text('사육장'));
-    expect(device.left, 88);
-    expect(device.top, closeTo(360.5, 0.5));
-    expect(tester.getRect(find.text('viva-iot-ㅁㅁㅁㅁ')).right, 353);
-    expect(tester.getRect(find.text('카메라')).top, closeTo(424.5, 0.5));
+        closeTo(327, 0.5));
+    // 따로 산 사육장 + 카메라도 "통합 모듈" 한 줄(P3), 이름은 사육장 것(P4).
+    final label = tester.getRect(find.text('통합 모듈'));
+    expect(label.left, 88);
+    expect(label.top, closeTo(392.5, 0.5));
+    final name = find.text('viva-iot-ㅁㅁㅁㅁ');
+    expect(tester.getRect(name).right, 353);
+    expect(tester.widget<Text>(name).style!.color, const Color(0xFF1E1E1E));
+    expect(find.text('FB2_P4_CAM-ㅁㅁㅁㅁ'), findsNothing);
+    expect(find.text('사육장'), findsNothing);
+    expect(find.text('카메라'), findsNothing);
     final circles = find.byWidgetPredicate(
         (w) => w is Container && w.constraints?.maxWidth == 36);
-    expect(tester.getRect(circles.first), const Rect.fromLTWH(40, 352, 36, 36));
-    expect(tester.getRect(find.byKey(const ValueKey('pet-form-link-confirm'))),
-        const Rect.fromLTWH(12, 696, 369, 56));
+    final circle = tester.getRect(circles);
+    expect((circle.left, circle.size), (40, const Size(36, 36)));
+    expect(circle.top, closeTo(384, 0.5));
+    expect(checkBox('check_box'), findsNothing);
+    expect(find.text('이 기기와 연결하기'), findsOneWidget);
+    expect(tester.getRect(confirm), const Rect.fromLTWH(12, 696, 369, 56));
     expect(
         tester.getRect(find.byKey(const ValueKey('pet-form-done-later'))).top,
         752);
-    await tester.tap(find.byKey(const ValueKey('pet-form-link-confirm')));
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(saved.length, 2);
     expect(saved[1].$2, 'g1');
     expect(find.text('open'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  // 기기 여러 대(새 화면 2619:23317).
+  const manyGroups = [
+    PetFormGroupOption(
+        id: 'g1',
+        name: '마뱀이네 집',
+        number: 1,
+        hasDevice: true,
+        hasCamera: true,
+        hasHub: true,
+        deviceName: '허브 사육장',
+        cameraName: '허브 카메라',
+        hubName: 'viva-iot-1234'),
+    PetFormGroupOption(id: 'empty', name: '빈 집', number: 2),
+    PetFormGroupOption(
+        id: 'g3',
+        name: '도도도의 집',
+        number: 3,
+        hasDevice: true,
+        deviceName: 'viva-iot-1235'),
+  ];
+  Finder row(int index) => find.byKey(ValueKey('link-confirm-row-$index'));
+
+  testWidgets('기기가 여러 대면 고르는 화면 — 좌표·선', (tester) async {
+    await pump(tester, groups: manyGroups);
+    await register(tester);
+    expect(saved.length, 1);
+    final title = find.text('도마뱀과 어떤 기기를 연결할까요?');
+    expect(tester.getRect(title).top, closeTo(266, 0.5));
+    expect(tester.getRect(find.text('도마뱀의 활동 리포트를 받아볼수 있어요')).top,
+        closeTo(295, 0.5));
+    // 기기 없는 그룹은 줄이 없다.
+    expect(row(2), findsNothing);
+    for (final (index, label, name) in [
+      (0, '통합 모듈', 'viva-iot-1234'),
+      (1, '사육 모듈', 'viva-iot-1235'),
+    ]) {
+      final top = 338.0 + 64 * index;
+      final rect = tester.getRect(row(index));
+      expect((rect.left, rect.size), (24, const Size(345, 64)));
+      expect(rect.top, closeTo(top, 0.5));
+      final labelRect = tester.getRect(
+          find.descendant(of: row(index), matching: find.text(label)));
+      expect(labelRect.left, 88);
+      expect(labelRect.top, closeTo(top + 22.25, 0.8));
+      expect(
+          tester
+              .getRect(
+                  find.descendant(of: row(index), matching: find.text(name)))
+              .right,
+          321);
+      final check = tester.getRect(find.descendant(
+          of: row(index), matching: checkBox('check_box_outline_blank')));
+      expect((check.left, check.size), (329, const Size(24, 24)));
+      expect(check.top, closeTo(top + 19.75, 0.5));
+    }
+    // 선은 첫 줄 아래에만 — #E3E3E3 1.
+    BoxDecoration decoration(int index) => tester
+        .widget<Container>(find
+            .descendant(of: row(index), matching: find.byType(Container))
+            .first)
+        .decoration! as BoxDecoration;
+    final border = decoration(0).border! as Border;
+    expect(border.bottom.color, const Color(0xFFE3E3E3));
+    expect(border.bottom.width, 1);
+    expect(decoration(0).color, const Color(0xFFF4F4F4));
+    expect(decoration(1).border, isNull);
+    expect(tester.getRect(confirm), const Rect.fromLTWH(12, 696, 369, 56));
+    expect(confirmAction(tester), isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('여러 대 — 하나만 고르고, 연달아 눌러도 그 그룹으로 1회 저장', (tester) async {
+    await pump(tester, groups: manyGroups);
+    await register(tester);
+    await tester.tap(row(0));
+    await tester.pump();
+    expect(confirmAction(tester), isNotNull);
+    await tester.tap(row(1));
+    await tester.pump();
+    expect(checkBox('check_box_300'), findsOneWidget);
+    expect(
+        find.descendant(of: row(1), matching: checkBox('check_box_300')),
+        findsOneWidget);
+
+    linkGate = Completer<void>();
+    await tester.tap(confirm);
+    await tester.tap(confirm, warnIfMissed: false);
+    await tester.pump();
+    expect(confirmAction(tester), isNull);
+    // 저장 중에는 다른 줄로 바꿀 수 없다.
+    await tester.tap(row(0), warnIfMissed: false);
+    await tester.tap(confirm, warnIfMissed: false);
+    await tester.pump();
+    linkGate!.complete();
+    await tester.pumpAndSettle();
+    expect(saved.length, 2);
+    expect(saved[1].$2, 'g3');
+    expect(saved[1].$1.id, saved[0].$1.id);
+    expect(find.text('open'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('여러 대 — 나중에 하기는 배정하지 않는다', (tester) async {
+    await pump(tester, groups: manyGroups);
+    await register(tester);
+    await tester.tap(row(0));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pet-form-done-later')));
+    await tester.pumpAndSettle();
+    expect(saved.length, 1);
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('여러 대 — 실패하면 안내하고 남아 있어 다시 누를 수 있다', (tester) async {
+    await pump(tester, groups: manyGroups);
+    await register(tester);
+    await tester.tap(row(1));
+    await tester.pump();
+    linkFailures = 1;
+    await tester.tap(confirm);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('도마뱀과 어떤 기기를 연결할까요?'), findsOneWidget);
+    expect(find.descendant(of: row(1), matching: checkBox('check_box_300')),
+        findsOneWidget);
+    expect(confirmAction(tester), isNotNull);
+    // 안내(스낵바)가 버튼을 덮는 동안을 지나 다시 누른다.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(saved.map((s) => s.$2), [null, 'g3', 'g3']);
+    expect(find.text('open'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('기기 이름이 길어도 이름표와 체크 칸이 밀리지 않는다', (tester) async {
+    const long = '아주아주아주아주 긴 이름을 붙인 우리집 거실 사육장 기기 이름';
+    await pump(tester, groups: const [
+      PetFormGroupOption(
+          id: 'g1', name: 'a', hasDevice: true, deviceName: long),
+      PetFormGroupOption(id: 'g2', name: 'b', hasCamera: true, cameraName: long),
+    ]);
+    await register(tester);
+    for (final (index, label) in [(0, '사육 모듈'), (1, '크레캠')]) {
+      expect(
+          tester
+              .getRect(
+                  find.descendant(of: row(index), matching: find.text(label)))
+              .left,
+          88);
+      expect(
+          tester
+              .getRect(find.descendant(
+                  of: row(index), matching: checkBox('check_box')))
+              .left,
+          329);
+      final name = tester.getRect(
+          find.descendant(of: row(index), matching: find.text(long)));
+      expect(name.right, 321);
+      expect(name.height, lessThan(24));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  // 그룹 없이 하나만 등록한 사육 모듈·크레캠은 후보가 아니다(2026-12-24 결정).
+  testWidgets('그룹 없는 기기는 연결 후보에 넣지 않는다', (tester) async {
+    final home =
+        Enclosure(id: 'g', name: '빈 집', createdAt: DateTime.utc(2026));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          petListProvider.overrideWith((ref) => PetListNotifier(_Pets(), null)),
+          enclosuresProvider.overrideWith((ref) async => [home]),
+          enclosureSetsProvider.overrideWith((ref) async => [
+                EnclosureSet(
+                    enclosure: home, device: null, camera: null, pet: null)
+              ]),
+          managementInventoryProvider.overrideWith((ref) async =>
+              ManagementInventory(groups: const [
+                ManagementGroup(id: 'g', name: '빈 집')
+              ], items: const [
+                ManagementItem(
+                    key: ManagementKey(kind: ManagementKind.device, id: 'd'),
+                    name: '사육장 1'),
+                ManagementItem(
+                    key: ManagementKey(kind: ManagementKind.camera, id: 'c'),
+                    name: '카메라 1'),
+              ])),
+          petProfileAndGroupSaveProvider.overrideWithValue((_, __) async {}),
+        ],
+        child: MaterialApp(
+            theme: AppTheme.light, home: const PetFormRoute())));
+    await tester.pumpAndSettle();
+    final groups = tester.widget<PetAddScreen>(find.byType(PetAddScreen)).groups;
+    expect(groups.map((g) => g.id), ['g']);
+    expect(groups.where((g) => g.hasDevice || g.hasCamera), isEmpty);
+  });
+
+  test('연결 줄의 종류·그림·이름', () {
+    PetFormGroupOption option(
+            {bool device = false, bool camera = false, bool hub = false}) =>
+        PetFormGroupOption(
+            id: 'g',
+            name: '집',
+            hasDevice: device,
+            hasCamera: camera,
+            hasHub: hub,
+            deviceName: device ? '사육장 1' : null,
+            cameraName: camera ? '카메라 1' : null,
+            hubName: hub ? '허브모듈 1' : null);
+    (String, String, String?) of(PetFormGroupOption o) =>
+        (o.kindLabelKey, o.kindIcon, o.linkName);
+    expect(of(option(device: true, camera: true, hub: true)),
+        ('home_card_kind_integrated', kHubModuleGlyph, '허브모듈 1'));
+    expect(of(option(device: true, camera: true)),
+        ('home_card_kind_integrated', kHubModuleGlyph, '사육장 1'));
+    expect(of(option(device: true)),
+        ('home_card_kind_cage_only', FigmaIcons.homeGlyph, '사육장 1'));
+    expect(of(option(camera: true)),
+        ('home_card_kind_cam_only', FigmaIcons.cameraGlyph, '카메라 1'));
   });
 
   testWidgets('연결 카드에서 나중에 하기는 배정 없이 닫힌다', (tester) async {
@@ -266,8 +541,21 @@ void main() {
     expect(find.text('도마뱀과 기기를 연결합니다'), findsNothing);
   });
 
+  testWidgets('기기가 여러 대여도 폼에서 그룹을 골랐으면 완료 화면', (tester) async {
+    await pump(tester, groups: manyGroups);
+    await openGroups(tester);
+    await tester.tap(find.byKey(const ValueKey('pet-form-group-g3')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pet-form-group-confirm')));
+    await tester.pumpAndSettle();
+    await register(tester);
+    expect(saved.single.$2, 'g3');
+    expect(find.byKey(const ValueKey('pet-form-done-devices')), findsOneWidget);
+    expect(find.text('도마뱀과 어떤 기기를 연결할까요?'), findsNothing);
+  });
+
   // 허브모듈(2026-12-03): 허브 그룹은 사육장·카메라 두 아이콘 대신 허브모듈
-  // 아이콘 하나, 등록 뒤 연결 확인은 "허브모듈 · 이름" 한 줄.
+  // 아이콘 하나, 등록 뒤 연결 확인은 "통합 모듈 · 이름" 한 줄.
   const hubGroup = [
     PetFormGroupOption(
         id: 'g1',
@@ -308,11 +596,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('허브 그룹 연결 확인은 허브모듈 한 줄', (tester) async {
+  testWidgets('허브 그룹 연결 확인은 통합 모듈 한 줄', (tester) async {
     await pump(tester, groups: hubGroup);
     await register(tester);
     expect(find.text('도마뱀과 기기를 연결합니다'), findsOneWidget);
-    expect(find.text('허브모듈'), findsOneWidget);
+    expect(find.text('통합 모듈'), findsOneWidget);
+    expect(find.text('허브모듈'), findsNothing);
     expect(find.text('허브모듈 1'), findsOneWidget);
     expect(find.text('사육장'), findsNothing);
     expect(find.text('카메라'), findsNothing);

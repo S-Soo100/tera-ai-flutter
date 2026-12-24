@@ -7,13 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
-import 'dart:math' as math;
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../core/theme/viva_colors.dart';
 import '../../../../shared/widgets/figma_icon.dart';
 import '../../../my_cage/domain/redesign_management.dart';
 import '../../../my_cage/presentation/widgets/link_confirm_screen.dart';
+import '../../../my_cage/presentation/widgets/link_flow_layout.dart';
 import '../../../my_cage/presentation/widgets/management_widgets.dart';
 import '../../../wiki/presentation/wiki_providers.dart';
 import '../../domain/pet.dart';
@@ -312,13 +311,13 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
         peers: ref.read(petListProvider));
     if (saved && mounted) {
       final isNew = widget.original == null;
-      // 그룹을 안 고르고 등록했는데 기기가 있는 그룹이 딱 하나면 연결 카드
-      // (Figma 994:13307, 2026-09-16 사용자 결정). 여러 개·없음이면 완료 화면.
+      // 그룹을 안 고르고 등록했는데 기기가 있는 그룹이 있으면 연결 화면 — 하나면
+      // 확인(Figma 2619:23048), 여러 개면 고르기(2619:23317). 없으면 완료 화면.
+      // 그룹 없는 기기는 후보에 넣지 않는다(2026-12-24 사용자 결정).
       final groupId = ref.read(petFormProvider(_session)).draft.groupId;
-      final candidates = groupId == null
+      final links = groupId == null
           ? widget.groups.where((g) => g.hasDevice || g.hasCamera).toList()
           : const <PetFormGroupOption>[];
-      final link = candidates.length == 1 ? candidates.single : null;
       final pet = savedPet;
       // PopScope receives the committed state before leaving.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -328,10 +327,10 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
           // 뒤로가기로 폼에 돌아와 같은 개체를 또 만들지 않는다.
           Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
               builder: (_) => _PetRegisteredScreen(
-                  link: link,
-                  onLink: link == null || pet == null
+                  links: links,
+                  onLink: pet == null
                       ? null
-                      : () => persist(pet, link.id))));
+                      : (group) => persist(pet, group.id))));
         } else {
           Navigator.of(context).pop();
         }
@@ -493,8 +492,9 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
                           muted: d.morph == null)),
                   _Field(
                       label: 'pet_form_sex'.tr(),
+                      // Figma 2619:23018 — 바깥 모서리 12, 선택 칸 #C00306.
                       child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                           child: Row(children: [
                             for (final sex in ['male', 'female', 'unknown'])
                               Expanded(
@@ -508,13 +508,9 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
                                             height: 40,
                                             decoration: BoxDecoration(
                                                 color: d.sex == sex
-                                                    ? AppTheme.brandNavy
+                                                    ? p.navSelected
                                                     : p.surfaceTint,
-                                                border: (sex == 'male' &&
-                                                            d.sex ==
-                                                                'unknown') ||
-                                                        (sex == 'female' &&
-                                                            d.sex == 'male')
+                                                border: sex != 'unknown'
                                                     ? Border(
                                                         right: BorderSide(
                                                             color: p.border))
@@ -1207,40 +1203,43 @@ class _GroupCard extends StatelessWidget {
   }
 }
 
-/// 신규 등록 완료 — Figma 1035:2735. 체크 64 y308, 제목 y396, 부제 y425,
+/// 연결 줄 그림(Figma 2619:23048·23317) — 종류 이름표
+/// ([PetFormGroupOption.kindLabelKey])와 짝이다.
+extension PetFormGroupKindIcon on PetFormGroupOption {
+  String get kindIcon => isIntegrated
+      ? kHubModuleGlyph
+      : hasDevice
+          ? FigmaIcons.homeGlyph
+          : FigmaIcons.cameraGlyph;
+}
+
+/// 신규 등록 완료 — Figma 2619:23431. 체크 64 y298, 제목 y386, 부제 y415,
 /// '기기 추가 하기' y696 → 기기 추가 흐름, '나중에 하기' y752 → 목록으로.
 class _PetRegisteredScreen extends StatelessWidget {
-  const _PetRegisteredScreen({this.link, this.onLink});
+  const _PetRegisteredScreen({this.links = const [], this.onLink});
 
-  /// 기기가 있는 유일한 그룹 — 있으면 완료 화면 대신 연결 카드(994:13307).
-  final PetFormGroupOption? link;
-  final Future<void> Function()? onLink;
+  /// 연결할 수 있는 기기 그룹 — 있으면 완료 화면 대신 연결 화면(하나면
+  /// 2619:23048, 여러 개면 2619:23317).
+  final List<PetFormGroupOption> links;
+  final Future<void> Function(PetFormGroupOption group)? onLink;
 
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
-    final safeTop = MediaQuery.paddingOf(context).top;
-    if (link case final group? when onLink != null) {
+    if (onLink case final onLink? when links.isNotEmpty) {
+      final choose = links.length > 1;
       return LinkConfirmScreen(
-          title: 'pet_form_link_title'.tr(),
+          centered: true,
+          choose: choose,
+          title: (choose ? 'pet_form_link_choose_title' : 'pet_form_link_title')
+              .tr(),
           subtitle: 'pet_form_link_subtitle'.tr(),
           rows: [
-            // 허브모듈은 한 기기 — "허브모듈 · 이름" 한 줄(2026-12-03).
-            if (group.hasHub)
+            for (final group in links)
               LinkConfirmRow(
-                  icon: kHubModuleGlyph,
-                  label: 'management_kind_hub'.tr(),
-                  name: group.hubName ?? 'management_kind_hub'.tr()),
-            if (group.hasDevice && !group.hasHub)
-              LinkConfirmRow(
-                  icon: FigmaIcons.homeGlyph,
-                  label: 'management_kind_device'.tr(),
-                  name: group.deviceName ?? 'management_kind_device'.tr()),
-            if (group.hasCamera && !group.hasHub)
-              LinkConfirmRow(
-                  icon: FigmaIcons.cameraGlyph,
-                  label: 'management_kind_camera'.tr(),
-                  name: group.cameraName ?? 'management_kind_camera'.tr()),
+                  icon: group.kindIcon,
+                  label: group.kindLabelKey.tr(),
+                  name: group.linkName ?? group.kindLabelKey.tr()),
           ],
           primaryKey: const ValueKey('pet-form-link-confirm'),
           secondaryKey: const ValueKey('pet-form-done-later'),
@@ -1248,62 +1247,53 @@ class _PetRegisteredScreen extends StatelessWidget {
           secondaryLabel: 'pairing_pet_later'.tr(),
           failureText: (e) =>
               e is PetFormValidationException ? e.key.tr() : '$e',
-          onPrimary: onLink!);
+          onPrimary: (row) => onLink(links[row ?? 0]));
     }
     return Scaffold(
         backgroundColor: glass.surfaceHeader,
-        body: SafeArea(
-            child: Stack(children: [
-          Padding(
-              padding: EdgeInsets.only(
-                  top: math.min(
-                      308 - safeTop, MediaQuery.sizeOf(context).height * 0.29)),
-              child: Column(children: [
-                Center(
-                    child: FigmaIcon.tinted('redesign_v2/check_circle',
-                        size: 64, color: glass.textPrimary)),
-                const SizedBox(height: 24),
-                Text('pet_form_done_title'.tr(),
-                    textAlign: TextAlign.center,
-                    style: petFormText(context).copyWith(
-                        fontSize: 18,
-                        height: 21.48046875 / 18,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.36,
-                        color: glass.textSecondary)),
-                const SizedBox(height: 8),
-                Text('pet_form_done_subtitle'.tr(),
-                    textAlign: TextAlign.center,
-                    style: petFormText(context)
-                        .copyWith(color: glass.bodySecondary)),
-              ])),
-          Positioned(
-              left: 12,
-              right: 12,
-              bottom: 10,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ManagementButton(
-                    key: const ValueKey('pet-form-done-devices'),
-                    label: 'pet_form_done_devices'.tr(),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      context.push('/devices/add');
-                    }),
-                SizedBox(
-                    height: 56,
-                    child: TextButton(
-                        key: const ValueKey('pet-form-done-later'),
-                        onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 56),
-                            foregroundColor: glass.textSecondary,
-                            textStyle: petFormText(context).copyWith(
-                                fontSize: 18,
-                                height: 28 / 18,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.36)),
-                        child: Text('pairing_pet_later'.tr()))),
-              ])),
-        ])));
+        body: LinkFlowLayout(
+            content: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  FigmaIcon.tinted('redesign_v2/check_circle',
+                      size: 64, color: glass.textPrimary),
+                  const SizedBox(height: 24),
+                  Text('pet_form_done_title'.tr(),
+                      textAlign: TextAlign.center,
+                      style: petFormText(context).copyWith(
+                          fontSize: 18,
+                          height: 21.48046875 / 18,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.36,
+                          color: glass.textSecondary)),
+                  const SizedBox(height: 8),
+                  Text('pet_form_done_subtitle'.tr(),
+                      textAlign: TextAlign.center,
+                      style: petFormText(context)
+                          .copyWith(color: glass.bodySecondary)),
+                ])),
+            footer: Column(mainAxisSize: MainAxisSize.min, children: [
+              ManagementButton(
+                  key: const ValueKey('pet-form-done-devices'),
+                  label: 'pet_form_done_devices'.tr(),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    context.push('/devices/add');
+                  }),
+              SizedBox(
+                  height: 56,
+                  child: TextButton(
+                      key: const ValueKey('pet-form-done-later'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: TextButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 56),
+                          foregroundColor: glass.textSecondary,
+                          textStyle: petFormText(context).copyWith(
+                              fontSize: 18,
+                              height: 28 / 18,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.36)),
+                      child: Text('pairing_pet_later'.tr()))),
+            ])));
   }
 }

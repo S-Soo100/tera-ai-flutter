@@ -13,6 +13,7 @@ import 'package:vivanaut/features/my_cage/domain/wifi_access_point.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_add_flow_screen.dart';
 import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
+import 'package:vivanaut/features/my_cage/domain/pair_target_kind.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
 import 'package:vivanaut/shared/widgets/figma_icon.dart';
@@ -134,7 +135,7 @@ void main() {
     // 제목 y122 18/600, 부제 y151, 목록 y184 행 64.
     final title = tester.getRect(find.text('추가할 기기 선택'));
     expect(title.topLeft, const Offset(24, 122));
-    expect(tester.getRect(find.text('사육장 모듈 전원을 켜고 스마트폰 가까이 대어 주세요')).top, 151);
+    expect(tester.getRect(find.text('모듈 전원을 켜고 스마트폰 가까이 대어 주세요')).top, 151);
     final first = find.byKey(Key('device_add_candidate_${device.physicalId}'));
     expect(tester.getRect(first).top, 184);
     expect(tester.getRect(first).height, 64);
@@ -292,6 +293,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Figma 2619:22995(2026-12-24) — [도마뱀 등록하기]가 나오는 완료 화면은 내용
+  // 덩어리(136)가 정중앙에서 60 위라 체크 y298·제목 y386·부제 y415다.
+  const deviceOk = DeviceAddResult(
+      candidate: device,
+      outcome: DeviceAddOutcome.registered,
+      registeredId: 'd');
+  const cameraOk = DeviceAddResult(
+      candidate: camera,
+      outcome: DeviceAddOutcome.registered,
+      registeredId: 'c1');
+  void expectAllDone(WidgetTester tester) {
+    final icon = find.byWidgetPredicate(
+        (w) => w is FigmaIcon && w.name == 'redesign_v2/check_circle');
+    expect(tester.getRect(icon), const Rect.fromLTWH(164.5, 298, 64, 64));
+    final title = find.text('기기 추가 완료');
+    expect(tester.getRect(title).top, 386);
+    final titleStyle = tester.widget<Text>(title).style!;
+    expect(titleStyle.fontSize, 18);
+    expect(titleStyle.fontWeight, FontWeight.w600);
+    expect(titleStyle.letterSpacing, closeTo(-.36, 1e-9));
+    expect(titleStyle.color, const Color(0xFF3C3C3C));
+    final subtitle = find.text('이 사육 환경에서 지낼 도마뱀을 등록해 주세요');
+    expect(tester.getRect(subtitle).top, closeTo(415, 0.5));
+    expect(tester.widget<Text>(subtitle).style!.color, const Color(0xFF626262));
+    expect(rectOf(tester, const Key('device_add_pet')),
+        const Rect.fromLTWH(12, 696, 369, 56));
+    expect(rectOf(tester, const Key('device_add_later')).top, 752);
+    expect(tester.takeException(), isNull);
+  }
+
+  for (final (name, results) in [
+    ('허브 하나', const {'physical-b': cameraOk}),
+    ('사육장 + 카메라', const {'physical-a': deviceOk, 'physical-b': cameraOk}),
+    (
+      '허브 + 사육장',
+      const {
+        'physical-a': deviceOk,
+        'physical-h': DeviceAddResult(
+            candidate: DeviceAddCandidate(
+                physicalId: 'physical-h',
+                kind: PairTargetKind.camera,
+                name: 'FB2_P4_CAM_HUB_ab12',
+                rssi: -41),
+            outcome: DeviceAddOutcome.registered,
+            registeredId: 'c1'),
+      }
+    ),
+  ]) {
+    testWidgets('results: 기기 추가 완료 좌표 — $name', (tester) async {
+      await pump(
+          tester,
+          DeviceAddState(
+              step: DeviceAddStep.results, groupId: 'g', results: results));
+      expectAllDone(tester);
+    });
+  }
+
   testWidgets('wifi failure returns to the password form with a modal',
       (tester) async {
     final c = await pump(tester,
@@ -382,7 +440,8 @@ void main() {
     expect(rpc.single['p_device_id'], 'd1');
     expect(rpc.single['p_camera_id'], 'c1');
     // 결과 화면으로 돌아오면 개체 선택 CTA, 기존 기기 연결/이어서 추가는 없다.
-    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    // 도마뱀 없는 그룹에 합류했으면 "기기 추가 완료"(2026-12-24).
+    expectAllDone(tester);
     expect(find.byKey(const Key('device_add_link_existing')), findsNothing);
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
     expect(tester.takeException(), isNull);

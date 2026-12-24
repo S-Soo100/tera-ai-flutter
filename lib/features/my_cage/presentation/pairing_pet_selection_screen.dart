@@ -12,6 +12,7 @@ import '../../my_pets/presentation/my_pets_providers.dart';
 import '../domain/redesign_management.dart';
 import 'device_management_controller.dart';
 import 'lcd_name_sync_providers.dart';
+import 'widgets/link_flow_layout.dart';
 import 'widgets/management_widgets.dart';
 
 /// Kept separate so the selection UI has a stable, easily overridden read
@@ -76,7 +77,13 @@ class _PairingPetSelectionBody extends ConsumerWidget {
         .where((item) => item.key.kind == ManagementKind.pet)
         .toList();
 
+    // 한 마리뿐이면 고를 것이 없다 — [이 도마뱀과 연결하기]가 그 도마뱀을 고른다.
+    final single = registered.length == 1 ? registered.single : null;
+
     Future<void> select(ManagementItem item) async {
+      // 고르기는 켜고 끄는 방식이라, 이미 골라져 있으면(저장 실패 뒤 다시 누름)
+      // 다시 부르지 않는다. 눌린 시점의 최신 상태로 본다.
+      final draft = ref.read(groupEditorControllerProvider);
       if (draft.saving || draft.members.contains(item.key)) return;
       if (draft.requiresMoveConfirmation(item, inventory)) {
         final confirmed = await managementConfirm(
@@ -94,6 +101,19 @@ class _PairingPetSelectionBody extends ConsumerWidget {
     }
 
     Future<void> save() async {
+      // 저장을 마치고 홈으로 넘어가는 사이 다시 눌러도 한 번만 저장한다.
+      final current = ref.read(groupEditorControllerProvider);
+      if (current.saving || current.finished) return;
+      if (single != null) {
+        await select(single);
+        if (!context.mounted ||
+            !ref
+                .read(groupEditorControllerProvider)
+                .members
+                .contains(single.key)) {
+          return;
+        }
+      }
       final saved = await ref
           .read(groupEditorControllerProvider.notifier)
           .save(inventory);
@@ -109,114 +129,121 @@ class _PairingPetSelectionBody extends ConsumerWidget {
 
     final hasSelectedPet =
         draft.members.any((member) => member.kind == ManagementKind.pet);
-    final safeTop = MediaQuery.paddingOf(context).top;
-    // Figma 1043:5893(여러 마리) 제목 y174 / 1043:5992(한 마리) y266.
-    final figmaTitleTop = registered.length == 1 ? 266.0 : 174.0;
-    // 하단 CTA(696~752) + 나중에 하기(752~808): SafeArea 안 bottom 10.
-    const footerHeight = 112.0;
-    const footerBottom = 10.0;
+    final footer = Column(mainAxisSize: MainAxisSize.min, children: [
+      if (draft.errorKey != null)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(draft.errorKey!.tr(),
+                textAlign: TextAlign.center,
+                style: managementStyle(context,
+                    size: 14, color: context.glass.navSelected))),
+      if (registered.isNotEmpty)
+        SizedBox(
+            key: const Key('pairing_pet_save'),
+            child: ManagementButton(
+                label: 'pairing_pet_link_action'.tr(),
+                onPressed: draft.saving || (single == null && !hasSelectedPet)
+                    ? null
+                    : save))
+      else
+        const SizedBox(height: 56),
+      SizedBox(
+          height: 56,
+          child: TextButton(
+              key: const Key('pairing_pet_later'),
+              onPressed: draft.saving ? null : () => context.go('/home'),
+              style: TextButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 56)),
+              child: Text('pairing_pet_later'.tr(),
+                  style: managementStyle(context,
+                          size: 18,
+                          weight: FontWeight.w600,
+                          color: context.glass.textSecondary)
+                      .copyWith(height: 28 / 18)))),
+    ]);
     return PopScope(
         canPop: !draft.saving,
-        child: Scaffold(body:
-            SafeArea(child: LayoutBuilder(builder: (context, constraints) {
-          final titleTop = constraints.maxHeight < 650
-              ? 24.0
-              : (figmaTitleTop - safeTop)
-                  .clamp(24.0, constraints.maxHeight * .32)
-                  .toDouble();
-          return Stack(children: [
-            Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
-                child: Column(children: [
-                  SizedBox(height: titleTop),
-                  Text(
-                      (registered.length == 1
-                              ? 'pairing_pet_single_title'
-                              : 'pairing_pet_title')
-                          .tr(),
-                      textAlign: TextAlign.center,
-                      style: managementStyle(context,
-                              size: 18,
-                              weight: FontWeight.w600,
-                              color: context.glass.textSecondary)
-                          .copyWith(height: 21.48046875 / 18)),
-                  const SizedBox(height: 8),
-                  Text('pairing_pet_subtitle'.tr(),
-                      textAlign: TextAlign.center,
-                      style: managementStyle(context,
-                              size: 16, color: context.glass.bodySecondary)
-                          .copyWith(height: 19.09375 / 16)),
-                  const SizedBox(height: 24),
-                  Expanded(
-                      child: registered.isEmpty
-                          ? _EmptyPets(onRegister: registerPet)
-                          : ListView.separated(
-                              // 마지막 카드가 플로팅 CTA 뒤에 숨지 않게.
-                              padding: const EdgeInsets.fromLTRB(
-                                  12, 0, 12, footerHeight + footerBottom + 16),
-                              itemCount: registered.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (_, index) {
-                                final item = registered[index];
-                                final pet = petsById[item.key.id] ??
-                                    Pet(
-                                        id: item.key.id,
-                                        name: item.name,
-                                        speciesId: '',
-                                        speciesName: '',
-                                        morph: item.subtitle,
-                                        createdAt: DateTime(0),
-                                        updatedAt: DateTime(0));
-                                return _PetChoiceCard(
+        child: Scaffold(
+            body: registered.isEmpty
+                ? _emptyBody(context, footer, registerPet)
+                // Figma 2619:23410(한 마리) / 2619:23359(여러 마리).
+                : LinkFlowLayout(
+                    footer: footer,
+                    content: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ..._title(
+                                  context,
+                                  single != null
+                                      ? 'pairing_pet_link_single_title'
+                                      : 'pairing_pet_link_title'),
+                              const SizedBox(height: 24),
+                              for (final (index, item)
+                                  in registered.indexed) ...[
+                                if (index > 0) const SizedBox(height: 8),
+                                _PetChoiceCard(
                                     item: item,
-                                    pet: pet,
-                                    selected: draft.members.contains(item.key),
-                                    enabled: !draft.saving,
-                                    onTap: () => select(item));
-                              })),
-                ])),
-            Positioned(
-                left: 12,
-                right: 12,
-                bottom: footerBottom,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (draft.errorKey != null)
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(draft.errorKey!.tr(),
-                            textAlign: TextAlign.center,
-                            style: managementStyle(context,
-                                size: 14, color: context.glass.navSelected))),
-                  if (registered.isNotEmpty)
-                    SizedBox(
-                        key: const Key('pairing_pet_save'),
-                        child: ManagementButton(
-                            label: 'pairing_pet_primary_action'.tr(),
-                            onPressed: draft.saving ||
-                                    registered.isEmpty ||
-                                    !hasSelectedPet
-                                ? null
-                                : save))
-                  else
-                    const SizedBox(height: 56),
-                  SizedBox(
-                      height: 56,
-                      child: TextButton(
-                          key: const Key('pairing_pet_later'),
-                          onPressed:
-                              draft.saving ? null : () => context.go('/home'),
-                          style: TextButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 56)),
-                          child: Text('pairing_pet_later'.tr(),
-                              style: managementStyle(context,
-                                      size: 18,
-                                      weight: FontWeight.w600,
-                                      color: context.glass.textSecondary)
-                                  .copyWith(height: 28 / 18)))),
-                ])),
-          ]);
-        }))));
+                                    pet: petsById[item.key.id] ??
+                                        Pet(
+                                            id: item.key.id,
+                                            name: item.name,
+                                            speciesId: '',
+                                            speciesName: '',
+                                            morph: item.subtitle,
+                                            createdAt: DateTime(0),
+                                            updatedAt: DateTime(0)),
+                                    selected: single != null
+                                        ? null
+                                        : draft.members.contains(item.key),
+                                    onTap: single != null || draft.saving
+                                        ? null
+                                        : () => select(item)),
+                              ],
+                            ])))));
+  }
+
+  /// 제목 18/600 / 8 / 부제 16/500.
+  List<Widget> _title(BuildContext context, String titleKey) => [
+        Text(titleKey.tr(),
+            textAlign: TextAlign.center,
+            style: managementStyle(context,
+                    size: 18,
+                    weight: FontWeight.w600,
+                    color: context.glass.textSecondary)
+                .copyWith(height: 21.48046875 / 18)),
+        const SizedBox(height: 8),
+        Text('pairing_pet_subtitle'.tr(),
+            textAlign: TextAlign.center,
+            style: managementStyle(context,
+                    size: 16, color: context.glass.bodySecondary)
+                .copyWith(height: 19.09375 / 16)),
+      ];
+
+  /// 도마뱀이 한 마리도 없을 때 — 새 그림이 없어 지금 배치를 그대로 둔다.
+  Widget _emptyBody(
+      BuildContext context, Widget footer, VoidCallback onRegister) {
+    final safeTop = MediaQuery.paddingOf(context).top;
+    return SafeArea(child: LayoutBuilder(builder: (context, constraints) {
+      final titleTop = constraints.maxHeight < 650
+          ? 24.0
+          : (174.0 - safeTop)
+              .clamp(24.0, constraints.maxHeight * .32)
+              .toDouble();
+      return Stack(children: [
+        Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+            child: Column(children: [
+              SizedBox(height: titleTop),
+              ..._title(context, 'pairing_pet_title'),
+              const SizedBox(height: 24),
+              Expanded(child: _EmptyPets(onRegister: onRegister)),
+            ])),
+        Positioned(left: 12, right: 12, bottom: 10, child: footer),
+      ]);
+    }));
   }
 }
 
@@ -225,17 +252,17 @@ class _PetChoiceCard extends StatelessWidget {
       {required this.item,
       required this.pet,
       required this.selected,
-      required this.enabled,
       required this.onTap});
   final ManagementItem item;
   final Pet pet;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
+
+  /// null이면 고르는 화면이 아니다(한 마리) — 체크 칸을 그리지 않는다.
+  final bool? selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => InkWell(
-      onTap: enabled ? onTap : null,
+      onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
           key: Key('pairing_pet_${pet.id}'),
@@ -263,14 +290,15 @@ class _PetChoiceCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     _SexTag(sex: pet.sex),
                   ]),
-                  const SizedBox(height: 6),
+                  // Figma 2619:23420 — 이름 줄(태그 24) 아래 8.
+                  const SizedBox(height: 8),
                   Text(_details(pet),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: managementStyle(context,
                           size: 14, color: context.glass.textSecondary)),
                 ])),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (selected case final selected?)
               FigmaIcon.tinted(
                   selected
                       ? 'redesign_v2/check_box_300'
@@ -279,8 +307,6 @@ class _PetChoiceCard extends StatelessWidget {
                   color: selected
                       ? context.glass.navSelected
                       : context.glass.deviceOff),
-              const Spacer(),
-            ]),
           ])));
 
   String _details(Pet pet) => [
@@ -300,9 +326,9 @@ class _SexTag extends StatelessWidget {
       'male' => 'male',
       _ => 'unknown',
     };
-    // Figma 1043:5893 Tag — 높이 24, 좌우 8, r12, 14/700.
+    // Figma 2619:23373 Tag — 높이 24, 좌우 8, r12, 14/700. 큰 글자에서는 늘어난다.
     return Container(
-        height: 24,
+        constraints: const BoxConstraints(minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
