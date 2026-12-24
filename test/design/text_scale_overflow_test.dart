@@ -73,12 +73,14 @@ import 'package:vivanaut/features/my_cage/domain/device.dart';
 import 'package:vivanaut/features/my_cage/domain/enclosure.dart';
 import 'package:vivanaut/features/my_cage/domain/telemetry_reading.dart';
 import 'package:vivanaut/features/my_cage/domain/live_limit.dart';
+import 'package:vivanaut/features/my_cage/presentation/widgets/link_confirm_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/live_control_rows.dart';
 import 'package:vivanaut/features/my_cage/domain/terra_camera.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/webrtc_live_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/webrtc_live_view.dart';
 import 'package:vivanaut/shared/domain/env_extremes.dart';
+import 'package:vivanaut/shared/widgets/figma_icon.dart';
 import 'package:vivanaut/shared/widgets/glass_dock.dart';
 
 import 'package:vivanaut/features/home/presentation/env_detail_screen.dart';
@@ -107,6 +109,11 @@ import 'package:vivanaut/features/my_cage/data/redesign_group_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/redesign_management.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_detail_screen.dart';
 import 'package:vivanaut/features/my_cage/presentation/device_management_controller.dart';
+import 'package:vivanaut/features/my_cage/presentation/pairing_pet_selection_screen.dart';
+import 'package:vivanaut/features/my_pets/data/pet_repository.dart';
+import 'package:vivanaut/features/my_pets/domain/pet.dart';
+import 'package:vivanaut/features/my_pets/domain/pet_form_state.dart';
+import 'package:vivanaut/features/my_pets/presentation/widgets/pet_form_screen.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:vivanaut/features/demo/domain/demo_media.dart';
@@ -181,6 +188,25 @@ final _draft = ComposeDraft(FavoriteClip(
     sizeBytes: 0,
     favoritedAt: DateTime(2026, 9, 30),
     ownerId: 'u'));
+
+class _NoPets extends PetRepository {
+  @override
+  Future<void> clearPets() async {}
+  @override
+  List<Pet> getAllPets() => [];
+}
+
+/// 연결 화면은 내용이 넘치면 스크롤한다 — 끝까지 내렸을 때 [last]가 버튼 영역
+/// 뒤에 가리지 않아야 한다.
+Future<void> _expectAboveFooter(
+    WidgetTester tester, Finder last, Finder footer) async {
+  // 버튼 영역은 스크롤되지 않으니 맨 위쪽을 잡아 끈다.
+  await tester.dragFrom(
+      Offset(tester.view.physicalSize.width / 2, 90), const Offset(0, -3000));
+  await tester.pumpAndSettle();
+  expect(tester.getRect(last).bottom,
+      lessThanOrEqualTo(tester.getRect(footer).top));
+}
 
 /// Figma 화면 크기.
 const _figmaSize = Size(393, 852);
@@ -756,6 +782,187 @@ void main() {
               findsOneWidget);
         });
       }
+
+      // 기기·도마뱀 연결(2026-12-24, Figma 섹션 2619:23089).
+      for (final (size, count) in [
+        (_figmaSize, 1),
+        (_figmaSize, 3),
+        (_smallSize, 1),
+        (_smallSize, 3),
+      ]) {
+        testWidgets('기기→도마뱀 고르기 $count마리 · ${size.width}', (tester) async {
+          final now = DateTime(2026, 12, 24);
+          await _pump(tester, system,
+              const PairingPetSelectionScreen(groupId: 'g'),
+              size: size,
+              overrides: [
+                managementInventoryProvider
+                    .overrideWith((ref) async => ManagementInventory(groups: [
+                          const ManagementGroup(id: 'g', name: '사육 환경 1')
+                        ], items: [
+                          for (var i = 0; i < count; i++)
+                            ManagementItem(
+                                key: ManagementKey(
+                                    kind: ManagementKind.pet, id: 'p$i'),
+                                name: i == 0 ? '크레 이름' : '열 글자를 꽉 채움'),
+                        ])),
+                fakeLcdNameSyncOverride(),
+                redesignGroupRepositoryProvider.overrideWith((ref) =>
+                    RedesignGroupRepository(
+                        loadRows: (_) async => [],
+                        rpc: (_, __) async => throw const ManagementFailure(
+                            'management_save_failed'))),
+                pairingPetsProvider.overrideWith((ref) => [
+                      for (var i = 0; i < count; i++)
+                        Pet(
+                            id: 'p$i',
+                            name: '크레 이름',
+                            speciesId: 'crested-gecko',
+                            speciesName: '크레스티드 게코',
+                            sex: i == 0 ? 'female' : 'unknown',
+                            morph: '아잔틱 릴리 화이트',
+                            weight: 21,
+                            createdAt: now,
+                            updatedAt: now),
+                    ]),
+              ]);
+          final save = find.byKey(const Key('pairing_pet_save'));
+          final last = find.byKey(Key('pairing_pet_p${count - 1}'));
+          await _expectAboveFooter(tester, last, save);
+          // 저장 실패 문구로 버튼 영역이 커져도 가리지 않는다.
+          if (count > 1) {
+            await tester.tap(last);
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(save);
+          await tester.pumpAndSettle();
+          final error = find.text('management_save_failed'.tr());
+          expect(error, findsOneWidget);
+          await _expectAboveFooter(tester, last, error);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      for (final (name, groups) in [
+        ('등록 완료', const <PetFormGroupOption>[]),
+        (
+          '도마뱀→기기 한 대',
+          const [
+            PetFormGroupOption(
+                id: 'g0',
+                name: '집',
+                hasDevice: true,
+                hasCamera: true,
+                deviceName: '아주아주 긴 우리집 거실 사육장 이름')
+          ]
+        ),
+        (
+          '도마뱀→기기 여러 대',
+          [
+            for (var i = 0; i < 9; i++)
+              PetFormGroupOption(
+                  id: 'g$i',
+                  name: '집 $i',
+                  hasDevice: i.isEven,
+                  hasCamera: i % 4 != 2,
+                  deviceName: '아주아주 긴 우리집 거실 사육장 이름',
+                  cameraName: '카메라 $i')
+          ]
+        ),
+      ]) {
+        testWidgets(name, (tester) async {
+          await _pump(tester, system,
+              PetFormScreen(groups: groups, onSave: (_, __) async {}),
+              overrides: [
+                petListProvider
+                    .overrideWith((ref) => PetListNotifier(_NoPets(), null)),
+              ]);
+          final list = find.byType(Scrollable).first;
+          final nameField = find.byKey(const ValueKey('pet-form-name'));
+          await tester.dragUntilVisible(nameField, list, const Offset(0, -60));
+          await tester.enterText(nameField, '도도');
+          await tester.pumpAndSettle();
+          final species = find.byKey(const ValueKey('pet-form-species'));
+          await tester.dragUntilVisible(species, list, const Offset(0, -60));
+          await tester.pumpAndSettle();
+          await tester.tap(species);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('크레스티드 게코').last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('pet-form-save')));
+          await tester.pumpAndSettle();
+          expect(find.byType(PetFormScreen), findsNothing);
+          if (groups.isEmpty) {
+            expect(find.text('도마뱀 추가 완료'), findsOneWidget);
+            await _expectAboveFooter(tester, find.text('이어서 기기를 추가해 주세요'),
+                find.byKey(const ValueKey('pet-form-done-devices')));
+          } else {
+            final confirm = find.byKey(const ValueKey('pet-form-link-confirm'));
+            await _expectAboveFooter(
+                tester,
+                groups.length == 1
+                    ? find.text('통합 모듈')
+                    : find.byKey(
+                        ValueKey('link-confirm-row-${groups.length - 1}')),
+                confirm);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      for (final choose in [false, true]) {
+        testWidgets('작은 화면 기기 연결 — ${choose ? '여러 대' : '한 대'}',
+            (tester) async {
+          await _pump(
+              tester,
+              system,
+              LinkConfirmScreen(
+                  centered: true,
+                  choose: choose,
+                  title: 'pet_form_link_choose_title'.tr(),
+                  subtitle: 'pet_form_link_subtitle'.tr(),
+                  rows: [
+                    for (var i = 0; i < (choose ? 6 : 1); i++)
+                      LinkConfirmRow(
+                          icon: FigmaIcons.homeGlyph,
+                          label: '통합 모듈',
+                          name: '거실 사육장 $i'),
+                  ],
+                  primaryKey: const Key('primary'),
+                  primaryLabel: 'pet_form_link_confirm'.tr(),
+                  secondaryLabel: 'pairing_pet_later'.tr(),
+                  onPrimary: (_) async {}),
+              size: _smallSize);
+          await _expectAboveFooter(
+              tester,
+              find.text('거실 사육장 ${choose ? 5 : 0}'),
+              find.byKey(const Key('primary')));
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('기기 추가 완료', (tester) async {
+        await _pump(tester, system, const DeviceAddFlowScreen(flowKey: 'da'),
+            overrides: [
+              deviceAddAccountProvider.overrideWithValue('a'),
+              deviceAddFlowProvider('da')
+                  .overrideWith((ref) => Controller(DeviceAddState(
+                          step: DeviceAddStep.results,
+                          groupId: 'g',
+                          results: {
+                            nmCamera.physicalId: DeviceAddResult(
+                                candidate: nmCamera,
+                                outcome: DeviceAddOutcome.registered,
+                                registeredId: 'c1'),
+                          }))),
+            ]);
+        expect(find.text('기기 추가 완료'), findsOneWidget);
+        await _expectAboveFooter(
+            tester,
+            find.text('이 사육 환경에서 지낼 도마뱀을 등록해 주세요'),
+            find.byKey(const Key('device_add_pet')));
+        expect(tester.takeException(), isNull);
+      });
 
       // 허브모듈 상세(2026-12-03) — '기기 정보' 줄에 태그가 '허브'(2자)에서
       // '허브모듈'(4자)로 늘었다. 아이콘 36 + 제목 + 태그 + hw_id가 한 줄이다.

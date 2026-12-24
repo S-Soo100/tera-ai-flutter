@@ -389,7 +389,7 @@ void main() {
     expect(find.byKey(const Key('device_add_join')), findsNothing);
     expect(saves(), isEmpty);
     expect(server.groupOf('camera', 'C-new'), isNull);
-    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(find.text('기기 추가 완료'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -431,7 +431,7 @@ void main() {
     expect(stateOf(tester).groupSettled, isTrue);
     // 허브는 합류 카드를 띄우지 않고 결과 화면에 도마뱀 등록을 권한다.
     expect(find.byKey(const Key('device_add_join')), findsNothing);
-    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(find.text('기기 추가 완료'), findsOneWidget);
     expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
     expect(tester.takeException(), isNull);
