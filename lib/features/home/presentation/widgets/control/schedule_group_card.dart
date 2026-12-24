@@ -109,25 +109,36 @@ class _ScheduleGroupCardState extends State<ScheduleGroupCard> {
         _ => [_head(row).id],
       });
 
-  /// 마지막 실행 글과 그것이 실패인지.
-  (String, bool)? _lastRunNote() {
+  /// 마지막 실행 글과 그것이 실패인지. 일괄이면 실패한 곳과 건너뛴 곳을 따로
+  /// 적는다.
+  List<(String, bool)> _lastRunNotes() {
     final names = widget.names;
     if (names == null) {
       final run = _lastRun(widget.row.representative);
-      return run == null
-          ? null
-          : (scheduleLastRunLabel(run), run.failureKey != null);
+      return [
+        if (run != null) (scheduleLastRunLabel(run), run.failureKey != null)
+      ];
     }
-    final failed = [
-      for (final MapEntry(key: id, value: row) in widget.row.byDevice.entries)
-        if (_lastRun(row)?.failureKey != null) names[id] ?? '--'
+    List<String> where(bool Function(ScheduleLastRun run) test) => [
+          for (final MapEntry(key: id, value: row)
+              in widget.row.byDevice.entries)
+            if (_lastRun(row) case final run? when test(run)) names[id] ?? '--'
+        ];
+    final failed = where((r) => r.failureKey != null);
+    final skipped = where((r) => r.bulkSkipped);
+    return [
+      if (failed.isNotEmpty)
+        (
+          'schedule_last_run_failed_names'.tr(args: [targetNames(failed)]),
+          true
+        ),
+      if (skipped.isNotEmpty)
+        (
+          'schedule_last_run_bulk_skipped_names'
+              .tr(args: [targetNames(skipped)]),
+          false
+        ),
     ];
-    return failed.isEmpty
-        ? null
-        : (
-            'schedule_last_run_failed_names'.tr(args: [targetNames(failed)]),
-            true
-          );
   }
 
   @override
@@ -136,7 +147,6 @@ class _ScheduleGroupCardState extends State<ScheduleGroupCard> {
     final row = widget.row.representative;
     final device = ScheduleDevice.of(_head(row).action);
     final names = widget.names;
-    final run = _lastRunNote();
     // 말줄임하지 않는다 — 실패한 사육장 이름이나 경고가 잘리면 없는 것과 같다.
     Widget note(String text, {bool strong = false}) => Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -178,7 +188,7 @@ class _ScheduleGroupCardState extends State<ScheduleGroupCard> {
                         note(_guardLabel(g)),
                       if (widget.row.isMixed)
                         note('routine_pair_skewed'.tr(), strong: true),
-                      if (run case (final text, final failed))
+                      for (final (text, failed) in _lastRunNotes())
                         note(text, strong: failed),
                     ],
                   ),

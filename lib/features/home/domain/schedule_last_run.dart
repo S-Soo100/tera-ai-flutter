@@ -27,6 +27,10 @@ class ScheduleLastRun {
         _ => null,
       };
 
+  /// 일괄 타이머가 도는 동안이라 서버가 건너뛰었다(terra-server PR 82). 사용자가
+  /// 고른 결과라 실패로 치지 않는다.
+  bool get bulkSkipped => status == 'skipped' && result == 'bulk_skipped';
+
   /// 아직 결과가 없다(pending/sent).
   bool get pending => status == 'pending' || status == 'sent';
 }

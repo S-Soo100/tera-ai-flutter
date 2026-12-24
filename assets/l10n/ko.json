@@ -1265,6 +1265,8 @@
   "schedule_run_busy": "기기가 다른 동작 중",
   "schedule_run_rejected": "기기가 실행하지 못함",
   "schedule_last_run_failed_names": "마지막 실행 실패: {}",
+  "schedule_last_run_bulk_skipped": "{} 일괄 제어로 건너뜀",
+  "schedule_last_run_bulk_skipped_names": "일괄 제어로 건너뜀: {}",
   "schedule_card_show": "자세히",
   "schedule_card_hide": "숨기기",
   "schedule_targets_all": "전체",

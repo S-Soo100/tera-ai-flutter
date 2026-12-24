@@ -170,6 +170,19 @@ void main() {
       expect(find.textContaining('크랑이'), findsNothing);
     });
 
+    testWidgets('일괄 제어로 건너뛴 사육장은 실패와 따로 적는다', (tester) async {
+      final skipped = _run('bulk_skipped', status: 'skipped');
+      await _pump(tester, card(_batch(), runs: {'c-on': skipped}));
+      expect(find.text('일괄 제어로 건너뜀: 거실'), findsOneWidget);
+      expect(find.textContaining('실패'), findsNothing);
+      await _pump(
+          tester,
+          card(_batch(),
+              runs: {'a-on': _run('', status: 'no_ack'), 'c-on': skipped}));
+      expect(find.text('마지막 실행 실패: 크랑이 사육장'), findsOneWidget);
+      expect(find.text('일괄 제어로 건너뜀: 거실'), findsOneWidget);
+    });
+
     testWidgets('모두 성공했으면 마지막 실행을 적지 않는다', (tester) async {
       await _pump(tester,
           card(_batch(), runs: {'a-on': _run('ok'), 'b-on': _run('ok')}));
@@ -215,6 +228,11 @@ void main() {
       await _pump(tester,
           card(_one(_span('a')), runs: {'a-on': _run('', status: 'no_ack')}));
       expect(find.text('3/4 12:00 실행 실패(기기 응답 없음)'), findsOneWidget);
+      await _pump(
+          tester,
+          card(_one(_span('a')),
+              runs: {'a-on': _run('bulk_skipped', status: 'skipped')}));
+      expect(find.text('3/4 12:00 일괄 제어로 건너뜀'), findsOneWidget);
     });
 
     testWidgets('스위치는 어느 예약인지와 함께, 누를 수 있다고 읽힌다', (tester) async {
