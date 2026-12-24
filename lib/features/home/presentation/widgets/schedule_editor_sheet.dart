@@ -177,7 +177,8 @@ class _ScheduleEditorScreenState extends State<ScheduleEditorScreen> {
                               foregroundColor: glass.navSelected,
                               // 원본 1107:9325 글자 실측 61×14 → 18/600.
                               textStyle: managementStyle(context,
-                                  size: 18, weight: FontWeight.w600)),
+                                      size: 18, weight: FontWeight.w600)
+                                  .copyWith(height: 28 / 18)),
                           child: Text('routine_delete_title'.tr()))),
               ])),
         ]));
@@ -372,9 +373,8 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
     _start = ScheduleClock(
         draft?.hour ?? base?.hour ?? 12, draft?.minute ?? base?.minute ?? 0);
     if (draft == null && singleCool && _kind == ScheduleEditorKind.span) {
-      final end =
-          (base!.hour * 60 + base.minute + singleDurationMs ~/ 60000) %
-              (24 * 60);
+      final end = (base!.hour * 60 + base.minute + singleDurationMs ~/ 60000) %
+          (24 * 60);
       _end = ScheduleClock(end ~/ 60, end % 60);
     } else {
       _end = ScheduleClock(draft?.endHour ?? pair?.off.hour ?? 14,
@@ -385,8 +385,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
         _coolMinutes = _minutesOf(draft);
       } else if (singleCool) {
         final minutes = singleDurationMs ~/ 60000;
-        _coolMinutes =
-            _coolDurations.contains(minutes) ? minutes : null;
+        _coolMinutes = _coolDurations.contains(minutes) ? minutes : null;
       } else if (pair == null) {
         _coolMinutes = _coolDurations.firstOrNull;
       } else {
@@ -395,8 +394,7 @@ class _ScheduleEditorBodyState extends State<ScheduleEditorBody> {
         final diff = ((pair.off.hour * 60 + pair.off.minute) -
                 (pair.on.hour * 60 + pair.on.minute)) %
             (24 * 60);
-        _coolMinutes =
-            _coolDurations.contains(diff) ? diff : null;
+        _coolMinutes = _coolDurations.contains(diff) ? diff : null;
       }
     }
     if (_isMistPoint) {
