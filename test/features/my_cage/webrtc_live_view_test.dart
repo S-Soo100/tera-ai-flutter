@@ -52,6 +52,14 @@ Future<_Fixed> _pump(WidgetTester tester, WebRtcLiveState s) async {
   return c;
 }
 
+/// 단어 단위 줄바꿈(WORD JOINER)을 걷어내고 찾는다.
+Finder liveText(String key) => find.byWidgetPredicate((w) =>
+    w is Text &&
+    (w.data ?? w.textSpan?.toPlainText() ?? '').replaceAll('\u2060', '') ==
+        key);
+
+final sleepButton = find.byKey(WebRtcLiveView.sleepAgainKey);
+
 void main() {
   testWidgets('연결 단계 셋은 모두 "라이브 연결 중" 하나로 보인다', (tester) async {
     for (final p in [
@@ -384,17 +392,74 @@ void main() {
             phase: WebRtcLivePhase.limited,
             limit: LiveLimit(LiveLimitKind.cooldown,
                 until: DateTime.now().add(const Duration(seconds: 3)))));
-    expect(find.text('crecam_live_cooldown_title'), findsOneWidget);
-    expect(find.text('crecam_live_cooldown_wait'), findsOneWidget);
-    expect(limitButton(), findsNothing);
+    expect(liveText('crecam_live_cooldown_title'), findsOneWidget);
+    expect(liveText('crecam_live_cooldown_body'), findsOneWidget);
+    expect(liveText('crecam_live_cooldown_wait'), findsOneWidget);
+    expect(sleepButton, findsNothing);
     // 가짜 시계는 DateTime.now()를 옮기지 않는다 — 실제 시간을 흘린다.
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 3100)));
     await tester.pump(const Duration(seconds: 1));
+    expect(liveText('crecam_live_cooldown_wait'), findsNothing);
     expect(find.text('crecam_live_watch_again'), findsOneWidget);
-    await tester.tap(limitButton());
+    await tester.tap(sleepButton);
     await tester.pump();
     expect(c.retries, 1);
+  });
+
+  // Figma 2619:28928 — 검은 면 369×271 안에 아이콘 62(y67) → 8 → 제목(y137).
+  testWidgets('절전 모드 — #1E1E1E 면에 아이콘·제목·안내, 세로 가운데', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          webrtcLiveControllerProvider(_cam).overrideWith((ref) => _Fixed(
+              ref,
+              _cam,
+              WebRtcLiveState(
+                  phase: WebRtcLivePhase.limited,
+                  limit: LiveLimit(LiveLimitKind.cooldown,
+                      until:
+                          DateTime.now().add(const Duration(minutes: 3)))))),
+        ],
+        child: const MaterialApp(
+            home: Center(
+                child: SizedBox(
+                    width: 369,
+                    height: 271,
+                    child: WebRtcLiveView(cameraUuid: _cam))))));
+    await tester.pump();
+    final surface =
+        tester.widget<ColoredBox>(find.byKey(WebRtcLiveView.sleepKey));
+    expect(surface.color, const Color(0xFF1E1E1E));
+    final icon = find.byType(Image);
+    expect((tester.widget<Image>(icon).image as AssetImage).assetName,
+        'assets/icons/redesign_v2/png/energy_program_saving.png');
+    expect(tester.widget<Image>(icon).color, const Color(0xFFB4AEAE));
+    expect(tester.getSize(icon), const Size(62, 62));
+    final title = tester.widget<Text>(liveText('crecam_live_cooldown_title'));
+    expect(title.style!.fontSize, 16);
+    expect(title.style!.fontWeight, FontWeight.w500);
+    expect(title.style!.height, closeTo(22.4 / 16, 1e-6));
+    expect(title.style!.letterSpacing, -0.32);
+    expect(title.style!.color, const Color(0xFFFAFAFA));
+    for (final key in [
+      'crecam_live_cooldown_body',
+      'crecam_live_cooldown_wait'
+    ]) {
+      final t = tester.widget<Text>(liveText(key));
+      expect(t.style!.fontSize, 14);
+      expect(t.style!.height, closeTo(19.6 / 14, 1e-6));
+      expect(t.style!.letterSpacing, -0.28);
+      expect(t.style!.color, const Color(0xFF949090));
+    }
+    // 아이콘 아래 8, 제목 아래 4.
+    final iconBottom = tester.getBottomLeft(icon).dy;
+    final titleRect =
+        tester.getRect(liveText('crecam_live_cooldown_title'));
+    expect(titleRect.top - iconBottom, 8);
+    expect(
+        tester.getRect(liveText('crecam_live_cooldown_body')).top -
+            titleRect.bottom,
+        closeTo(4, .5));
   });
 
   test('카운트다운 표기는 m:ss, 남은 조각 초는 올림', () {

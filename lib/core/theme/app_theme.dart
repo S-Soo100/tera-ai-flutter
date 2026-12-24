@@ -43,6 +43,11 @@ class AppTheme {
   static const liveOfflineText = VivaColors.labelQuaternary;
   static const liveOfflineButton = VivaColors.fillButton;
   static const liveOfflineButtonText = VivaColors.labelSecondary;
+
+  // 라이브 절전 모드 안내(Figma 2619:28928) — 면·안내문·버튼은 위 오프라인 면과
+  // 같고, 아이콘 Fill/Icon·제목 Fill/Back만 다르다.
+  static const liveSleepIcon = VivaColors.fillIcon;
+  static const liveSleepTitle = VivaColors.fillBack;
   static const surfaceMuted = VivaColors.fillButton; // Chip Disabled 배경·Tabs 보더
 
   // ── 서브컬러 (Figma: "여기는 위에있는 컬러 아니고 서브컬러들") ──

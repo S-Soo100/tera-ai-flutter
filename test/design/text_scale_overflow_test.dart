@@ -72,6 +72,8 @@ import 'package:vivanaut/features/home/presentation/widgets/running_timer_chip.d
 import 'package:vivanaut/features/my_cage/domain/device.dart';
 import 'package:vivanaut/features/my_cage/domain/enclosure.dart';
 import 'package:vivanaut/features/my_cage/domain/telemetry_reading.dart';
+import 'package:vivanaut/features/my_cage/domain/live_limit.dart';
+import 'package:vivanaut/features/my_cage/presentation/widgets/live_control_rows.dart';
 import 'package:vivanaut/features/my_cage/domain/terra_camera.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/webrtc_live_controller.dart';
@@ -819,6 +821,47 @@ void main() {
         });
       }
 
+      // 라이브 절전 모드(Figma 2619:28915) — 영상 면은 안내, 제어 줄은 흐리게.
+      testWidgets('라이브 확대 — 절전 모드', (tester) async {
+        await _pump(
+            tester, system, const CameraLiveFullscreenScreen(cameraId: 'c'),
+            overrides: [
+              currentUserProvider.overrideWithValue(null),
+              camerasProvider.overrideWith((ref) => Stream.value([
+                    TerraCamera(
+                        id: 'c',
+                        cameraId: 'p4cam',
+                        name: '카메라 10',
+                        firmwareVer: 'fb2-p4 0.2.0-20260928',
+                        isOnline: true,
+                        createdAt: DateTime.utc(2026))
+                  ])),
+              sysHealthProvider(cameraRebootTarget('c'))
+                  .overrideWith((ref) => const Stream.empty()),
+              webrtcLiveControllerProvider
+                  .overrideWith((ref, id) => _SleepingLive(ref, id)),
+            ]);
+        expect(find.text('라이브 절전 모드'), findsOneWidget);
+        expect(find.byKey(WebRtcLiveView.sleepKey), findsOneWidget);
+        // 제어 줄은 누를 수 없다.
+        expect(
+            tester
+                .widget<LiveRotateSwitch>(
+                    find.byKey(CameraLiveFullscreenScreen.rotateButtonKey))
+                .onChanged,
+            isNull);
+        expect(
+            tester
+                .widget<LivePowerSegment>(find.byType(LivePowerSegment))
+                .dimmed,
+            isTrue);
+        if (system == 1.0) {
+          // Figma: 안내 두 줄(줄높이 19.6)이 321 폭에 한 줄씩.
+          final body = tester.getSize(find.byKey(WebRtcLiveView.sleepBodyKey));
+          expect(body.height, closeTo(20, 1));
+        }
+      });
+
       // 실시간 녹화 세로 목록(Figma 1523:5049) — 줄 높이 40은 최소, 알약은
       // 200까지 늘어난 뒤 말줄임.
       for (final online in [true, false]) {
@@ -962,6 +1005,15 @@ class _StreamingLive extends WebRtcLiveController {
   _StreamingLive(super.ref, super.cameraUuid) {
     state = WebRtcLiveState(
         phase: WebRtcLivePhase.streaming, renderer: _StreamingRenderer());
+  }
+}
+
+class _SleepingLive extends WebRtcLiveController {
+  _SleepingLive(super.ref, super.cameraUuid) {
+    state = WebRtcLiveState(
+        phase: WebRtcLivePhase.limited,
+        limit: LiveLimit(LiveLimitKind.cooldown,
+            until: DateTime.now().add(const Duration(minutes: 3))));
   }
 }
 
