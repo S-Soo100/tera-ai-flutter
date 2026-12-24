@@ -131,7 +131,7 @@ void main() {
         greaterThan(556));
   });
 
-  testWidgets('프로필 카드 — 사육 경험이 있으면 태그와 설명', (tester) async {
+  testWidgets('프로필 카드 — 사육 경험은 이름 아랫줄에 등급만(Figma 1142:8936)', (tester) async {
     await pump(
         tester,
         const ProfileScreen(),
@@ -144,7 +144,12 @@ void main() {
                 updatedAt: DateTime(2026))));
     expect(find.text('레이 토마토'), findsOneWidget);
     expect(find.text('입문자'), findsOneWidget);
-    expect(find.text('1년 미만'), findsOneWidget);
+    expect(find.text('1년 미만'), findsNothing);
+    final level = tester.widget<Text>(find.text('입문자')).style!;
+    expect(level.fontSize, 14);
+    expect(level.fontWeight, FontWeight.w500);
+    expect(tester.getRect(find.text('입문자')).left,
+        tester.getRect(find.text('레이 토마토')).left);
   });
 
   testWidgets('내 계정 — 행 122/194, 로그아웃 CTA 696', (tester) async {

@@ -195,8 +195,8 @@ class ProfileScreen extends ConsumerWidget {
 }
 
 /// 프로필 카드 369×76 흰색 r12(선 없음): 아바타 52 왼쪽 12 → 16 → 닉네임
-/// 16/700 + 사육 경험 태그(40×24 흰색 r12, 14/700 `#D61619`) / 부제 14/500,
-/// 오른쪽 arrow 18(오른쪽 12).
+/// 16/700 / 부제 14/500 — 사육 경험(입문자…), 숨겼으면 "비공개", 없으면 추가 안내
+/// (1142:8936·8946·8867). 오른쪽 arrow 18(오른쪽 12).
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.profile, required this.onTap});
   final UserProfile? profile;
@@ -209,11 +209,9 @@ class _ProfileCard extends StatelessWidget {
         ? profile!.displayName!
         : 'mypage_profile_default_name'.tr();
     final exp = profile?.experience;
-    final badge = profile?.experienceHidden == true
+    final subtitle = profile?.experienceHidden == true
         ? 'commu_profile_exp_hidden'.tr()
-        : experienceLabelKey(exp)?.tr();
-    final subtitle =
-        experienceDescKey(exp)?.tr() ?? 'mypage_profile_add_experience'.tr();
+        : (experienceLabelKey(exp) ?? 'mypage_profile_add_experience').tr();
     return Material(
         key: ProfileScreen.profileCardKey,
         color: glass.surfaceHeader,
@@ -233,31 +231,11 @@ class _ProfileCard extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            Row(children: [
-                              Flexible(
-                                  child: Text(name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: managementStyle(context,
-                                          weight: FontWeight.w700))),
-                              if (badge != null) ...[
-                                const SizedBox(width: 4),
-                                Container(
-                                    height: 24,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                        color: glass.surfaceTint,
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                    child: Text(badge,
-                                        style: managementStyle(context,
-                                            size: 14,
-                                            weight: FontWeight.w700,
-                                            color: glass.liveRed))),
-                              ],
-                            ]),
+                            Text(name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: managementStyle(context,
+                                    weight: FontWeight.w700)),
                             const SizedBox(height: 8),
                             Text(subtitle,
                                 maxLines: 1,
