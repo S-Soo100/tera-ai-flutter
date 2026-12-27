@@ -12,6 +12,14 @@ export function usesTimeSensitive(kind) {
   return value === 'env.alert.triggered' || value === 'safety.alert';
 }
 
+// Android 채널. 앱 로컬 표시(LocalNotifications.showRemote)도 같은 규칙이다.
+// 예약 실행 결과는 앱이 만드는 `schedule` 채널(배너)로 보낸다. 아직 그 채널이 없는
+// 앱에서는 FCM이 기본 채널로 표시한다.
+function androidChannel(kind) {
+  if (usesSafetyChannel(kind)) return 'vivanaut_safety';
+  return String(kind).startsWith('device.action.') ? 'schedule' : 'vivanaut_default';
+}
+
 export function buildFirebaseMessage({
   token,
   notificationId,
@@ -35,9 +43,7 @@ export function buildFirebaseMessage({
       android: {
         priority: 'high',
         notification: {
-          channel_id: usesSafetyChannel(kind)
-            ? 'vivanaut_safety'
-            : 'vivanaut_default',
+          channel_id: androidChannel(kind),
         },
       },
       apns: {

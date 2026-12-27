@@ -27,7 +27,7 @@ test('builds string-only data and safety channel', () => {
   });
 });
 
-test('env alert uses the safety channel; other kinds stay on default', () => {
+test('env alert uses the safety channel; schedule results the schedule channel', () => {
   const channel = (kind) => buildFirebaseMessage({
     token: 'token',
     notificationId: 'n1',
@@ -37,7 +37,7 @@ test('env alert uses the safety channel; other kinds stay on default', () => {
     route: '/env-detail',
   }).message.android.notification.channel_id;
   assert.equal(channel('env.alert.triggered'), 'vivanaut_safety');
-  assert.equal(channel('device.action.failed'), 'vivanaut_default');
+  assert.equal(channel('device.action.failed'), 'schedule');
   assert.equal(channel('highlight.ready'), 'vivanaut_default');
 });
 

@@ -350,9 +350,9 @@ service-role key, 외부 생산자용 `PUSH_EVENT_INGEST_SECRET`과 혼용하거
 반환하지 않으며, send 직전에 별도 service-role RPC가 delivery/outbox fence, enabled 상태,
 현재 기기 소유자와 outbox 사용자 일치를 다시 확인한 뒤에만 최신 token을 반환한다.
 
-네트워크 요청과 Supabase RPC/update는 모두 15초 abort signal을 사용한다. 한 실행은 3분
-wall-clock budget 안에서 한 번에 outbox 한 건씩 최대 10건을 claim하고 실제 FCM 전송도 최대
-10건으로 제한한다. 각 FCM 호출 직전에 공유 전송 예산을 차감하므로 이후 delivery/finalize
+네트워크 요청과 Supabase RPC/update는 모두 15초 abort signal을 사용한다. 한 실행은 100초
+wall-clock budget 안에서 한 번에 outbox 한 건씩 최대 100건을 claim하고 실제 FCM 전송은 최대
+200건으로 제한한다(설치 10개씩 동시 전송. 2026-12-27 이전에는 10건·순차라 푸시가 밀렸다). 각 FCM 호출 직전에 공유 전송 예산을 차감하므로 이후 delivery/finalize
 RPC가 실패해도 이 상한은 유지된다. 아직 claim하지 않은 행은 다음 실행에 남는다. due 정렬은 `safety.*`,
 `device.action.*`, 그 밖의 종류 순서이므로 notice fan-out이 긴급 알림을 막지 않는다.
 
