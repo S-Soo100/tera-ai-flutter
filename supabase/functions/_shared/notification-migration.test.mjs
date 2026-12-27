@@ -81,8 +81,8 @@ test('delivery recovery keeps active processing work unfinished and fences expli
   assert.match(finalize, /ELSIF v_has_active_failed THEN\s+v_status := 'failed'/);
 });
 
-test('dispatcher caps work at one outbox and ten deliveries with abortable database calls', () => {
-  assert.match(dispatch, /const deliveryClaimLimit = 10/);
+test('dispatcher claims one outbox at a time with bounded deliveries and abortable database calls', () => {
+  assert.match(dispatch, /const deliveryClaimLimit = 50;/);
   assert.match(dispatch, /p_limit: 1/);
   assert.match(dispatch, /p_limit: Math\.min\(deliveryClaimLimit, remainingSends\)/);
   assert.match(dispatch, /\.abortSignal\(signal\)/);
@@ -132,9 +132,9 @@ test('delivery claim omits tokens and eligibility checks the current fenced acco
 });
 
 test('dispatcher bounds queue draining and prioritizes urgent due rows', () => {
-  assert.match(dispatch, /const maxOutboxRows = 10/);
-  assert.match(dispatch, /const maxFcmSends = 10/);
-  assert.match(dispatch, /const invocationBudgetMs = 180_000/);
+  assert.match(dispatch, /const maxOutboxRows = 100;/);
+  assert.match(dispatch, /const maxFcmSends = 200;/);
+  assert.match(dispatch, /const invocationBudgetMs = 100_000;/);
   assert.match(dispatch, /for\s*\(\s*let outboxCount = 0;\s*outboxCount < maxOutboxRows/);
   assert.match(dispatch, /remainingSends/);
   assert.match(migration, /WHEN n\.kind LIKE 'safety\.%' THEN 0/);
@@ -286,4 +286,32 @@ test('env alert push uses push_title·push_body and falls back to the old title�
   assert.match(envBranch, /v_title := COALESCE\(NULLIF\(NEW\.payload ->> 'push_title', ''\),\s+NULLIF\(NEW\.payload ->> 'title', ''\), '사육장 온습도를 확인해 주세요'\);/);
   assert.match(envBranch, /v_body := COALESCE\(NULLIF\(NEW\.payload ->> 'push_body', ''\),\s+NULLIF\(NEW\.payload ->> 'device_name', ''\), '사육장'\);/);
   assert.match(envBranch, /v_route := '\/env-detail';/);
+});
+
+// ── 사육장·카메라 이름(2026-12-27) ───────────────────────────────────────────
+const namesMigration = readFileSync(
+  new URL('../../migrations/20261227000000_notification_enclosure_camera_names.sql', import.meta.url),
+  'utf8',
+);
+
+test('names migration keeps every other line of the 2026-12-10 trigger', () => {
+  const previous = functionBlock(pushTitleMigration, 'notification_event_after_insert');
+  const next = functionBlock(namesMigration, 'notification_event_after_insert');
+  assert.ok(previous && next, 'trigger function must exist in both migrations');
+  assert.doesNotMatch(namesMigration, /CREATE TRIGGER|DROP /);
+  const changed = [
+    "WHEN 'fan2_on' THEN '냉각팬 켜기'",
+    "WHEN 'fan2_off' THEN '냉각팬 끄기'",
+    "format('%s월 %s일 활동 하이라이트를 확인해 보세요',",
+  ];
+  assertKeepsEveryLine(
+    previous.split('\n').filter((line) => !changed.includes(line.trim())).join('\n'),
+    next, 'notification_event_after_insert');
+  assert.doesNotMatch(next, /냉각팬/);
+});
+
+test('dispatcher sends deliveries concurrently and finishes every batch before failing', () => {
+  assert.match(dispatch, /const sendConcurrency = 10;/);
+  assert.match(dispatch, /await Promise\.allSettled\(/);
+  assert.match(dispatch, /\n {2}\}\n {2}if \(unfinished\) throw/);
 });

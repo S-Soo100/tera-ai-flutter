@@ -67,6 +67,18 @@ class MemoryPushPreferences implements PushPreferences {
     asked.add(topic);
   }
 
+  String? registered;
+  @override
+  String? registeredUser() => registered;
+  @override
+  Future<void> setRegisteredUser(String? userId) async {
+    registered = userId;
+    records.add(userId);
+  }
+
+  /// 남긴 값의 순서. 잠깐이라도 잘못 남겼는지 본다.
+  final records = <String?>[];
+
   @override
   Future<String> installationId() async =>
       '4da7f48b-0000-4000-8000-111111111111';
@@ -74,11 +86,16 @@ class MemoryPushPreferences implements PushPreferences {
 
 class RecordingPushDevices implements PushDevicePort {
   final operations = <String>[];
+  bool failRegistration = false;
+
+  /// false면 조건이 안 맞아 서버에 등록하지 않은 것과 같다.
+  bool accepts = true;
+  Completer<void>? pendingRegistration;
   bool failDeactivation = false;
   Completer<void>? deactivationStarted;
   Completer<void>? pendingDeactivation;
   @override
-  Future<void> register(
+  Future<bool> register(
       {required String userId,
       required String installationId,
       required String token,
@@ -86,6 +103,9 @@ class RecordingPushDevices implements PushDevicePort {
       required String locale}) async {
     operations
         .add('register:$userId:$installationId:$token:$appVersion:$locale');
+    await pendingRegistration?.future;
+    if (failRegistration) throw StateError('offline');
+    return accepts;
   }
 
   @override

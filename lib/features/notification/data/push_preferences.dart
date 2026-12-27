@@ -7,6 +7,11 @@ abstract interface class PushPreferences {
   bool promptAsked(String topic);
   Future<void> markPromptAsked(String topic);
   Future<String> installationId();
+
+  /// 이 폰을 서버 푸시에 등록한 계정. 지금 계정과 같을 때만 "푸시를 받는
+  /// 폰"이다. 확인하지 못했으면 null이고, 그때는 폰이 예약 알림을 직접 건다.
+  String? registeredUser();
+  Future<void> setRegisteredUser(String? userId);
 }
 
 class HivePushPreferences implements PushPreferences {
@@ -27,4 +32,17 @@ class HivePushPreferences implements PushPreferences {
 
   @override
   Future<String> installationId() => appInstallationId();
+
+  static const _registeredUserKey = 'push_registered_user';
+
+  @override
+  String? registeredUser() {
+    final value = _settings?.get(_registeredUserKey);
+    return value is String ? value : null;
+  }
+
+  @override
+  Future<void> setRegisteredUser(String? userId) async => userId == null
+      ? _settings?.delete(_registeredUserKey)
+      : _settings?.put(_registeredUserKey, userId);
 }

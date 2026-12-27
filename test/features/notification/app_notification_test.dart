@@ -95,4 +95,12 @@ void main() {
     expect(usesSafetyChannel('device.action.failed'), isFalse);
     expect(usesSafetyChannel('highlight.ready'), isFalse);
   });
+
+  test('schedule results use the schedule channel', () {
+    for (final result in ['started', 'ended', 'failed', 'skipped']) {
+      expect(usesScheduleChannel('device.action.$result'), isTrue);
+    }
+    expect(usesScheduleChannel('safety.alert'), isFalse);
+    expect(usesScheduleChannel('highlight.ready'), isFalse);
+  });
 }

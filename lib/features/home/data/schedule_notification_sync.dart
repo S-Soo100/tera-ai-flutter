@@ -1,8 +1,10 @@
 /// 예약(스케줄) 실행 시각 로컬 알림 동기화 (2026-08-25).
 ///
-/// 예약 실행 주체는 서버라 폰은 실행 순간을 모른다(FCM 보류). 대신 폰이 아는
-/// 예약 목록으로 **실행 시각에 맞춘 반복 로컬 알림**을 건다 — daily는 매일
-/// 반복, weekly는 요일별 반복이라 앱을 다시 열지 않아도 계속 울린다.
+/// 예약은 서버가 실행하고 결과를 푸시(`device.action.*`)로 알린다. **푸시를
+/// 받는 폰에는 걸지 않고 걸린 것도 내린다**(2026-12-27 — 같은 예약에 두 번
+/// 울렸다). 푸시 등록이 확인되지 않은 폰만 예약 목록으로 **실행 시각에 맞춘
+/// 반복 로컬 알림**을 건다 — daily는 매일 반복, weekly는 요일별 반복이라 앱을
+/// 다시 열지 않아도 계속 울린다.
 /// 스펙 전개는 순수 함수(`scheduleNotificationSpecs`), 여기는 플러그인 배선.
 ///
 /// 동기화 시점은 `SchedulesNotifier`(목록 로드·모든 수정 경로). 전량
@@ -28,10 +30,49 @@ import '../domain/schedule_notification_plan.dart';
 const kIosScheduleNotificationLimit = 50;
 
 class ScheduleNotificationSync {
-  ScheduleNotificationSync([LocalNotifications? core])
-      : _core = core ?? LocalNotifications.instance;
+  ScheduleNotificationSync({bool Function()? receivesPush})
+      : _receivesPush = receivesPush ?? (() => false);
 
-  final LocalNotifications _core;
+  final LocalNotifications _core = LocalNotifications.instance;
+
+  /// 지금 이 폰이 서버 푸시를 받는가. 동기화 도중에도 바뀐다.
+  final bool Function() _receivesPush;
+
+  Future<void> _queue = Future.value();
+
+  /// 알림을 걸고 내리는 일은 한 번에 하나씩 한다. 겹치면 내린 알림을 다른 쪽이
+  /// 다시 건다. [job]은 던지지 않아야 한다.
+  Future<T> _enqueue<T>(Future<T> Function() job) {
+    final result = _queue.then((_) => job());
+    _queue = result.then((_) {});
+    return result;
+  }
+
+  /// 예약 알림(`sched:`)을 모두 내린다. 팬 타이머 알림은 그대로 둔다.
+  Future<void> cancelSchedules() => _enqueue(() async {
+        try {
+          await _cancelSchedules();
+        } catch (e, st) {
+          debugPrint('[sched-notif] cancel failed: $e\n$st');
+        }
+      });
+
+  Future<void> _cancelSchedules() async {
+    await _core.ensurePluginReady();
+    final plugin = _core.plugin;
+    for (final p in await plugin.pendingNotificationRequests()) {
+      if (p.payload?.startsWith('sched:') ?? false) {
+        await plugin.cancel(id: p.id);
+      }
+    }
+  }
+
+  /// 푸시를 받는 폰이면 [register] 대신 모두 내린다. 거는 도중 등록됐으면 이미
+  /// 건 것까지 내린다.
+  Future<void> _syncUnlessPush(Future<void> Function() register) async {
+    if (!_receivesPush()) await register();
+    if (_receivesPush()) await _cancelSchedules();
+  }
 
   /// [deviceIds]에 없는 기기(해제·삭제·다른 계정)의 예약 알림을 내린다.
   /// 동기화는 지금 보는 기기만 하므로, 지운 기기의 반복 알림은 여기서만
@@ -39,7 +80,10 @@ class ScheduleNotificationSync {
   ///
   /// 하나라도 내렸으면 true. [syncAll]이 건 알림은 여러 기기가 함께 쓰면서 첫
   /// 기기만 적혀 있어, 그 기기가 없어지면 남은 기기 몫을 다시 걸어야 한다.
-  Future<bool> pruneExcept(Set<String> deviceIds) async {
+  Future<bool> pruneExcept(Set<String> deviceIds) =>
+      _enqueue(() => _pruneExcept(deviceIds));
+
+  Future<bool> _pruneExcept(Set<String> deviceIds) async {
     var removed = false;
     try {
       await _core.ensureInitialized();
@@ -60,28 +104,32 @@ class ScheduleNotificationSync {
 
   /// [schedules]는 [deviceId] 기기의 **전체** 예약 목록이어야 한다 — 여기
   /// 없는 예약의 알림은 지워진 것으로 보고 취소한다.
-  Future<void> sync(String deviceId, List<Schedule> schedules) async {
-    try {
-      await _core.ensureInitialized();
-      final plugin = _core.plugin;
-      final marker = 'sched:$deviceId';
+  Future<void> sync(String deviceId, List<Schedule> schedules) =>
+      _enqueue(() async {
+        try {
+          await _syncUnlessPush(() => _syncDevice(deviceId, schedules));
+        } catch (e, st) {
+          debugPrint('[sched-notif] sync failed for $deviceId: $e\n$st');
+        }
+      });
 
-      // 이 기기 몫 전량 취소 후 재등록. 스펙 id가 예약 id 기반이라 대부분
-      // 같은 id를 덮어쓰지만, 삭제된 예약·요일 축소는 취소로만 정리된다.
-      for (final p in await plugin.pendingNotificationRequests()) {
-        if (p.payload == marker) await plugin.cancel(id: p.id);
-      }
+  Future<void> _syncDevice(String deviceId, List<Schedule> schedules) async {
+    await _core.ensureInitialized();
+    final plugin = _core.plugin;
+    final marker = 'sched:$deviceId';
 
-      await _register([
-        for (final spec in scheduleNotificationSpecs(schedules)) (marker, spec)
-      ]);
-    } catch (e, st) {
-      debugPrint('[sched-notif] sync failed for $deviceId: $e\n$st');
+    // 이 기기 몫 전량 취소 후 재등록. 스펙 id가 예약 id 기반이라 대부분
+    // 같은 id를 덮어쓰지만, 삭제된 예약·요일 축소는 취소로만 정리된다.
+    for (final p in await plugin.pendingNotificationRequests()) {
+      if (p.payload == marker) await plugin.cancel(id: p.id);
     }
+
+    await _register([
+      for (final spec in scheduleNotificationSpecs(schedules)) (marker, spec)
+    ]);
   }
 
   AllSchedules? _latest;
-  Future<void> _running = Future.value();
 
   /// 모든 사육장의 예약으로 한 번에 맞춘다(통합제어). 같은 예약은 사육장 수와
   /// 상관없이 한 번 울린다([sharedNotificationSpecs]). [sync]와 섞어 쓰지 않는다
@@ -90,10 +138,10 @@ class ScheduleNotificationSync {
   /// 겹쳐 부르면 차례로 돌고, 기다리는 동안 더 새 목록이 왔으면 건너뛴다.
   Future<void> syncAll(AllSchedules schedules) {
     _latest = schedules;
-    return _running = _running.then((_) async {
+    return _enqueue(() async {
       if (!identical(_latest, schedules)) return;
       try {
-        await _syncAll(schedules);
+        await _syncUnlessPush(() => _syncAll(schedules));
       } catch (e, st) {
         debugPrint('[sched-notif] sync all failed: $e\n$st');
       }
@@ -153,12 +201,13 @@ class ScheduleNotificationSync {
   }
 
   Future<void> _register(List<(String, ScheduleNotificationSpec)> specs) async {
-    if (specs.isEmpty) return;
+    if (specs.isEmpty || _receivesPush()) return;
     await _core.requestPermissionUnlessPrompted();
     final plugin = _core.plugin;
     final mode = await _core.scheduleMode();
     final now = DateTime.now();
     for (final (payload, spec) in specs) {
+      if (_receivesPush()) return;
       final first = nextOccurrence(now, spec.hour, spec.minute, spec.weekday);
       final hhmm = '${spec.hour.toString().padLeft(2, '0')}:'
           '${spec.minute.toString().padLeft(2, '0')}';

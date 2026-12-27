@@ -15,10 +15,13 @@ const firebaseScope = 'https://www.googleapis.com/auth/firebase.messaging';
 const firebaseTokenUrl = 'https://oauth2.googleapis.com/token';
 const firebaseProjectId = 'vivanaut-app';
 const dispatchSecretKeyName = 'dispatch_push';
-const deliveryClaimLimit = 10;
-const maxOutboxRows = 10;
-const maxFcmSends = 10;
-const invocationBudgetMs = 180_000;
+const deliveryClaimLimit = 50;
+const maxOutboxRows = 100;
+// 전체 사용자 합계, 실행(1분)당 상한. 10이던 때는 폰이 여러 대인 계정의 예약 몇
+// 건만으로 큐가 밀려 푸시가 8분까지 늦었다(2026-12-26).
+const maxFcmSends = 200;
+const sendConcurrency = 10;
+const invocationBudgetMs = 100_000;
 const requestTimeoutMs = 15_000;
 const jsonHeaders = { 'content-type': 'application/json; charset=utf-8' };
 
@@ -199,6 +202,80 @@ async function eligibleDeliveryToken(
   return ((data ?? []) as DeliveryToken[])[0]?.fcm_token;
 }
 
+async function dispatchDelivery(
+  client: ReturnType<typeof createClient>,
+  accessToken: string,
+  row: ClaimedOutboxRow,
+  delivery: ClaimedDelivery,
+  budget: SendBudget,
+  deadline: number,
+) {
+  if (!canRetryDelivery(delivery.attempts)) {
+    await completeDelivery(client, delivery, 'failed', null, 'retry_exhausted');
+    return;
+  }
+  if (Date.now() >= deadline || budget.sends >= maxFcmSends) {
+    await completeDelivery(
+      client, delivery, 'pending', new Date().toISOString(), 'budget_exhausted',
+    );
+    return;
+  }
+  let sent = false;
+  try {
+    const token = await eligibleDeliveryToken(client, row, delivery);
+    if (!token) {
+      await completeDelivery(client, delivery, 'cancelled', null, 'delivery_ineligible');
+      return;
+    }
+    budget.sends += 1;
+    const result = await sendFirebaseMessage(accessToken, buildFirebaseMessage({
+      token,
+      notificationId: row.notification_id,
+      kind: row.kind,
+      title: row.title,
+      body: row.body,
+      route: row.route,
+    }));
+    if (result.ok) {
+      sent = true;
+      await completeDelivery(client, delivery, 'sent', null, null);
+      return;
+    }
+
+    const outcome = classifyFcmFailure(result.status, result.failure);
+    const errorCode = safeErrorCode(result.status, result.failure);
+    if (outcome === 'disable-token') {
+      const { error: disableError } = await withTimeout((signal) => client
+        .from('push_devices')
+        .update({ enabled: false, updated_at: new Date().toISOString() })
+        .eq('id', delivery.push_device_id)
+        .eq('fcm_token', token)
+        .abortSignal(signal));
+      if (disableError) throw new Error('push_device_disable_failed');
+      await completeDelivery(client, delivery, 'failed', null, errorCode);
+    } else if (outcome === 'retry') {
+      const delay = retryDelaySeconds(delivery.attempts, result.retryAfterSeconds, result.status);
+      await completeDelivery(
+        client, delivery, 'pending',
+        new Date(Date.now() + delay * 1000).toISOString(), errorCode,
+      );
+    } else {
+      await completeDelivery(client, delivery, 'failed', null, errorCode);
+    }
+  } catch (_) {
+    // 이미 나간 알림을 pending으로 돌리면 같은 폰에 두 번 간다. 기록만 다시 한다.
+    if (sent) {
+      await completeDelivery(client, delivery, 'sent', null, null);
+      return;
+    }
+    const delay = retryDelaySeconds(delivery.attempts);
+    await completeDelivery(
+      client, delivery, 'pending',
+      new Date(Date.now() + delay * 1000).toISOString(), 'dispatcher_error',
+    );
+  }
+}
+
 async function dispatchRow(
   client: ReturnType<typeof createClient>,
   accessToken: string,
@@ -215,65 +292,19 @@ async function dispatchRow(
   }).abortSignal(signal));
   if (error) throw new Error('delivery_claim_failed');
 
-  for (const delivery of (data ?? []) as ClaimedDelivery[]) {
-    if (!canRetryDelivery(delivery.attempts)) {
-      await completeDelivery(client, delivery, 'failed', null, 'retry_exhausted');
-      continue;
-    }
-    if (Date.now() >= deadline || budget.sends >= maxFcmSends) {
-      await completeDelivery(
-        client, delivery, 'pending', new Date().toISOString(), 'budget_exhausted',
-      );
-      continue;
-    }
-    try {
-      const token = await eligibleDeliveryToken(client, row, delivery);
-      if (!token) {
-        await completeDelivery(client, delivery, 'cancelled', null, 'delivery_ineligible');
-        continue;
-      }
-      budget.sends += 1;
-      const result = await sendFirebaseMessage(accessToken, buildFirebaseMessage({
-        token,
-        notificationId: row.notification_id,
-        kind: row.kind,
-        title: row.title,
-        body: row.body,
-        route: row.route,
-      }));
-      if (result.ok) {
-        await completeDelivery(client, delivery, 'sent', null, null);
-        continue;
-      }
-
-      const outcome = classifyFcmFailure(result.status, result.failure);
-      const errorCode = safeErrorCode(result.status, result.failure);
-      if (outcome === 'disable-token') {
-        const { error: disableError } = await withTimeout((signal) => client
-          .from('push_devices')
-          .update({ enabled: false, updated_at: new Date().toISOString() })
-          .eq('id', delivery.push_device_id)
-          .eq('fcm_token', token)
-          .abortSignal(signal));
-        if (disableError) throw new Error('push_device_disable_failed');
-        await completeDelivery(client, delivery, 'failed', null, errorCode);
-      } else if (outcome === 'retry') {
-        const delay = retryDelaySeconds(delivery.attempts, result.retryAfterSeconds, result.status);
-        await completeDelivery(
-          client, delivery, 'pending',
-          new Date(Date.now() + delay * 1000).toISOString(), errorCode,
-        );
-      } else {
-        await completeDelivery(client, delivery, 'failed', null, errorCode);
-      }
-    } catch (_) {
-      const delay = retryDelaySeconds(delivery.attempts);
-      await completeDelivery(
-        client, delivery, 'pending',
-        new Date(Date.now() + delay * 1000).toISOString(), 'dispatcher_error',
-      );
-    }
+  // claim 수가 남은 예산 이하라 동시에 보내도 maxFcmSends를 넘지 않는다. 한 건이
+  // 실패해도 나머지를 끝까지 처리한다 — 중간에 던지면 남은 배송이 lease 10분에 묶인다.
+  const deliveries = (data ?? []) as ClaimedDelivery[];
+  let unfinished = false;
+  for (let start = 0; start < deliveries.length; start += sendConcurrency) {
+    const results = await Promise.allSettled(
+      deliveries.slice(start, start + sendConcurrency).map((delivery) => (
+        dispatchDelivery(client, accessToken, row, delivery, budget, deadline)
+      )),
+    );
+    unfinished ||= results.some((result) => result.status === 'rejected');
   }
+  if (unfinished) throw new Error('delivery_update_failed');
 
   const { error: finalizeError } = await withTimeout((signal) => client.rpc('finalize_notification_outbox', {
     p_outbox_id: row.id,

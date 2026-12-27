@@ -10,6 +10,7 @@ import '../../../shared/services/local_notifications.dart';
 import '../../home/data/home_card_order_store.dart';
 import '../../home/data/home_selection_store.dart';
 import '../../home/presentation/home_set_providers.dart';
+import '../../home/presentation/schedule_providers.dart';
 import '../../my_cage/data/device_wifi_name_store.dart';
 import '../../my_cage/data/lcd_name_sync_store.dart';
 import '../../my_cage/data/lcd_quiet_store.dart';
@@ -51,6 +52,7 @@ final pushLifecycleControllerProvider =
     Provider<PushLifecycleController>((ref) {
   final notifications = ref.watch(notificationRepositoryProvider);
   final core = LocalNotifications.instance;
+  final scheduleAlarms = ref.watch(scheduleNotificationSyncProvider);
   final controller = PushLifecycleController(
     messaging: ref.watch(pushMessagingProvider),
     devices: ref.watch(pushDevicesProvider),
@@ -65,6 +67,7 @@ final pushLifecycleControllerProvider =
       id: -1 - (message.notificationId.hashCode & 0x3fffffff),
       title: message.title, body: message.body,
       safety: usesSafetyChannel(message.kind),
+      schedule: usesScheduleChannel(message.kind),
       payload: jsonEncode({
         'notification_id': message.notificationId,
         'kind': message.kind,
@@ -75,6 +78,9 @@ final pushLifecycleControllerProvider =
     // 네트워크 이름이라 계정 데이터로 본다, CLAUDE.md 3층 계정 격리 ③),
     // 기기별 LCD 문구·화면 꺼짐 예약 시간, 홈에서 마지막으로 본 사육장과 카드 순서.
     clearLocalNotifications: () async {
+      // 돌던 예약 알림 동기화가 끝나기를 기다린다. 그냥 지우면 그 동기화가
+      // 이전 계정의 알림을 마저 건다.
+      await scheduleAlarms.cancelSchedules();
       await core.cancelAll();
       await const HiveDeviceWifiNameStore().clearAll();
       await const HiveLcdTextStore().clearAll();
@@ -83,6 +89,8 @@ final pushLifecycleControllerProvider =
       await const HiveHomeSelectionStore().clearAll();
       await const HiveHomeCardOrderStore().clearAll();
     },
+    // 이제 예약 결과를 서버가 알린다. 등록 전에 폰이 걸어 둔 예약 알림을 내린다.
+    onRegistered: () => unawaited(scheduleAlarms.cancelSchedules()),
     prepareOpen: (item) => selectNotificationDevice(item.targetDeviceId,
         myDeviceIds: ref.read(notificationDeviceIdsProvider),
         select: (id) =>

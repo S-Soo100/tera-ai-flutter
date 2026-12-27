@@ -21,7 +21,8 @@ class PushLifecycleController {
       required this.permissionChanged,
       required this.reportError,
       this.prepareOpen,
-      this.clearLocalNotifications});
+      this.clearLocalNotifications,
+      this.onRegistered});
 
   final PushMessagingPort messaging;
   final PushDevicePort devices;
@@ -44,6 +45,10 @@ class PushLifecycleController {
   /// 로그아웃 뒤 이 폰의 로컬 알림을 내린다 — 예약·팬 타이머 알림은 기기(계정)
   /// 몫이라 다음 계정에 남으면 안 된다(2026-09-25).
   final Future<void> Function()? clearLocalNotifications;
+
+  /// 서버 등록에 성공할 때마다 부른다. 이때는 등록 기록
+  /// ([PushPreferences.registeredUser])이 이미 남아 있다.
+  final void Function()? onRegistered;
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _displayed = <String>{};
@@ -126,26 +131,40 @@ class PushLifecycleController {
     }
     return _registrations = _registrations.then((_) => _guard(() async {
           if (!_current(userId, generation)) return;
-          final permission = await messaging.getPermission();
-          if (!_current(userId, generation)) return;
-          permissionChanged(permission);
-          if (permission != PushPermission.authorized) return;
-          final currentToken = token ?? await messaging.getToken();
-          if (!_current(userId, generation) ||
-              currentToken == null ||
-              currentToken.isEmpty) {
-            return;
+          var registered = false;
+          try {
+            registered = await _register(userId, generation, token);
+          } finally {
+            // 확인하지 못했으면 지운다. 알림이 아예 없는 것보다 잠깐 두 번
+            // 오는 쪽이 낫다. 계정이 바뀌었으면 토큰을 지우는 쪽이 정리한다.
+            if (_current(userId, generation)) {
+              await preferences.setRegisteredUser(registered ? userId : null);
+            }
           }
-          final installation = await preferences.installationId();
-          final version = await appVersion();
-          if (!_current(userId, generation)) return;
-          await devices.register(
-              userId: userId,
-              installationId: installation,
-              token: currentToken,
-              appVersion: version,
-              locale: locale());
+          if (registered && _current(userId, generation)) onRegistered?.call();
         }, 'registration'));
+  }
+
+  Future<bool> _register(String userId, int generation, String? token) async {
+    final permission = await messaging.getPermission();
+    if (!_current(userId, generation)) return false;
+    permissionChanged(permission);
+    if (permission != PushPermission.authorized) return false;
+    final currentToken = token ?? await messaging.getToken();
+    if (!_current(userId, generation) ||
+        currentToken == null ||
+        currentToken.isEmpty) {
+      return false;
+    }
+    final installation = await preferences.installationId();
+    final version = await appVersion();
+    if (!_current(userId, generation)) return false;
+    return devices.register(
+        userId: userId,
+        installationId: installation,
+        token: currentToken,
+        appVersion: version,
+        locale: locale());
   }
 
   Future<void> requestPermission({bool retry = false}) async {
@@ -188,11 +207,15 @@ class PushLifecycleController {
     }
   }
 
-  Future<void> _deleteTransport() => _transportDeletion ??= _registrations
-      .then((_) => _guard(() async {
-            if (messaging.supported) await messaging.deleteToken();
-          }, 'transport_deletion'))
-      .whenComplete(() => _transportDeletion = null);
+  /// 토큰 삭제가 실패해도 등록 기록은 지운다.
+  Future<void> _deleteTransport() =>
+      _transportDeletion ??= _registrations.then((_) async {
+        await _guard(
+            () => preferences.setRegisteredUser(null), 'registration_record');
+        await _guard(() async {
+          if (messaging.supported) await messaging.deleteToken();
+        }, 'transport_deletion');
+      }).whenComplete(() => _transportDeletion = null);
 
   Future<void> foreground(PushMessage message) async {
     final userId = _userId;

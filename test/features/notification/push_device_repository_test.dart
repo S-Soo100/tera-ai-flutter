@@ -13,12 +13,13 @@ void main() {
         calls.add((name, params));
       },
     );
-    await repo.register(
+    final registered = await repo.register(
         userId: 'a',
         installationId: 'installation',
         token: 'test-token',
         appVersion: '1+1',
         locale: 'ko');
+    expect(registered, isTrue);
     expect(calls.single.$1, 'register_push_device');
     expect(calls.single.$2, <String, Object?>{
       'p_installation_id': 'installation',
@@ -28,12 +29,13 @@ void main() {
       'p_locale': 'ko',
     });
     userId = 'b';
-    await repo.register(
+    final skipped = await repo.register(
         userId: 'a',
         installationId: 'installation',
         token: 'old-token',
         appVersion: '1+1',
         locale: 'ko');
+    expect(skipped, isFalse);
     expect(calls, hasLength(1));
     await repo.deactivate('installation');
     expect(calls.last.$1, 'deactivate_push_device');

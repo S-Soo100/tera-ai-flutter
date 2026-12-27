@@ -57,6 +57,10 @@ const knownNotificationKinds = {
 bool usesSafetyChannel(String kind) =>
     kind.startsWith('safety.') || kind == envAlertNotificationKind;
 
+/// 예약 실행 결과는 폰이 직접 걸던 예약 알림과 같은 채널(`schedule`)로 띄운다.
+/// 서버 발송(`firebase-message.mjs`)과 같은 규칙이어야 한다.
+bool usesScheduleChannel(String kind) => kind.startsWith('device.action.');
+
 class AppNotification {
   AppNotification.fromJson(Map<String, Object?> json)
       : id = _string(json['id']),
