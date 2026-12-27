@@ -689,6 +689,11 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
       _settleGroup();
       return;
     }
+    // BLE 이름으로 확실한 통합 모듈은 서버가 PAIR_OK 전에 짝을 이어 두므로 못
+    // 묶으면 실패다. 그룹이 없으면 도마뱀 연결 후보에서 빠지니 조용히 넘기지
+    // 않고 [다시 묶기]를 띄운다(2026-12-27).
+    final hub = state.results.values.any((r) =>
+        r.outcome == DeviceAddOutcome.registered && r.candidate.isHub);
     state = state.copyWith(busy: true, groupError: false);
     try {
       final groupId = await _group(_account, Map.unmodifiable(ids));
@@ -696,15 +701,15 @@ class DeviceAddFlowController extends StateNotifier<DeviceAddState> {
         state = state.copyWith(
             groupId: groupId,
             busy: false,
-            groupError: false,
+            groupError: hub && groupId == null,
             groupSettled: true);
       }
     } catch (_) {
-      // 카메라 하나 경로의 실패는 '다시 묶기'를 띄우지 않는다 — 단독 카메라
-      // 결과 화면(이어 추가·기존 연결)이 그대로 남는다.
+      // 통합 모듈이 아닌 카메라 하나의 실패는 '다시 묶기'를 띄우지 않는다 —
+      // 단독 카메라 결과 화면(이어 추가·기존 연결)이 그대로 남는다.
       if (_active) {
         state = state.copyWith(
-            busy: false, groupError: !singleCamera, groupSettled: true);
+            busy: false, groupError: hub || !singleCamera, groupSettled: true);
       }
     }
   }

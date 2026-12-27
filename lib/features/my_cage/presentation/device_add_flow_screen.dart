@@ -941,13 +941,13 @@ class _DeviceAddFlowScreenState extends ConsumerState<DeviceAddFlowScreen> {
         .any((r) => r.outcome == DeviceAddOutcome.registrationPending);
     // 허브모듈: 카메라 하나만 등록됐어도 짝 사육장이 함께 든 한 기기다. 제목·
     // [사육장 추가하기] 숨김은 후보(BLE 광고 이름) 기준이라 자동 묶기가 실패해도
-    // 허브모듈 완료다(2026-12-03). 이름에 `_HUB_`가 없는 옛 펌웨어 허브는
+    // 카메라 단독으로 보지 않는다(2026-12-03). 못 묶은 허브는 도마뱀 연결 대신
+    // [다시 묶기]만 권한다(2026-12-27). 이름에 `_HUB_`가 없는 옛 펌웨어 허브는
     // 지금처럼 묶인 그룹(groupId)으로 알아본다(2026-11-30).
     final hubNew = isNew(PairTargetKind.camera) &&
         state.resultOf(PairTargetKind.camera)!.candidate.isHub;
     final hubDone = confirmed == 1 && (hubNew || state.groupId != null);
-    final canAddPet = (confirmed == 2 && !state.groupError) ||
-        hubDone ||
+    final canAddPet = ((confirmed == 2 || hubDone) && !state.groupError) ||
         (_joinedGroupId != null && !_joinedGroupHasPet);
     // Figma 2619:22995(2026-12-24) — [도마뱀 등록하기]만 남은 완료 화면. 실패·
     // 대기·묶기 실패나 Wi-Fi만 바꾼 기기가 섞이면 아래의 종류별 제목을 쓴다.

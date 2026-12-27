@@ -1239,24 +1239,27 @@ void main() {
     await tester.pump();
   });
 
-  // 짝 사육장이 아직 안 보여(groupId 없음) 혼자 남은 허브도 완료 화면이다 —
-  // [사육장 추가하기] 숨김은 후보(BLE 이름) 기준.
-  testWidgets('허브 결과 — 묶기 실패해도 사육장 추가하기 없음', (tester) async {
+  // 못 묶은 허브는 도마뱀 연결 후보에서 빠지므로 완료라고 하지 않고 다시 묶게
+  // 한다(2026-12-27 리뷰). [사육장 추가하기] 숨김은 그대로 후보(BLE 이름) 기준.
+  testWidgets('허브 결과 — 묶기 실패는 완료가 아니라 다시 묶기', (tester) async {
     await pumpFlow(
         tester,
         const DeviceAddState(
             step: DeviceAddStep.results,
             ssid: 'home',
+            groupError: true,
             groupSettled: true,
             results: {'physical-h': hubRegistered}));
     expect(tester.takeException(), isNull);
-    expect(find.text('기기 추가 완료'), findsOneWidget);
-    expect(find.text('허브모듈을 등록했어요'), findsNothing);
-    expect(find.text('device_add_continue_device_subtitle'.tr()), findsNothing);
-    expect(find.text('device_add_done_subtitle'.tr()), findsOneWidget);
+    expect(find.text('기기 추가 완료'), findsNothing);
+    expect(find.text('device_add_hub_done'.tr()), findsOneWidget);
+    expect(find.text('device_add_group_error'.tr()), findsOneWidget);
+    expect(find.text('device_add_retry_group'.tr()), findsOneWidget);
+    expect(find.text('device_add_done_subtitle'.tr()), findsNothing);
     expect(find.byKey(const Key('device_add_continue_kind')), findsNothing);
     expect(find.byKey(const Key('device_add_link_existing')), findsNothing);
-    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
+    expect(find.byKey(const Key('device_add_pet')), findsNothing);
+    expect(find.byKey(const Key('device_add_later')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
