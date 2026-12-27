@@ -433,7 +433,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('기기 이름이 길어도 이름표와 체크 칸이 밀리지 않는다', (tester) async {
+  testWidgets('기기 이름이 길면 이름표 아래로 내리고 체크 칸은 그대로다', (tester) async {
     const long = '아주아주아주아주 긴 이름을 붙인 우리집 거실 사육장 기기 이름';
     await pump(tester, groups: const [
       PetFormGroupOption(
@@ -456,8 +456,12 @@ void main() {
           329);
       final name = tester.getRect(
           find.descendant(of: row(index), matching: find.text(long)));
-      expect(name.right, 321);
-      expect(name.height, lessThan(24));
+      final labelRect = tester.getRect(
+          find.descendant(of: row(index), matching: find.text(label)));
+      expect(name.left, 88);
+      expect(name.top, greaterThanOrEqualTo(labelRect.bottom));
+      expect(name.right, lessThanOrEqualTo(321));
+      expect(name.bottom, lessThanOrEqualTo(tester.getRect(row(index)).bottom));
     }
     expect(tester.takeException(), isNull);
   });

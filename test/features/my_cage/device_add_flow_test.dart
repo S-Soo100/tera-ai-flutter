@@ -1434,6 +1434,40 @@ void main() {
       expect(controller.state.busy, isFalse);
     });
 
+    // 통합 모듈(BLE 이름으로 확실한 허브)은 못 묶으면 도마뱀 연결 후보에서
+    // 빠진다 — 조용히 넘기지 않고 다시 묶을 수 있게 한다(2026-12-27 리뷰).
+    test('통합 모듈을 못 묶으면 groupError, 다시 묶으면 풀린다', () async {
+      const hub = DeviceAddCandidate(
+          physicalId: 'physical-h',
+          kind: PairTargetKind.camera,
+          name: 'FB2_P4_CAM_HUB_ab12',
+          rssi: -41);
+      for (final withDevice in [false, true]) {
+        for (final throws in [false, true]) {
+          final reason = 'withDevice=$withDevice throws=$throws';
+          var fail = true;
+          controller = build((_) async {
+            if (!fail) return 'hub-group';
+            if (throws) throw StateError('save failed');
+            return null;
+          });
+          controller.select(hub);
+          if (withDevice) controller.select(device);
+          await controller.connect('home', 'password');
+          expect(controller.state.groupId, isNull, reason: reason);
+          expect(controller.state.groupError, isTrue, reason: reason);
+          expect(controller.state.groupSettled, isTrue, reason: reason);
+          expect(controller.state.busy, isFalse, reason: reason);
+
+          fail = false;
+          await controller.groupConfirmed();
+          expect(controller.state.groupId, 'hub-group', reason: reason);
+          expect(controller.state.groupError, isFalse, reason: reason);
+          if (!(withDevice && throws)) controller.dispose();
+        }
+      }
+    });
+
     test('single device skips auto group', () async {
       controller = build((_) async => 'unexpected');
       controller.select(device);
