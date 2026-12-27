@@ -105,6 +105,14 @@ class LocalNotifications {
       description: 'push_channel_safety_description'.tr(),
       importance: Importance.high,
     ));
+    // 서버가 보내는 예약 결과 푸시도 이 채널을 쓴다. 폰이 예약 알림을 건 적이
+    // 없어도 채널이 있어야 한다.
+    await android?.createNotificationChannel(AndroidNotificationChannel(
+      'schedule',
+      'notif_channel_schedule_name'.tr(),
+      description: 'notif_channel_schedule_desc'.tr(),
+      importance: Importance.high,
+    ));
     _pluginReady = true;
   }
 
@@ -127,8 +135,15 @@ class LocalNotifications {
       required String title,
       required String body,
       required bool safety,
+      bool schedule = false,
       required String payload}) async {
     await ensurePluginReady();
+    final (channelId, channelName) = schedule
+        ? ('schedule', 'notif_channel_schedule_name')
+        : safety
+            ? ('vivanaut_safety', 'push_channel_safety_name')
+            : ('vivanaut_default', 'push_channel_default_name');
+    final high = safety || schedule;
     await plugin.show(
       id: id,
       title: title,
@@ -136,11 +151,10 @@ class LocalNotifications {
       payload: payload,
       notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-        safety ? 'vivanaut_safety' : 'vivanaut_default',
-        (safety ? 'push_channel_safety_name' : 'push_channel_default_name')
-            .tr(),
-        importance: safety ? Importance.high : Importance.defaultImportance,
-        priority: safety ? Priority.high : Priority.defaultPriority,
+        channelId,
+        channelName.tr(),
+        importance: high ? Importance.high : Importance.defaultImportance,
+        priority: high ? Priority.high : Priority.defaultPriority,
       )),
     );
   }

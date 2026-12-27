@@ -42,6 +42,8 @@ class _Notifs implements ScheduleNotificationSync {
   Future<void> sync(String deviceId, List<Schedule> schedules) async =>
       single.add(deviceId);
   @override
+  Future<void> cancelSchedules() async {}
+  @override
   Future<bool> pruneExcept(Set<String> deviceIds) async => false;
   @override
   Future<bool> isFull() async => false;

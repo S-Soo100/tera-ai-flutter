@@ -8,7 +8,9 @@ String pushPlatformName([TargetPlatform? platform]) =>
         : 'android';
 
 abstract interface class PushDevicePort {
-  Future<void> register(
+  /// 서버에 실제로 등록했으면 true. 계정이 바뀌었거나 토큰이 비어 요청하지
+  /// 않았으면 false, 요청이 실패하면 던진다.
+  Future<bool> register(
       {required String userId,
       required String installationId,
       required String token,
@@ -30,13 +32,13 @@ class PushDeviceRepository implements PushDevicePort {
   final String Function() _platform;
 
   @override
-  Future<void> register(
+  Future<bool> register(
       {required String userId,
       required String installationId,
       required String token,
       required String appVersion,
       required String locale}) async {
-    if (_currentUserId() != userId || token.trim().isEmpty) return;
+    if (_currentUserId() != userId || token.trim().isEmpty) return false;
     await _rpc('register_push_device', {
       'p_installation_id': installationId,
       'p_fcm_token': token,
@@ -44,6 +46,7 @@ class PushDeviceRepository implements PushDevicePort {
       'p_app_version': appVersion,
       'p_locale': locale,
     });
+    return true;
   }
 
   @override

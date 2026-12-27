@@ -7,6 +7,7 @@ import '../../../core/config/feature_flags.dart';
 import '../../../core/network/terra_rest_client.dart';
 import '../../../core/supabase/supabase_provider.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../notification/presentation/push_providers.dart';
 import '../data/command_history_repository.dart';
 import '../data/schedule_notification_sync.dart';
 import '../data/schedule_repository.dart';
@@ -21,8 +22,14 @@ final scheduleRepositoryProvider = Provider<ScheduleRepository>((ref) {
   return ScheduleRepository(ref.watch(terraRestClientProvider));
 });
 
-final scheduleNotificationSyncProvider =
-    Provider<ScheduleNotificationSync>((ref) => ScheduleNotificationSync());
+/// 등록 기록이 지금 계정 것일 때만 서버 푸시를 받는 폰으로 본다. 걸기 직전마다
+/// 새로 읽어야 하므로 watch하지 않는다.
+final scheduleNotificationSyncProvider = Provider<ScheduleNotificationSync>(
+    (ref) => ScheduleNotificationSync(receivesPush: () {
+          final userId = ref.read(currentUserProvider)?.id;
+          return userId != null &&
+              ref.read(pushPreferencesProvider).registeredUser() == userId;
+        }));
 
 /// 현재 사육장 예약들의 마지막 실행 결과(최근 7일, 예약 id → 결과).
 ///

@@ -7,7 +7,7 @@ import 'package:vivanaut/shared/services/local_notifications.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-      'concurrent initialization installs one callback and both remote channels; taps stay configurable',
+      'concurrent initialization installs one callback and all remote channels; taps stay configurable',
       () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     AndroidFlutterLocalNotificationsPlugin.registerWith();
@@ -39,7 +39,13 @@ void main() {
     final channels = calls
         .where((c) => c.method == 'createNotificationChannel')
         .map((c) => (c.arguments as Map<Object?, Object?>)['id']);
-    expect(channels, containsAll(['vivanaut_default', 'vivanaut_safety']));
+    expect(channels,
+        containsAll(['vivanaut_default', 'vivanaut_safety', 'schedule']));
+    final schedule = calls
+        .where((c) => c.method == 'createNotificationChannel')
+        .map((c) => c.arguments as Map<Object?, Object?>)
+        .singleWhere((c) => c['id'] == 'schedule');
+    expect(schedule['importance'], Importance.high.value);
     await core.deliverInitialTap();
     await core.deliverInitialTap();
     expect(taps, ['cold']);
@@ -61,5 +67,16 @@ void main() {
     expect(show['payload'], 'payload');
     expect((show['platformSpecifics'] as Map<Object?, Object?>)['channelId'],
         'vivanaut_safety');
+    await core.showRemote(
+        id: -43,
+        title: '제목',
+        body: '본문',
+        safety: false,
+        schedule: true,
+        payload: 'payload');
+    final details = (calls.lastWhere((c) => c.method == 'show').arguments
+        as Map<Object?, Object?>)['platformSpecifics'] as Map<Object?, Object?>;
+    expect(details['channelId'], 'schedule');
+    expect(details['importance'], Importance.high.value);
   });
 }
