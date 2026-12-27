@@ -100,10 +100,15 @@ class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
       const SizedBox(height: 24),
       ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Column(children: [
-            for (final (index, row) in widget.rows.indexed)
-              _row(context, index, row),
-          ])),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final stacked = widget.choose &&
+                widget.rows.any(
+                    (row) => !_fitsOneLine(context, row, constraints.maxWidth));
+            return Column(children: [
+              for (final (index, row) in widget.rows.indexed)
+                _row(context, index, row, stacked: stacked),
+            ]);
+          })),
     ]);
     final footer = Column(mainAxisSize: MainAxisSize.min, children: [
       ManagementButton(
@@ -146,46 +151,94 @@ class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
               ])));
   }
 
-  Widget _row(BuildContext context, int index, LinkConfirmRow row) {
+  static const _rowPadding = 16.0;
+  static const _iconSize = 36.0;
+  static const _rowGap = 12.0;
+  static const _checkGap = 8.0;
+  static const _checkSize = 24.0;
+
+  /// 고르는 화면에서 이름표와 이름이 한 줄에 다 들어가는가. 큰 글자나 긴 이름이
+  /// 한 줄에서 잘리면 어느 기기인지 모른 채 고르게 된다(2026-12-27).
+  bool _fitsOneLine(BuildContext context, LinkConfirmRow row, double width) {
+    double measure(String text) {
+      var style = DefaultTextStyle.of(context)
+          .style
+          .merge(managementStyle(context, weight: FontWeight.w600));
+      if (MediaQuery.boldTextOf(context)) {
+        style = style.copyWith(fontWeight: FontWeight.bold);
+      }
+      final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context))
+        ..layout();
+      final result = painter.width;
+      painter.dispose();
+      return result;
+    }
+
+    final room = width -
+        _rowPadding * 2 -
+        _iconSize -
+        _rowGap * 2 -
+        _checkGap -
+        _checkSize;
+    return measure(row.label) + measure(row.name) <= room;
+  }
+
+  /// [stacked]면 이름을 이름표 아래로 내려 두 줄까지 보인다 — 줄마다 다르면
+  /// 어수선해 한 줄이라도 안 들어가면 모든 줄을 같이 바꾼다.
+  Widget _row(BuildContext context, int index, LinkConfirmRow row,
+      {required bool stacked}) {
     final glass = context.glass;
     final selected = _selected == index;
+    final label = Text(row.label,
+        style: managementStyle(context, weight: FontWeight.w600));
+    final name = Text(row.name,
+        textAlign: stacked ? TextAlign.left : TextAlign.right,
+        maxLines: stacked ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: managementStyle(context,
+            weight: FontWeight.w600, color: glass.textPrimary));
     final body = Container(
-        height: 64,
+        constraints: const BoxConstraints(minHeight: 64),
         decoration: BoxDecoration(
             color: glass.surfaceTint,
             // Figma 2619:23324 — 줄 안쪽 아래 선 1(마지막 줄은 없음).
             border: widget.choose && index < widget.rows.length - 1
                 ? Border(bottom: BorderSide(color: glass.border))
                 : null),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(
+            horizontal: _rowPadding, vertical: stacked ? 12 : 0),
         child: Row(children: [
           Container(
-              width: 36,
-              height: 36,
+              width: _iconSize,
+              height: _iconSize,
               decoration: BoxDecoration(
                   color: glass.textSecondary, shape: BoxShape.circle),
               child: Center(
                   child: FigmaIcon.tinted(row.icon,
                       size: 20,
                       color: ManagementColors.buttonForeground(context)))),
-          const SizedBox(width: 12),
-          Text(row.label,
-              style: managementStyle(context, weight: FontWeight.w600)),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Text(row.name,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: managementStyle(context,
-                      weight: FontWeight.w600, color: glass.textPrimary))),
+          const SizedBox(width: _rowGap),
+          if (stacked)
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [label, const SizedBox(height: 4), name]))
+          else ...[
+            label,
+            const SizedBox(width: _rowGap),
+            Expanded(child: name),
+          ],
           if (widget.choose) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: _checkGap),
             FigmaIcon.tinted(
                 selected
                     ? 'redesign_v2/check_box_300'
                     : 'redesign_v2/check_box_outline_blank_400',
-                size: 24,
+                size: _checkSize,
                 color: selected ? glass.navSelected : glass.deviceOff),
           ],
         ]));
