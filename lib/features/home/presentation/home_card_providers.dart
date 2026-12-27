@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,7 @@ import '../data/home_card_order_store.dart';
 import '../domain/enclosure_set.dart';
 import '../domain/home_card.dart';
 import '../domain/schedule_device.dart';
+import 'cage_control_actions.dart' show mistLockProvider;
 import 'control_pending.dart';
 import 'home_control_providers.dart';
 import 'home_set_providers.dart';
@@ -214,7 +216,12 @@ final bulkDockCountProvider = Provider.autoDispose
     total++;
     final link = ref.watch(moduleLinkProvider(id));
     final reported = state == ActuatorState.on || state == ActuatorState.off;
-    if (link == ModuleLink.online && state == ActuatorState.on) on++;
+    // 분무는 3초라 보고를 놓칠 수 있어, 카드처럼 방금 누른 것도 켜짐으로 센다.
+    final misting = device == ScheduleDevice.mist &&
+        ref.watch(mistLockProvider(id)).isLocked(clock.now());
+    if (link == ModuleLink.online && (state == ActuatorState.on || misting)) {
+      on++;
+    }
     if (link == ModuleLink.unknown ||
         (link == ModuleLink.online && !reported)) {
       unknown++;

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/core/theme/viva_colors.dart';
+import 'package:vivanaut/features/home/presentation/cage_control_actions.dart';
+import 'package:vivanaut/features/home/domain/mist_lock.dart';
 import 'package:vivanaut/features/home/domain/env_realtime_values.dart';
 import 'package:vivanaut/features/home/domain/schedule_device.dart';
 import 'package:vivanaut/features/home/presentation/control_pending.dart';
@@ -491,6 +493,28 @@ void main() {
           VivaColors.labelSecondary);
       expect(_textColor(tester, _tile(ScheduleDevice.cool), '온열 매트'),
           VivaColors.labelSecondary);
+    });
+
+    scheduleTest('분무 중 — 보고를 놓쳐도 카드와 바가 함께 켜지고 함께 꺼진다', (tester) async {
+      final h = CardHome()..w.bulk.link['c'] = ModuleLink.offline;
+      await pumpCardHome(tester, h);
+      expect(_status(tester, ScheduleDevice.mist), '전체 꺼짐');
+      void lock(String id, DateTime? until) => h.container
+          .read(mistLockProvider(id).notifier)
+          .state = MistLock(lockedUntil: until);
+      final until = DateTime.now().add(const Duration(minutes: 1));
+      for (final id in ['a', 'c']) {
+        lock(id, until);
+      }
+      await waitFor(tester, 300);
+      expect(_glyph(tester, _icon('a', ScheduleDevice.mist)), FigmaIcons.mistOn);
+      expect(_status(tester, ScheduleDevice.mist), '1/5 켜짐',
+          reason: '끊긴 사육장은 세지 않는다');
+      expect(_glyph(tester, _tile(ScheduleDevice.mist)), FigmaIcons.mistOn);
+      expect(_status(tester, ScheduleDevice.fan), '전체 꺼짐');
+      lock('a', null);
+      await waitFor(tester, 300);
+      expect(_status(tester, ScheduleDevice.mist), '전체 꺼짐');
     });
 
     scheduleTest('쓸 수 있는 매트가 없으면 비활성화와 준비 중 안내', (tester) async {
