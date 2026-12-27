@@ -188,8 +188,9 @@ final liveCardIdProvider = StateProvider.autoDispose<String?>((_) => null);
 
 // ── 일괄 제어 시트 ────────────────────────────────────────────────────────────
 
-/// 시트를 펼쳐 두었나. 화면을 오가도 남는다.
-final bulkDockExpandedProvider = StateProvider<bool>((_) => true);
+/// 시트를 펼쳐 두었나. 앱을 켤 때마다 접힌 채 시작하고(2026-12-28 사용자 결정),
+/// 켜 둔 동안에는 화면을 오가도 남는다.
+final bulkDockExpandedProvider = StateProvider<bool>((_) => false);
 
 /// 일괄 제어 타일의 개수 — [total]은 그 기능이 있는 사육장 수. 연결이 끊긴 사육장도
 /// [total]에 들지만 켜짐으로 세지 않는다. 켜진 것은 없고 아직 모르는 사육장이 있으면

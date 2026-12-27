@@ -550,6 +550,15 @@ void main() {
       }
     });
 
+    scheduleTest('앱을 켜면 접혀 있고, 누르면 펼쳐진다', (tester) async {
+      final h = CardHome();
+      await pumpCardHome(tester, h, bottom: 34, dockExpanded: null);
+      expect(tester.getRect(_sheet).height, closeTo(79, .1));
+      await _tap(tester, _toggle);
+      await waitFor(tester, 600);
+      expect(tester.getRect(_sheet).height, closeTo(247, .1));
+    });
+
     scheduleTest('밀거나 눌러 접고, 화면을 다녀와도 그대로다', (tester) async {
       final semantics = tester.ensureSemantics();
       final h = CardHome();
