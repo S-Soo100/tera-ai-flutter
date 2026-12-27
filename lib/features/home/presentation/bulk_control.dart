@@ -175,7 +175,8 @@ class BulkControl {
   ///
   /// [duration]이 null이면 '계속'. [durationById]에 키가 있는 기기는 그 값을
   /// 쓴다(null = '계속'). LED의 시간은 자동 끄기 상한을 보고한 기기에만 싣는다 —
-  /// 나머지는 시간을 읽지 않고 `ok`만 준다.
+  /// 나머지는 시간을 읽지 않고 `ok`만 준다. LED 밝기도 [brightnessById]에 있는
+  /// 기기는 그 값을, 없으면 [brightness]를 쓴다.
   ///
   /// [restart]의 환기팬은 껐다가 켠다. 타이머가 도는 팬은 시간 있는 켜기를
   /// `busy`로 거절한다. **끄기가 확인되지 않으면 켜기를 보내지 않는다.**
@@ -189,6 +190,7 @@ class BulkControl {
     Duration? duration,
     Map<String, Duration?>? durationById,
     int? brightness,
+    Map<String, int> brightnessById = const {},
     Set<String> restart = const {},
   }) {
     final (:on, :off) = _actionsOf(d);
@@ -260,7 +262,7 @@ class BulkControl {
                 ? ledCommandPayload(
                     on: true,
                     dimmable: _deviceOf(id)?.ledDimmable ?? false,
-                    brightness: brightness,
+                    brightness: brightnessById[id] ?? brightness,
                     duration: remaining)
                 : remaining == null
                     ? null

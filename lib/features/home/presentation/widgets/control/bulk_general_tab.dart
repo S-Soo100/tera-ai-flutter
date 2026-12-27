@@ -308,6 +308,19 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     return 60;
   }
 
+  /// 이 시트에서 밝기를 고르지 않았을 때 기기마다 지금 밝기 — 시간만 바꾸는데
+  /// 저마다 다르던 밝기가 하나로 맞춰지면 안 된다.
+  Map<String, int> _ownBrightness(Iterable<BulkTarget> selected) =>
+      !_isLed || _brightness != null
+          ? const {}
+          : {
+              for (final t in selected)
+                if (ref.read(telemetryStreamProvider(t.deviceId)).valueOrNull
+                    case final r?
+                    when r.led == ActuatorState.on && (r.ledBrightness ?? 0) > 0)
+                  t.deviceId: r.ledBrightness!
+            };
+
   int? _brightnessToSend(Iterable<BulkTarget> selected) => _isLed
       ? (_brightness ?? _reportedBrightness(selected)).round()
       : null;
@@ -476,6 +489,19 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
 
   // ── 켜진 채 바꾸기 ──
 
+  /// 켜진 채 시간을 바꿀 수 있는가 — 모두 '계속'일 때만이다. 따로 켠 기기들도
+  /// 된다(바꾸면 새 일괄 실행으로 묶인다). 자동 환기는 펌웨어 타이머가 돌고
+  /// 있을 수 있고, 방금 끝난 타이머는 곧 꺼진다.
+  bool _retimable(Iterable<DeviceRunState> runs, DateTime now) =>
+      !_isMat &&
+      _settling == null &&
+      runs.isNotEmpty &&
+      runs.every((r) =>
+          r.isOn &&
+          !r.timeLocked(now) &&
+          !r.endingSoon(now) &&
+          r.activity?.origin != ActivityOrigin.auto);
+
   void _step(int delta, {required bool on}) => setState(() {
         // 켜진 채 바꿀 수 있는 것은 '계속'뿐이라 거기서 출발한다.
         _time = cycleChoice(
@@ -503,16 +529,13 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     // 다른 명령을 보내는 중이면 값만 되돌린다.
     if (_sending) return setState(_dropAdjust);
     await _exclusive(() async {
-      /// 아직 시간을 바꿔도 되는 실행. 그 사이 예약·다른 폰이 타이머를 걸었거나
-      /// 이력을 모르게 됐으면 null.
-      BulkRun? open() {
-        final run = _scopeOf(_targets).run;
-        final now = clock.now();
-        return run == null ||
-                _isMat ||
-                run.memberIds.any((id) => _runOf(id).timeLocked(now))
-            ? null
-            : run;
+      /// 아직 시간을 바꿔도 되는 기기들. 그 사이 예약·다른 폰이 타이머를
+      /// 걸었거나 이력을 모르게 됐으면 null.
+      ({String? runId, Set<String> ids})? open() {
+        final scope = _scopeOf(_targets);
+        return _retimable(scope.ids.map(_runOf), clock.now())
+            ? (runId: scope.run?.runId, ids: scope.ids)
+            : null;
       }
 
       final scope = _scopeOf(_targets);
@@ -525,16 +548,20 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       if (run == null) return _dropAdjust();
       if (_chosen == null && _brightnessBefore == null) return;
       final duration = _chosenDuration;
-      final confirmed = await _confirmOverlap(run.memberIds, duration);
+      final confirmed = await _confirmOverlap(run.ids, duration);
       if (!mounted) return;
       final now = open();
-      if (!confirmed || now == null || now.runId != run.runId) {
+      // 묻지 않은 기기가 늘었으면 보내지 않는다.
+      if (!confirmed ||
+          now == null ||
+          now.runId != run.runId ||
+          !run.ids.containsAll(now.ids)) {
         return _dropAdjust();
       }
       await _adjustRun(_scopeOf(_targets).selected,
-          runId: run.runId,
+          runId: run.runId ?? const Uuid().v4(),
           sent: (value: _chosen),
-          durations: {for (final id in now.memberIds) id: duration},
+          durations: {for (final id in now.ids) id: duration},
           onFailed: _dropAdjust);
     });
   }
@@ -552,13 +579,17 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final names = _namesOf(_targets);
     final ids = _Scope(selected).ids;
     final brightness = _brightnessToSend(selected);
+    final own = _ownBrightness(selected);
     _sent = sent;
     _depart(true, ids);
     final r = await _sendBulk(
         context,
         _device,
         (c) => c.turnOn(_device, durations.keys.toList(),
-            runId: runId, durationById: durations, brightness: brightness));
+            runId: runId,
+            durationById: durations,
+            brightness: brightness,
+            brightnessById: own));
     if (r.failed.isNotEmpty || r.offline.isNotEmpty) {
       feedback.show(
           bulkResultMessage(r, on: true, nameOf: (id) => names[id] ?? id));
@@ -937,10 +968,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final usable = ready && !busy && scope.selected.isNotEmpty;
     final timeEnabled = usable &&
         !scope.scheduledOnly &&
-        (!on ||
-            (scope.run != null &&
-                !_isMat &&
-                !runs.any((r) => r.timeLocked(now))));
+        (!on || _retimable(runs, now));
     final brightnessEnabled = usable &&
         !scope.scheduledOnly &&
         _settling == null &&

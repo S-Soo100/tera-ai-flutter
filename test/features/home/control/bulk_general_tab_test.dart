@@ -228,7 +228,7 @@ void main() {
       expect(w.sent, isEmpty, reason: '일괄 실행이 없으면 선택만 바뀐다');
       expect(_target(tester), '선택된 기기(2)');
       expect(find.text('켜짐'), findsOneWidget);
-      expect(_timeLocked(tester), isTrue);
+      expect(_timeLocked(tester), isFalse);
       await _tap(tester, _switch);
       await _finish(tester);
       expect(w.actions, ['a:fan_off', 'b:fan_off']);
@@ -572,6 +572,75 @@ void main() {
           {(1800000, 'r1')});
       expect(find.text('켜짐 · 29m 58s 뒤 종료'), findsOneWidget);
       expect(_timeLocked(tester), isTrue);
+      await drainBulk(tester);
+    });
+
+    testWidgets("따로 켠 '계속' — 고른 시간을 새 실행 하나로 묶어 보낸다", (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..turnedOn('a', _fan)
+        ..turnedOn('b', _fan);
+      await openBulk(tester, w, _fan);
+      expect(_time(tester), '계속');
+      expect(_timeLocked(tester), isFalse);
+      await _tap(tester, _next, 2);
+      expect(_time(tester), '30분');
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on'], reason: '끄지 않고 바꾼다');
+      expect({for (final c in w.sent) c.payload?['duration_ms']}, {1800000});
+      expect({for (final c in w.sent) c.sourceId}, hasLength(1));
+      expect(w.sent.first.sourceId, isNotNull);
+      expect(find.text('켜짐 · 29m 58s 뒤 종료'), findsOneWidget);
+      expect(_timeLocked(tester), isTrue);
+      await drainBulk(tester);
+    });
+
+    testWidgets('따로 켜진 것 중 타이머·자동 환기·방금 끝난 것이 있으면 잠근다', (tester) async {
+      for (final setUp in <void Function(BulkWorld)>[
+        (w) => w.timer('b', _fan, _h, _m * 30),
+        (w) => w.turnedOn('b', _fan, source: 'auto', duration: _h),
+        (w) => w.turnedOn('b', _fan, source: 'auto'),
+        (w) => w.timer('b', _fan, _h, const Duration(seconds: -5)),
+      ]) {
+        final w = BulkWorld(['a', 'b'])..turnedOn('a', _fan);
+        setUp(w);
+        await openBulk(tester, w, _fan);
+        expect(_power(tester).on, isTrue);
+        expect(_timeLocked(tester), isTrue);
+        await tester.pumpWidget(const SizedBox());
+      }
+      await drainBulk(tester);
+    });
+
+    testWidgets("따로 켠 '계속' — 기다리는 사이 다른 폰이 타이머를 걸면 되돌린다", (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..turnedOn('a', _fan)
+        ..turnedOn('b', _fan);
+      await openBulk(tester, w, _fan);
+      await _tap(tester, _next);
+      w.addHistory('b', 'fan_on', duration: _h);
+      w.container.invalidate(deviceActivitiesProvider('b'));
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect(w.sent, isEmpty);
+      await drainBulk(tester);
+    });
+
+    testWidgets("따로 켠 '계속' — 예약과 겹치면 묻고, 취소하면 되돌린다", (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..turnedOn('a', _fan)
+        ..turnedOn('b', _fan);
+      w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
+      await openBulk(tester, w, _fan);
+      await _tap(tester, _prev);
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_modal, findsOneWidget);
+      await _tap(tester, find.text('취소'));
+      await _finish(tester);
+      expect(w.sent, isEmpty);
+      expect(_time(tester), '계속');
+      expect(_timeLocked(tester), isFalse);
       await drainBulk(tester);
     });
 
@@ -1043,6 +1112,16 @@ void main() {
       await drainBulk(tester);
     });
 
+    testWidgets("따로 켠 '계속' 매트는 시간을 잠근다", (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..turnedOn('a', ScheduleDevice.cool)
+        ..turnedOn('b', ScheduleDevice.cool);
+      await openBulk(tester, w, ScheduleDevice.cool);
+      expect(_power(tester).on, isTrue);
+      expect(_timeLocked(tester), isTrue);
+      await drainBulk(tester);
+    });
+
     testWidgets('6시간, 30분 남은 C — 꺼진 A·B만 켠다', (tester) async {
       final w = BulkWorld(['a', 'b', 'c'])..timer('c', _mat, _h * 6, _m * 30);
       await openBulk(tester, w, _mat);
@@ -1102,6 +1181,46 @@ void main() {
       await _finish(tester);
       expect(w.actions, ['a:led_on', 'b:led_on']);
       expect({for (final c in w.sent) c.payload?['duration_ms']}, {7200000});
+      await drainBulk(tester);
+    });
+
+    testWidgets("따로 켠 '계속' — 시간만 바꾸면 밝기는 저마다 그대로다", (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..state['a'] = reading(led: ActuatorState.on, ledBrightness: 100)
+        ..state['b'] = reading(led: ActuatorState.on, ledBrightness: 35);
+      // 밝기 보고는 위에서 정했으니 이력만 넣는다.
+      for (final id in w.ids) {
+        w.addHistory(id, 'led_on', ago: _m * 5);
+      }
+      await openBulk(tester, w, _led);
+      expect(_time(tester), '계속');
+      expect(_timeLocked(tester), isFalse);
+      await _tap(tester, _next, 3);
+      expect(_time(tester), '2시간');
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect(w.actions, ['a:led_on', 'b:led_on']);
+      expect(w.of('a').single.payload,
+          {'brightness': 100, 'duration_ms': 7200000});
+      expect(
+          w.of('b').single.payload, {'brightness': 35, 'duration_ms': 7200000});
+      expect({for (final c in w.sent) c.sourceId}, hasLength(1));
+      await drainBulk(tester);
+    });
+
+    testWidgets('시간과 밝기를 함께 바꾸면 고른 밝기로 한 번에 보낸다', (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..turnedOn('a', _led)
+        ..turnedOn('b', _led);
+      await openBulk(tester, w, _led);
+      await _tap(tester, _next, 3);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(40);
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(40);
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect([for (final c in w.sent) c.payload],
+          List.filled(2, {'brightness': 40, 'duration_ms': 7200000}));
       await drainBulk(tester);
     });
 
