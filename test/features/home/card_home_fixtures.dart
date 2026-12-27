@@ -157,6 +157,8 @@ class CardHome {
   void publishCameras() => _cameras.add(_all);
 }
 
+/// 카드 홈을 띄운다. 일괄 제어 시트는 펼친 채 시작한다. 앱의 처음 상태로 보려면 [dockExpanded]를
+/// null로 준다.
 Future<void> pumpCardHome(
   WidgetTester tester,
   CardHome h, {
@@ -165,6 +167,7 @@ Future<void> pumpCardHome(
   double scale = 1,
   bool dark = false,
   double bottom = 0,
+  bool? dockExpanded = true,
   List<Override> extra = const [],
   Widget Function(Widget child)? wrap,
 }) async {
@@ -186,7 +189,12 @@ Future<void> pumpCardHome(
               textScaler: AppTextScaler(TextScaler.linear(scale))),
           child: child!));
   await tester.pumpWidget(ProviderScope(
-      overrides: [...h.overrides, ...extra],
+      overrides: [
+        ...h.overrides,
+        if (dockExpanded case final open?)
+          bulkDockExpandedProvider.overrideWith((_) => open),
+        ...extra,
+      ],
       child: wrap == null ? app : wrap(app)));
   h.w.bulk.container =
       ProviderScope.containerOf(tester.element(find.byType(Router<Object>)));
