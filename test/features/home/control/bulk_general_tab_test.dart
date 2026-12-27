@@ -644,6 +644,81 @@ void main() {
       await drainBulk(tester);
     });
 
+    testWidgets("따로 켠 '계속' — 한 대만 실패하면 선택에 남아 함께 꺼진다", (tester) async {
+      final w = BulkWorld(['a', 'b', 'c'])
+        ..turnedOn('a', _fan)
+        ..turnedOn('b', _fan)
+        ..turnedOn('c', _fan)
+        ..script['b'] = [kBusy, kBusy, kBusy];
+      await openBulk(tester, w, _fan);
+      await _tap(tester, _next, 2);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(w.of('b'), hasLength(3));
+      expect(_target(tester), '전체 기기');
+      expect(find.text('켜짐'), findsOneWidget, reason: '함께 끝나지 않는다');
+      expect(_time(tester), '--', reason: '30분과 계속이 섞였다');
+      expect(_timeLocked(tester), isTrue);
+      w.sent.clear();
+      await _tap(tester, _switch);
+      await _finish(tester);
+      expect(w.actions, ['a:fan_off', 'b:fan_off', 'c:fan_off']);
+      await drainBulk(tester);
+    });
+
+    testWidgets('한 대만 실패한 뒤 바뀐 기기가 끊기면 — 나머지를 끄고 끊긴 곳을 알린다', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c'])
+        ..turnedOn('a', _fan)
+        ..turnedOn('b', _fan)
+        ..turnedOn('c', _fan)
+        ..script['b'] = [kBusy, kBusy, kBusy];
+      await openBulk(tester, w, _fan);
+      await _tap(tester, _next, 2);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      w.setLink('a', ModuleLink.offline);
+      await _finish(tester);
+      expect(_target(tester), '전체 기기', reason: '끊긴 a는 고를 수 없다');
+      w.sent.clear();
+      await _tap(tester, _switch);
+      await _finish(tester);
+      expect(w.actions, containsAll(['b:fan_off', 'c:fan_off']));
+      expect(find.textContaining('A 사육장'), findsWidgets,
+          reason: '끄지 못한 a를 알린다');
+      await drainBulk(tester);
+    });
+
+    testWidgets('시간을 바꾸지 못한 한 대만 골라 다시 바꿀 수 있다', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c'])
+        ..turnedOn('a', _fan)
+        ..turnedOn('b', _fan)
+        ..turnedOn('c', _fan)
+        ..script['b'] = [kBusy, kBusy, kBusy];
+      await openBulk(tester, w, _fan);
+      await _tap(tester, _next, 2);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      w.sent.clear();
+      await _openPicker(tester);
+      await _toggle(tester, 'a');
+      await _toggle(tester, 'c');
+      await _tap(tester, _back);
+      expect(w.sent, isEmpty);
+      expect(_target(tester), 'B 사육장');
+      expect(_time(tester), '계속');
+      expect(_timeLocked(tester), isFalse);
+      await _tap(tester, _next, 2);
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect(w.actions, ['b:fan_on']);
+      expect(w.sent.single.payload?['duration_ms'], 1800000);
+      expect(_target(tester), 'B 사육장');
+      await drainBulk(tester);
+    });
+
     testWidgets('기다리는 사이 남은 시간을 모르게 되면 보내지 않고 되돌린다', (tester) async {
       final w = BulkWorld(['a', 'b'])
         ..turnedOn('a', _fan, sourceId: 'r1')
@@ -1221,6 +1296,57 @@ void main() {
       await _finish(tester);
       expect([for (final c in w.sent) c.payload],
           List.filled(2, {'brightness': 40, 'duration_ms': 7200000}));
+      await drainBulk(tester);
+    });
+
+    testWidgets('밝기 변경을 취소한 뒤 시간만 바꾸면 밝기는 저마다 그대로다', (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..state['a'] = reading(led: ActuatorState.on, ledBrightness: 100)
+        ..state['b'] = reading(led: ActuatorState.on, ledBrightness: 35);
+      for (final id in w.ids) {
+        w.addHistory(id, 'led_on', ago: _m * 5);
+      }
+      w.schedules['b'] = [scheduleIn('s', ScheduleAction.ledOn, _h)];
+      await openBulk(tester, w, _led);
+      await _tap(tester, _next, 3);
+      expect(_time(tester), '2시간');
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(40);
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(40);
+      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_modal, findsOneWidget);
+      await _tap(tester, find.text('취소'));
+      await _finish(tester);
+      expect(w.sent, isEmpty);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 100);
+      await _tap(tester, _next);
+      expect(_time(tester), '30분');
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect(w.of('a').single.payload?['brightness'], 100);
+      expect(w.of('b').single.payload?['brightness'], 35);
+      await drainBulk(tester);
+    });
+
+    testWidgets('따로 켠 LED — 밝기 변경이 한 대만 실패해도 함께 꺼진다', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c'])
+        ..turnedOn('a', _led)
+        ..turnedOn('b', _led)
+        ..turnedOn('c', _led)
+        ..script['b'] = [kBusy, kBusy, kBusy];
+      await openBulk(tester, w, _led);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(40);
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(40);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(_time(tester), '계속');
+      w.sent.clear();
+      await _tap(tester, _switch);
+      await _finish(tester);
+      expect(w.actions, ['a:led_off', 'b:led_off', 'c:led_off']);
       await drainBulk(tester);
     });
 

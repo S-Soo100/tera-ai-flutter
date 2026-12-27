@@ -99,8 +99,9 @@ typedef _Picking = ({BulkRun? run, Set<String> initial, Set<String> draft});
 
 /// 일괄 시트의 '일반' 탭(환기팬·LED·온열 매트)과 {실행 기기 선택}.
 ///
-/// 선택은 저장하지 않는다(R11). 우선순위: 도는 일괄 실행의 구성원 → 끄지 못한
-/// 기기 → 이 시트에서 고른 기기 → 지금 고를 수 있는 기기 전부.
+/// 선택은 저장하지 않는다(R11). 우선순위: 끄지 못한 기기 → 일부만 바뀌어 붙잡아
+/// 둔 선택 → 도는 일괄 실행의 구성원 → 이 시트에서 고른 기기 → 지금 고를 수
+/// 있는 기기 전부.
 ///
 /// 선택 화면의 머리와 뒤로가기는 시트가 그린다 — [closePicker]를 부른다.
 class BulkGeneralTab extends ConsumerStatefulWidget {
@@ -138,6 +139,10 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   /// 끄지 못해 켜진 채 남은 기기 — 다시 누르면 이 기기들만 끈다.
   Set<String> _stuck = const {};
 
+  /// 따로 켠 기기들을 바꾸다 일부만 됐을 때의 선택. 된 기기만 새 실행으로 묶여,
+  /// 그대로 두면 안 된 기기가 켜진 채 선택에서 빠지고 끄기도 가지 않는다.
+  Set<String> _held = const {};
+
   /// 누른 뒤 결과가 나올 때까지. 확인 창이 떠 있는 동안도 든다.
   bool _sending = false;
   _Flight? _flight;
@@ -147,8 +152,9 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
 
   double? _brightness;
 
-  /// 아직 보내지 않은 밝기 변경의 직전 값 — 실패하면 여기로 되돌린다.
-  double? _brightnessBefore;
+  /// 아직 보내지 않은 밝기 변경의 직전 값 — 실패하면 여기로 되돌린다. 안의
+  /// null은 고른 적이 없다는 뜻이다(기기마다 자기 밝기를 지킨다).
+  ({double? value})? _brightnessBefore;
 
   _Picking? _picking;
 
@@ -206,6 +212,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         !setEquals(run?.memberIds.toSet(), _Scope(stuck).ids)) {
       return _Scope(stuck);
     }
+    final held = pick(_held);
+    if (held.any((t) => t.group == TargetGroup.on)) return _Scope(held);
     if (run != null) return _Scope(pick(run.memberIds), run: run);
     // 골라 둔 기기가 모두 끊겼으면 빈 채로 둔다 — 전체로 넘어가면 고르지 않은
     // 사육장이 켜진다.
@@ -350,6 +358,15 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         targetLabel: _targetLabel(_targets, selected),
       ));
 
+  /// [ids]를 바꾼 뒤의 선택. [moved]가 전부면 새 실행이 그대로 선택이 된다.
+  /// 일부만 됐으면([apart]: 묶여 있지 않던 기기들) 고른 그대로 붙잡아 둔다.
+  void _hold(Set<String> ids, Iterable<String> moved, {bool apart = false}) {
+    final all = moved.toSet().containsAll(ids);
+    _held = !(all && ids.length > 1) && (_held.isNotEmpty || (apart && !all))
+        ? ids
+        : const {};
+  }
+
   /// [changed]의 이력이 새 명령을 말할 때까지 선택과 시간을 붙잡아 둔다 — 그
   /// 사이에는 방금 켠 기기가 실행 id 없이 보인다.
   Future<void> _settle(Set<String> selected, Iterable<String> changed) async {
@@ -407,6 +424,9 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       for (final t in scope.selected)
         if (t.group != TargetGroup.off) t.deviceId,
       ...?scope.run?.offlineIds,
+      // 붙잡아 둔 선택 중 끊긴 실행 구성원도 끄지 못했다고 알린다.
+      if (scope.run == null)
+        ...?currentBulkRun(targets)?.offlineIds.where(_held.contains),
     ];
     if (ids.isEmpty) return;
     final feedback = ControlFeedback.of(context);
@@ -418,6 +438,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         bulkResultMessage(r, on: false, nameOf: (id) => names[id] ?? id));
     if (!mounted) return;
     _sent = null;
+    _held = const {};
     _stuck = r.failed.keys.toSet();
   }
 
@@ -473,6 +494,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     if (r.ok.isEmpty) {
       _sent = null;
     } else {
+      _hold(selected, r.ok);
       unawaited(_settle(selected, r.ok));
     }
   }
@@ -559,7 +581,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         return _dropAdjust();
       }
       await _adjustRun(_scopeOf(_targets).selected,
-          runId: run.runId ?? const Uuid().v4(),
+          runId: run.runId,
           sent: (value: _chosen),
           durations: {for (final id in now.ids) id: duration},
           onFailed: _dropAdjust);
@@ -567,10 +589,11 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   }
 
   /// 켜진 기기들에 바뀐 값을 보낸다. 잘되면 조용하고, 안 된 곳만 알린다. 한
-  /// 대도 안 되면 [onFailed].
+  /// 대도 안 되면 [onFailed]. [runId]가 null이면 묶여 있지 않던 기기들이라 새
+  /// 실행으로 묶는다.
   Future<void> _adjustRun(
     List<BulkTarget> selected, {
-    required String runId,
+    required String? runId,
     required _Time? sent,
     required Map<String, Duration?> durations,
     required VoidCallback onFailed,
@@ -586,7 +609,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         context,
         _device,
         (c) => c.turnOn(_device, durations.keys.toList(),
-            runId: runId,
+            runId: runId ?? const Uuid().v4(),
             durationById: durations,
             brightness: brightness,
             brightnessById: own));
@@ -597,16 +620,19 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     if (!mounted) return;
     if (r.ok.isEmpty) return onFailed();
     _brightnessBefore = null;
+    _hold(ids, r.ok, apart: runId == null);
+    // 새 시간이 걸린 곳과 아닌 곳이 섞였다 — 시간은 이력이 말하는 대로 둔다.
+    if (_held.isNotEmpty && r.ok.length < ids.length) _sent = null;
     unawaited(_settle(ids, r.ok));
   }
 
   void _revertBrightness() {
-    if (_brightnessBefore case final before?) _brightness = before;
+    if (_brightnessBefore case (:final value)) _brightness = value;
     _brightnessBefore = null;
   }
 
-  void _dragBrightness(double v, double shown) => setState(() {
-        _brightnessBefore ??= shown;
+  void _dragBrightness(double v) => setState(() {
+        _brightnessBefore ??= (value: _brightness);
         _brightness = v;
       });
 
@@ -639,7 +665,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         return _revertBrightness();
       }
       await _adjustRun(scope.selected,
-          runId: scope.run?.runId ?? const Uuid().v4(),
+          runId: scope.run?.runId,
           sent: _knownTime(runs.values, now) ?? _sent,
           durations: durations,
           onFailed: _revertBrightness);
@@ -687,6 +713,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final all = _targets.where((t) => t.selectable).map((t) => t.deviceId);
     _picked = ids.containsAll(all) ? null : ids;
     _stuck = const {};
+    if (_held.isNotEmpty) _held = ids;
   }
 
   /// 연 뒤 사용자가 **직접 바꾼 것만** 적용한다 — 그 사이 다른 폰이 끈 구성원은
@@ -1073,7 +1100,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     return ControlBrightnessRow(
       value: value,
       accent: accent,
-      onChanged: enabled ? (v) => _dragBrightness(v, value) : null,
+      onChanged: enabled ? (v) => _dragBrightness(v) : null,
       onChangeEnd: (_) => _releaseBrightness(),
     );
   }
