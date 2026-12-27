@@ -389,7 +389,19 @@ void main() {
     expect(find.byKey(const Key('device_add_join')), findsNothing);
     expect(saves(), isEmpty);
     expect(server.groupOf('camera', 'C-new'), isNull);
+    // 아직 못 묶었으니 완료가 아니다 — 서버가 짝을 이은 뒤 다시 묶는다.
+    expect(find.text('기기 추가 완료'), findsNothing);
+    expect(find.text('device_add_group_error'.tr()), findsOneWidget);
+    expect(find.byKey(const Key('device_add_pet')), findsNothing);
+    server.devices
+        .add({'id': 'D-hub', 'name': '허브 1', 'enclosure_id': null});
+    server.cameras.firstWhere((r) => r['id'] == 'C-new')['device_id'] = 'D-hub';
+    await tester.tap(find.text('device_add_retry_group'.tr()));
+    await tester.pumpAndSettle();
+    expect(server.groupOf('device', 'D-hub'), 'g-new-1');
+    expect(server.groupOf('camera', 'C-new'), 'g-new-1');
     expect(find.text('기기 추가 완료'), findsOneWidget);
+    expect(find.byKey(const Key('device_add_pet')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

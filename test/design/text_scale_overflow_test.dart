@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -937,6 +938,50 @@ void main() {
               tester,
               find.text('거실 사육장 ${choose ? 5 : 0}'),
               find.byKey(const Key('primary')));
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      // 이름이 '허브…'로 잘리면 어느 기기인지 모른 채 고른다(2026-12-27 리뷰).
+      for (final size in [_figmaSize, _smallSize]) {
+        testWidgets('기기 고르기 이름이 잘리지 않는다 · ${size.width}', (tester) async {
+          await _pump(
+              tester,
+              system,
+              LinkConfirmScreen(
+                  centered: true,
+                  choose: true,
+                  title: 'pet_form_link_choose_title'.tr(),
+                  subtitle: 'pet_form_link_subtitle'.tr(),
+                  rows: const [
+                    LinkConfirmRow(
+                        icon: FigmaIcons.homeGlyph,
+                        label: '통합 모듈',
+                        name: '허브모듈 1'),
+                    LinkConfirmRow(
+                        icon: FigmaIcons.homeGlyph,
+                        label: '통합 모듈',
+                        name: '거실 허브모듈 2'),
+                  ],
+                  primaryLabel: 'pet_form_link_confirm'.tr(),
+                  secondaryLabel: 'pairing_pet_later'.tr(),
+                  onPrimary: (_) async {}),
+              size: size);
+          for (final (index, name) in ['허브모듈 1', '거실 허브모듈 2'].indexed) {
+            final text = find.text(name);
+            expect(
+                tester
+                    .renderObject<RenderParagraph>(find.descendant(
+                        of: text, matching: find.byType(RichText)))
+                    .didExceedMaxLines,
+                isFalse,
+                reason: name);
+            final row = tester
+                .getRect(find.byKey(ValueKey('link-confirm-row-$index')));
+            expect(row.height, greaterThanOrEqualTo(64));
+            expect(tester.getRect(text).bottom, lessThanOrEqualTo(row.bottom));
+            if (system == 1.0 && size == _figmaSize) expect(row.height, 64);
+          }
           expect(tester.takeException(), isNull);
         });
       }
