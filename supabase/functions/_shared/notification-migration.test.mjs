@@ -315,3 +315,17 @@ test('dispatcher sends deliveries concurrently and finishes every batch before f
   assert.match(dispatch, /await Promise\.allSettled\(/);
   assert.match(dispatch, /\n {2}\}\n {2}if \(unfinished\) throw/);
 });
+
+// ── [용건] 사육장 형식(2026-12-27) ───────────────────────────────────────────
+test('title format migration leaves every other branch and the insert part untouched', () => {
+  const formatMigration = readFileSync(
+    new URL('../../migrations/20261227010000_notification_title_format.sql', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotMatch(formatMigration, /CREATE TRIGGER|DROP /);
+  const previous = functionBlock(namesMigration, 'notification_event_after_insert');
+  const next = functionBlock(formatMigration, 'notification_event_after_insert');
+  assert.ok(previous && next, 'trigger function must exist in both migrations');
+  const tail = (block) => block.slice(block.indexOf("WHEN 'community.comment' THEN"));
+  assert.equal(tail(next), tail(previous));
+});
