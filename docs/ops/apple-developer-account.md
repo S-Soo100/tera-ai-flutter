@@ -93,6 +93,8 @@
 - 업로드: `tools/testflight.sh` (스킬 `testflight`). main이 정식 값(팀 `XYNNB47RN3`·`com.vivanaut.app`)을 들고 있고 TestFlight도 정식 앱으로 올린다(2026-11-24 사용자 결정). 스크립트는 값을 바꾸지 않고 검사만 한다(출시 계획 Task 3, 2026-11-27): 팀·번들·iPhone 전용 각 3벌을 확인하고, 로컬 export한 앱에서 서명 팀·`aps-environment=production`·time-sensitive·Firebase 번들을 검사한 뒤에만 업로드한다. 업로드는 `origin/main`에서만, 병합 전 브랜치는 `--dry-run --ref origin/<브랜치>`. App Store Connect에 정식 앱 레코드가 생기기 전(U3)에는 업로드가 실패한다. 로컬 실기기 실행은 Xcode에 bss.rol20 로그인 필요.
 - 업로드 경고: 배포 대상 iOS 14.0 → 2027년 4월부터 15.0 이상 필요(ITMS-90068).
 - 암호화 수출 규정 답변: "OS 암호화를 대체하거나 병행하는 표준 알고리즘"(Flutter BoringSSL·WebRTC DTLS/SRTP), 프랑스 배포 없음.
+  - **0.197.28(624)부터 `ios/Runner/Info.plist`의 `ITSAppUsesNonExemptEncryption=false`로 미리 답한다**(2026-12-28 사용자 결정). 지금까지 위 답으로 저장된 결과("앱의 비면제 암호화 포함: 아니요")와 같은 값이다. 621(0.197.25)에서 질문에 잘못 답했는데 ASC 빌드 화면에 고치는 버튼이 없었다(저장된 결과는 597과 같은 "아니요"라 그대로 둠).
+  - **다시 판단해야 할 때:** 자체 제작·비표준 암호화를 넣거나, 배포 국가에 프랑스를 추가할 때.
 
 ## TestFlight 업로드 절차 원문 (CLAUDE.md에서 옮김)
 
