@@ -144,11 +144,11 @@
 - Must know: 새 문자열은 `"env_detail_marker_mist_humid": "{} {} · 직전 습도 {}%"`(시각, 기기 이름, 습도)다. 습도는 `formatCompact`로 쓴다. 지금은 원본이 남은 약 7일치만 나온다.
 - Acceptance: `flutter analyze` 에러 0, `flutter test` 전체 통과.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
+- [x] **Step 1: 실패하는 테스트를 쓴다**
   - 직전 원본 39.6, 30분 평균 46.5 → `measuredHumidity` 39.6. 원본이 없으면 null이고 `humidity`는 46.5.
   - `measuredHumidity: 39.6`인 분무의 `Tooltip.message`에 `39.6`이 있다. null인 분무와 환기는 지금 문구 그대로다.
-- [ ] **Step 2:** 두 테스트 파일을 돌려 실패를 확인하고, 구현한 뒤 통과를 확인한다.
-- [ ] **Step 3:** 버전을 한 칸 올리고 CHANGELOG를 쓴 뒤 전체 검사를 돌린다. 커밋 `feat(home): 분무 표시에 직전 습도 보여주기`, main 병합.
+- [x] **Step 2:** 두 테스트 파일을 돌려 실패를 확인하고, 구현한 뒤 통과를 확인한다.
+- [x] **Step 3:** 버전을 한 칸 올리고 CHANGELOG를 쓴 뒤 전체 검사를 돌린다. 커밋 `feat(home): 분무 표시에 직전 습도 보여주기`, main 병합.
 
 ### Task 3: 하루치 5분 자료 읽기
 

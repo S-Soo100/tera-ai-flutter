@@ -24,6 +24,10 @@ class ControlLogEntry {
 
   final double? temperature;
   final double? humidity;
+
+  /// 명령 직전에 **실제로 잰** 습도. [humidity]를 30분 평균으로 채운 기록은
+  /// null이다 — 평균을 "직전 습도"라고 보여 주면 안 된다(2026-12-27 제보).
+  final double? measuredHumidity;
   final double? deltaTemperature;
   final double? deltaHumidity;
 
@@ -55,6 +59,7 @@ class ControlLogEntry {
     required this.at,
     this.temperature,
     this.humidity,
+    this.measuredHumidity,
     this.deltaTemperature,
     this.deltaHumidity,
     this.startedAt,
@@ -370,6 +375,7 @@ List<ControlLogEntry> buildControlLog({
       at: p.at,
       temperature: t.measured ?? t.average,
       humidity: h.measured ?? h.average,
+      measuredHumidity: h.measured,
       deltaTemperature: dT,
       deltaHumidity: dH,
       startedAt: startedAt,

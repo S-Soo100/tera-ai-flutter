@@ -277,6 +277,7 @@ void main() {
       );
       expect(log.single.humidity, 39.6);
       expect(log.single.temperature, 21.0);
+      expect(log.single.measuredHumidity, 39.6);
     });
 
     test('센서 오류·0값·60초 넘은 값은 건너뛰고 지표별로 고른다', () {
@@ -293,6 +294,8 @@ void main() {
       );
       expect(log.single.temperature, 24.5);
       expect(log.single.humidity, 50); // 쓸 측정값이 없으면 기존 30분 평균.
+      // 평균으로 채운 값은 실측이라고 내놓지 않는다.
+      expect(log.single.measuredHumidity, isNull);
     });
 
     test('변화량은 켜짐·꺼짐을 같은 기준끼리만 뺀다', () {

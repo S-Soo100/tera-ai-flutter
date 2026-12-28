@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/glass_palette.dart';
+import '../../../../shared/domain/actuator_marker.dart';
 import '../../../../shared/domain/am_pm_time.dart';
 import '../../../../shared/domain/axis_bounds.dart';
 import '../../../../shared/domain/control_log.dart';
@@ -414,13 +415,28 @@ class _EnvDayChartState extends State<EnvDayChart> {
           // Figma 1081:4873 — 28 마커가 32 띠 가운데(y+2).
           top: (EnvDayChart.markerBand - EnvDayChart.markerSize) / 2,
           child: Tooltip(
-            message:
-                '${formatAmPmTime(spots[i].e.at)} ${controlKindNameKey(spots[i].e.kind).tr()}',
+            message: _markerMessage(spots[i].e),
             triggerMode: TooltipTriggerMode.tap,
             child: controlEntryIcon(spots[i].e, glass, EnvDayChart.markerSize),
           ),
         ),
     ];
+  }
+
+  /// 마커를 눌렀을 때의 문구. 분무는 **직전에 실제로 잰** 습도를 붙인다 —
+  /// 곡선은 평균이라 40% 미만에서 뿌린 것이 40% 위에서 뿌린 것처럼 읽힌다
+  /// (2026-12-27 제보). 실측이 없으면 평균으로 채우지 않고 붙이지 않는다.
+  String _markerMessage(ControlLogEntry e) {
+    final time = formatAmPmTime(e.at);
+    final name = controlKindNameKey(e.kind).tr();
+    final humidity = e.measuredHumidity;
+    if (e.kind != MarkerKind.mist ||
+        e.state == ControlLogState.off ||
+        humidity == null) {
+      return '$time $name';
+    }
+    return 'env_detail_marker_mist_humid'
+        .tr(args: [time, name, formatCompact(humidity)]);
   }
 
   /// 손가락 표시 상자(Figma 1610:7245 Box 143×66) — 윗줄 시각 12/500
