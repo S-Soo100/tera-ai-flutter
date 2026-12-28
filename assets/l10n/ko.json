@@ -1234,6 +1234,7 @@
   "env_detail_auto_vent_off": "자동 환기 꺼짐",
   "env_detail_auto_mist_for": "자동 분무 {}초 작동",
   "env_detail_time_reason": "{} · {}",
+  "env_detail_marker_mist_humid": "{} {} · 직전 습도 {}%",
   "auto_reason_vent_humid_high": "습도 높음",
   "auto_reason_vent_temp_high": "온도 높음",
   "auto_reason_vent_both": "온도·습도 높음",
