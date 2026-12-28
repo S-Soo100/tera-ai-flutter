@@ -9,7 +9,7 @@ import 'package:vivanaut/features/my_cage/domain/telemetry_bucket.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
 import 'package:vivanaut/shared/domain/env_day.dart';
 
-/// 오늘 화면은 마감 전 칸까지 읽고(원본 꼬리), 1분마다 다시 읽는다
+/// 오늘 화면은 마감 전 30분 칸까지 읽고(원본 꼬리), 1분마다 다시 읽는다
 /// (2026-11-04 — 오늘 최고 25인데 현재 26.9·알림 27.7이던 사고).
 class _Repo implements SupabaseModuleControlRepository {
   final calls = <String>[];
@@ -26,13 +26,6 @@ class _Repo implements SupabaseModuleControlRepository {
       String deviceId, DateTime from,
       {DateTime? to}) async {
     calls.add('tail');
-    return const [];
-  }
-
-  @override
-  Future<List<TelemetryBucket>> telemetryDay(String deviceId, DateTime from,
-      {required DateTime to, bool withTail = false}) async {
-    calls.add('day(withTail: $withTail)');
     return const [];
   }
 
@@ -67,12 +60,12 @@ void main() {
     addTearDown(sub.close);
     ticks.add(DateTime.now());
     await container.read(envDayBucketsProvider.future);
-    expect(repo.calls, ['day(withTail: true)']);
+    expect(repo.calls, ['tail']);
 
     ticks.add(DateTime.now().add(const Duration(minutes: 1)));
     await settle();
     await container.read(envDayBucketsProvider.future);
-    expect(repo.calls, ['day(withTail: true)', 'day(withTail: true)']);
+    expect(repo.calls, ['tail', 'tail']);
   });
 
   test('지난 날은 마감 칸만 읽고 틱에 다시 읽지 않는다', () async {
@@ -85,7 +78,7 @@ void main() {
     ticks.add(DateTime.now().add(const Duration(minutes: 1)));
     await settle();
     await container.read(envDayBucketsProvider.future);
-    expect(repo.calls, ['day(withTail: false)']);
+    expect(repo.calls, ['closed']);
   });
 
   test('홈 오늘 최고·최저도 원본 꼬리까지 읽는다', () async {

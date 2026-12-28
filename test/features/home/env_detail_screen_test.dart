@@ -106,9 +106,6 @@ class _SettingsRepo implements DeviceSettingsRepository {
 /// 제어 기록의 1분 재조회를 흉내 낸다.
 final _logTick = StateProvider<int>((ref) => 0);
 
-/// 그래프 데이터가 새로 온 것을 흉내 낸다. null이면 기본 데이터.
-final _chartOverride = StateProvider<EnvChartData?>((ref) => null);
-
 /// true면 현재 기기가 사라진 것(다른 기기로 바뀐 것)을 흉내 낸다.
 final _deviceGone = StateProvider<bool>((ref) => false);
 
@@ -146,8 +143,8 @@ Future<void> _pump(
         ],
         envDailyAverageProvider.overrideWith((ref) async =>
             (temperature: 27.5, humidity: 55.0, countUnavailable: false)),
-        envDayChartDataProvider.overrideWith((ref) async =>
-            ref.watch(_chartOverride) ?? _chartData(empty: empty)),
+        envDayChartDataProvider
+            .overrideWith((ref) async => _chartData(empty: empty)),
         envDayExtremesProvider.overrideWith((ref) async => _extremes),
         envDayControlLogProvider.overrideWith((ref) async {
           ref.watch(_logTick);
@@ -269,30 +266,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ControlLogList.sectionKey), findsNothing);
     expect(find.text('env_log_load_failed'), findsOneWidget);
-  });
-  testWidgets('띄워 둔 손가락 상자는 뒤늦게 온 분무 시각에 다시 붙는다', (tester) async {
-    await _pump(tester);
-    final container =
-        ProviderScope.containerOf(tester.element(find.byType(EnvDetailScreen)));
-    container.read(envDetailScrubProvider.notifier).state = 0.2;
-    await tester.pump();
-    double? shown() =>
-        tester.widget<EnvDayChart>(find.byType(EnvDayChart)).scrubX;
-    expect(shown(), 0.2);
-
-    const mist = 0.199; // 하루의 0.001 = 약 1분 26초.
-    final base = _chartData();
-    container.read(_chartOverride.notifier).state = EnvChartData(
-      from: base.from,
-      to: base.to,
-      tempAxis: base.tempAxis,
-      humidAxis: base.humidAxis,
-      tempPoints: base.tempPoints,
-      humidPoints: const [(x: 0.1, y: 0.5), (x: mist, y: 0.1), (x: 0.4, y: 0.4)],
-      anchorXs: const [mist],
-    );
-    await tester.pumpAndSettle();
-    expect(shown(), mist);
   });
   testWidgets('일간 기본 — 타이틀·오늘 날짜·차트·제어 기록, → 숨김', (tester) async {
     await _pump(tester);

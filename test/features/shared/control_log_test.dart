@@ -342,16 +342,6 @@ void main() {
       expect(e.humidity, 39.6);
       expect(e.measuredHumidity, 39.6);
       expect(e.temperature, 21);
-      expect(e.measuredTemperature, 21);
-    });
-
-    test('measuredTemperature는 30분 평균으로 채운 기록에서 null', () {
-      final e = buildControlLog(
-        commandRows: [row('mist', at)],
-        buckets: [bucket(at, t: 20, h: 46.5)],
-      ).single;
-      expect(e.temperature, 20);
-      expect(e.measuredTemperature, isNull);
     });
 
     test('한쪽만 NULL이거나 0 이하면 그쪽만 비운다', () {

@@ -5,7 +5,6 @@ import '../data/command_history_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_provider.dart';
-import '../../../shared/domain/actuator_marker.dart';
 import '../../../shared/domain/control_log.dart';
 import '../../../shared/domain/env_chart_data.dart';
 import '../../../shared/domain/env_day.dart';
@@ -46,9 +45,9 @@ void _watchDayRefresh(Ref ref, EnvDay day) {
   }));
 }
 
-/// 보고 있는 날의 5분 칸(5분 자료가 없는 구간은 30분 칸). 기기가 없으면 빈 목록.
+/// 보고 있는 날의 30분 버킷. 기기가 없으면 빈 목록.
 ///
-/// **오늘**은 마감 전 칸까지 원본으로 채우고(`telemetryDay(withTail: true)`)
+/// **오늘**은 마감 전 30분 칸까지 원본으로 채우고([telemetryHistoryWithTail])
 /// 1분 틱마다 다시 읽는다 — 마감 칸만 읽으면 최고·최저·그래프가 30분 넘게
 /// 늦어 현재값·실시간 알림과 어긋났다(2026-11-04). 지난 날은 날짜가 바뀔
 /// 때만 다시 읽는다.
@@ -63,36 +62,21 @@ final envDayBucketsProvider =
   // 오늘은 아직 안 지난 시간을 물어볼 이유가 없다 — 끝을 now로 자른다.
   final now = DateTime.now();
   final to = day.end.isBefore(now) ? day.end : now;
-  return repository.telemetryDay(deviceId, day.start,
-      to: to, withTail: day.containsNow(now));
+  return day.containsNow(now)
+      ? repository.telemetryHistoryWithTail(deviceId, day.start, to: to)
+      : repository.telemetryHistory(deviceId, day.start, to: to);
 });
-
-/// 그래프에 직전 실측을 넣을 분무 — 자동·수동 모두, 실측이 하나라도 있는 것만.
-/// 30분 평균으로 채운 옛 기록은 넣지 않는다(분무 뒤 값이 섞여 있다).
-List<EnvAnchor> mistAnchors(List<ControlLogEntry> log) => [
-      for (final e in log)
-        if (e.kind == MarkerKind.mist &&
-            e.state != ControlLogState.off &&
-            (e.measuredTemperature != null || e.measuredHumidity != null))
-          (
-            at: e.at,
-            temperature: e.measuredTemperature,
-            humidity: e.measuredHumidity,
-          ),
-    ];
 
 /// 보고 있는 날의 차트 데이터. x = 0(자정)~1(다음 자정) — 오늘의 미도래
 /// 구간은 점이 없어 빈 영역으로 남는다(§A.5).
 ///
-/// 분무 자리에는 제어 기록의 직전 실측을 넣는다. 기록은 **기다리지 않는다** —
-/// 늦거나 실패하면 5분 평균만으로 그린다.
+/// 분무 자리까지 전부 30분 평균이다(2026-12-28 사용자 결정). 직전 실측은
+/// 물방울 말풍선과 제어 기록이 보여 준다.
 final envDayChartDataProvider =
     FutureProvider.autoDispose<EnvChartData>((ref) async {
   final day = ref.watch(envDetailDayProvider);
-  final log = ref.watch(envDayLogViewProvider).valueOrNull ?? const [];
   final buckets = await ref.watch(envDayBucketsProvider.future);
-  return EnvChartData.from(buckets,
-      from: day.start, to: day.end, anchors: mistAnchors(log));
+  return EnvChartData.from(buckets, from: day.start, to: day.end);
 });
 
 /// 보고 있는 날의 최고/최저. **차트와 같은 창**을 쓴다(어긋나면 요약이
@@ -163,7 +147,7 @@ final envDayControlLogProvider =
       visibleTo: day.end);
 });
 
-/// 화면과 그래프가 읽는 제어 기록 — [envDayControlLogProvider]에서 **날짜나
+/// 화면과 그래프 마커가 읽는 제어 기록 — [envDayControlLogProvider]에서 **날짜나
 /// 기기가 바뀌기 전의 값**을 뺀 것.
 ///
 /// 오늘은 1분마다 다시 읽으므로 그동안, 또 한 번 실패해도 보던 기록을 유지해야
