@@ -211,6 +211,37 @@ void main() {
     gate.complete(_log());
     await tester.pumpAndSettle();
   });
+  testWidgets('같은 날 재조회가 실패해도 보이던 제어 기록을 지우지 않는다', (tester) async {
+    var calls = 0;
+    await _pump(tester,
+        loadLog: () =>
+            ++calls == 1 ? Future.value(_log()) : Future.error('offline'));
+    ProviderScope.containerOf(tester.element(find.byType(EnvDetailScreen)))
+        .read(_logTick.notifier)
+        .state++;
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.byKey(ControlLogList.sectionKey), findsOneWidget);
+    expect(find.text('env_log_load_failed'), findsNothing);
+  });
+  testWidgets('날짜를 바꾸면 이전 날 제어 기록을 새 날짜 아래 두지 않는다', (tester) async {
+    var calls = 0;
+    final gate = Completer<List<ControlLogEntry>>();
+    await _pump(tester,
+        loadLog: () => ++calls == 1 ? Future.value(_log()) : gate.future);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(EnvDetailScreen)));
+    container.read(envDetailDayProvider.notifier).state =
+        container.read(envDetailDayProvider).previous;
+    container.read(_logTick.notifier).state++;
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.byKey(ControlLogList.sectionKey), findsNothing);
+    gate.completeError('offline');
+    await tester.pumpAndSettle();
+    expect(find.byKey(ControlLogList.sectionKey), findsNothing);
+    expect(find.text('env_log_load_failed'), findsOneWidget);
+  });
   testWidgets('일간 기본 — 타이틀·오늘 날짜·차트·제어 기록, → 숨김', (tester) async {
     await _pump(tester);
 

@@ -60,6 +60,11 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
   /// 스크러버 위치(0~1). 손 떼도 유지, **날짜가 바뀌면 해제**(§A.5).
   double? get _scrubX => ref.watch(envDetailScrubProvider);
 
+  /// 지금 들고 있는 제어 기록이 어느 날 것인지. 1분 재조회 중이거나 실패했을 때
+  /// **같은 날**의 목록만 계속 보여 준다 — 날짜를 바꾼 뒤 이전 날 기록이 새 날짜
+  /// 아래 남지 않는다.
+  EnvDay? _logDay;
+
   /// 손가락 표시 상자의 위치 기준 — 범위 막대(Figma BarGraph)에 붙인다.
   final _scrubAnchor = LayerLink();
 
@@ -235,6 +240,10 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
     final chartAsync = ref.watch(envDayChartDataProvider);
     final logAsync = ref.watch(envDayControlLogProvider);
     final log = logAsync.valueOrNull ?? const [];
+    if (logAsync.hasValue && !logAsync.isLoading && !logAsync.hasError) {
+      _logDay = day;
+    }
+    final keepLog = _logDay == day;
 
     return ListView(
       // 안드로이드 edge-to-edge — 하단 시스템 바 높이를 직접 비운다(padding을
@@ -275,8 +284,10 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
         ),
         ..._alertCard(day),
         logAsync.when(
-          // 오늘은 1분마다 다시 읽는다 — 그동안 목록을 지우지 않는다.
-          skipLoadingOnReload: true,
+          // 오늘은 1분마다 다시 읽는다 — 그동안, 또 한 번 실패해도 목록을
+          // 지우지 않는다. 날짜를 바꿨을 때는 이전 날 목록을 남기지 않는다.
+          skipLoadingOnReload: keepLog,
+          skipError: keepLog,
           loading: () => _skeleton(glass, height: 160),
           error: (_, __) => Padding(
             padding: const EdgeInsets.all(20),
