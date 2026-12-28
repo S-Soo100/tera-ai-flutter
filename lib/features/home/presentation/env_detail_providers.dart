@@ -5,6 +5,7 @@ import '../data/command_history_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase/supabase_provider.dart';
+import '../../../shared/domain/actuator_marker.dart';
 import '../../../shared/domain/control_log.dart';
 import '../../../shared/domain/env_chart_data.dart';
 import '../../../shared/domain/env_day.dart';
@@ -66,13 +67,32 @@ final envDayBucketsProvider =
       to: to, withTail: day.containsNow(now));
 });
 
+/// 그래프에 직전 실측을 넣을 분무 — 자동·수동 모두, 실측이 하나라도 있는 것만.
+/// 30분 평균으로 채운 옛 기록은 넣지 않는다(분무 뒤 값이 섞여 있다).
+List<EnvAnchor> mistAnchors(List<ControlLogEntry> log) => [
+      for (final e in log)
+        if (e.kind == MarkerKind.mist &&
+            e.state != ControlLogState.off &&
+            (e.measuredTemperature != null || e.measuredHumidity != null))
+          (
+            at: e.at,
+            temperature: e.measuredTemperature,
+            humidity: e.measuredHumidity,
+          ),
+    ];
+
 /// 보고 있는 날의 차트 데이터. x = 0(자정)~1(다음 자정) — 오늘의 미도래
 /// 구간은 점이 없어 빈 영역으로 남는다(§A.5).
+///
+/// 분무 자리에는 제어 기록의 직전 실측을 넣는다. 기록은 **기다리지 않는다** —
+/// 늦거나 실패하면 5분 평균만으로 그린다.
 final envDayChartDataProvider =
     FutureProvider.autoDispose<EnvChartData>((ref) async {
   final day = ref.watch(envDetailDayProvider);
+  final log = ref.watch(envDayControlLogProvider).valueOrNull ?? const [];
   final buckets = await ref.watch(envDayBucketsProvider.future);
-  return EnvChartData.from(buckets, from: day.start, to: day.end);
+  return EnvChartData.from(buckets,
+      from: day.start, to: day.end, anchors: mistAnchors(log));
 });
 
 /// 보고 있는 날의 최고/최저. **차트와 같은 창**을 쓴다(어긋나면 요약이
