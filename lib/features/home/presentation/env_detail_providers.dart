@@ -108,15 +108,28 @@ final envDayControlLogProvider =
       starts.add(at);
     }
   }
-  final contextBuckets = await Future.wait([
+  // 작동 직전의 실제 측정값. 원본 보관 기간이 지난 명령은 묻지 않는다.
+  final rawSince = now.subtract(kRawTelemetryRetention);
+  final samplesFuture = repository.telemetryBefore(deviceId, [
+    for (final row in [
+      ...history.preceding.where((r) => isControlLogStart(r['action'])),
+      ...history.rows,
+    ])
+      if (DateTime.tryParse('${row['issued_at']}') case final at?
+          when at.isAfter(rawSince))
+        at,
+  ]);
+  final contextFuture = Future.wait([
     for (final start in starts)
       repository.telemetryHistory(
           deviceId, start.subtract(const Duration(minutes: 30)),
           to: start.add(const Duration(minutes: 30, microseconds: 1))),
   ]);
+  final (contextBuckets, samples) = await (contextFuture, samplesFuture).wait;
   return buildControlLog(
       commandRows: [...history.preceding, ...history.rows],
       buckets: [...buckets, ...contextBuckets.expand((rows) => rows)],
+      samples: samples,
       visibleFrom: day.start,
       visibleTo: day.end);
 });

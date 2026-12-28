@@ -180,8 +180,39 @@ class SupabaseModuleControlRepository {
         .gte('ts', tailFrom.toUtc().toIso8601String());
     if (to != null) q = q.lt('ts', to.toUtc().toIso8601String());
     final rows = await q.order('ts', ascending: false).limit(1000);
+    return TelemetryBucket.withOpenTail(
+        closed, TelemetryBucket.aggregate(_rawSamples(rows)));
+  }
+
+  /// [instants] 각각의 직전 [kEnvAtCommandWindow] 원본 측정값 — 제어 기록의
+  /// "작동 시점 온습도"용. 원본은 약 일주일만 남으므로 그보다 오래된 시각은
+  /// 빈 결과다(에러 아님).
+  Future<List<RawEnvSample>> telemetryBefore(
+    String deviceId,
+    List<DateTime> instants,
+  ) async {
+    // 3초 주기면 창 하나가 약 20행 — 40건이면 PostgREST 상한 1000행 안이다.
+    const chunk = 40;
+    final pages = await Future.wait([
+      for (var i = 0; i < instants.length; i += chunk)
+        _supabase
+            .from('telemetry')
+            .select('ts, t_a, h_a, a_ok')
+            .eq('device_id', deviceId)
+            .eq('a_ok', true)
+            .or([
+              for (final at in instants.skip(i).take(chunk))
+                'and(ts.gte.${at.subtract(kEnvAtCommandWindow).toUtc().toIso8601String()},'
+                    'ts.lte.${at.toUtc().toIso8601String()})',
+            ].join(','))
+            .order('ts', ascending: true),
+    ]);
+    return [for (final rows in pages) ..._rawSamples(rows)];
+  }
+
+  static List<RawEnvSample> _rawSamples(List<dynamic> rows) {
     final samples = <RawEnvSample>[];
-    for (final r in (rows as List).cast<Map<String, dynamic>>()) {
+    for (final r in rows.cast<Map<String, dynamic>>()) {
       final ts = DateTime.tryParse(r['ts']?.toString() ?? '');
       if (ts == null) continue;
       samples.add((
@@ -191,7 +222,6 @@ class SupabaseModuleControlRepository {
         ok: r['a_ok'] == true,
       ));
     }
-    return TelemetryBucket.withOpenTail(
-        closed, TelemetryBucket.aggregate(samples));
+    return samples;
   }
 }

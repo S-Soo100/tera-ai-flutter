@@ -255,6 +255,69 @@ void main() {
     });
   });
 
+  group('buildControlLog — 작동 직전 실제 측정값', () {
+    RawEnvSample sample(DateTime at, {double? t, double? h, bool ok = true}) =>
+        (ts: at.toUtc(), t: t, h: h, ok: ok);
+
+    // 2026-12-27 제보 실측: 02:16 자동 분무(습도 39.6%)가 02:30 칸 평균 73.4%로
+    // 표시되던 것.
+    test('분무 뒤 평균이 아니라 직전 측정값을 쓴다', () {
+      final at = DateTime(2026, 12, 27, 2, 16, 33);
+      final log = buildControlLog(
+        commandRows: [row('mist', at, source: 'auto', ms: 6000)],
+        buckets: [
+          bucket(DateTime(2026, 12, 27, 2), t: 20.5, h: 54.6),
+          bucket(DateTime(2026, 12, 27, 2, 30), t: 20.0, h: 73.4),
+        ],
+        samples: [
+          sample(at.subtract(const Duration(seconds: 5)), t: 21.1, h: 39.9),
+          sample(at.subtract(const Duration(seconds: 2)), t: 21.0, h: 39.6),
+          sample(at.add(const Duration(seconds: 1)), t: 20.9, h: 60),
+        ],
+      );
+      expect(log.single.humidity, 39.6);
+      expect(log.single.temperature, 21.0);
+    });
+
+    test('센서 오류·0값·60초 넘은 값은 건너뛰고 지표별로 고른다', () {
+      final at = DateTime(2026, 12, 27, 9);
+      DateTime before(int s) => at.subtract(Duration(seconds: s));
+      final log = buildControlLog(
+        commandRows: [row('fan_on', at)],
+        buckets: [bucket(at, t: 25, h: 50)],
+        samples: [
+          sample(before(1), t: 99, h: 99, ok: false),
+          sample(before(3), t: 24.5, h: 0),
+          sample(before(61), t: 23, h: 41),
+        ],
+      );
+      expect(log.single.temperature, 24.5);
+      expect(log.single.humidity, 50); // 쓸 측정값이 없으면 기존 30분 평균.
+    });
+
+    test('변화량은 켜짐·꺼짐을 같은 기준끼리만 뺀다', () {
+      final on = DateTime(2026, 12, 27, 9);
+      final off = DateTime(2026, 12, 27, 11);
+      final rows = [row('fan_on', on), row('fan_off', off)];
+      final buckets = [bucket(on, t: 25, h: 60), bucket(off, t: 24, h: 50)];
+      final both = buildControlLog(commandRows: rows, buckets: buckets, samples: [
+        sample(on, t: 26, h: 70),
+        sample(off, t: 23, h: 45),
+      ]);
+      expect(both.last.deltaTemperature, -3);
+      expect(both.last.deltaHumidity, -25);
+
+      // 켜짐 쪽 원본이 이미 지워졌으면 둘 다 30분 평균으로 뺀다.
+      final mixed = buildControlLog(
+          commandRows: rows,
+          buckets: buckets,
+          samples: [sample(off, t: 23, h: 45)]);
+      expect(mixed.last.temperature, 23);
+      expect(mixed.last.deltaTemperature, -1);
+      expect(mixed.last.deltaHumidity, -10);
+    });
+  });
+
   group('buildControlLog — 델타', () {
     test('off는 같은 kind의 직전 on과의 차이를 기록한다 (off쪽에만)', () {
       final on = DateTime(2026, 9, 2, 10);
