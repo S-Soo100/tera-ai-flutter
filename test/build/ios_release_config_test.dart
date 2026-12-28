@@ -108,6 +108,15 @@ void main() {
           reason: '로컬 네트워크(기기 직접 통신) 예외는 유지합니다');
     });
 
+    // 2026-12-28 사용자 결정 — 빌드마다 수출 규정을 손으로 답하다 잘못 고른 일이 있었다.
+    test('수출 규정: 비면제 암호화 없음을 미리 신고', () {
+      expect(
+          RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>')
+              .hasMatch(infoPlist),
+          isTrue,
+          reason: '이 키가 없으면 빌드를 올릴 때마다 수출 규정 질문이 뜹니다');
+    });
+
     // Task 2 — iOS 푸시(Xcode Signing & Capabilities에서 추가한 결과).
     test('푸시 entitlements는 Runner에만', () {
       const line = 'CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;';
