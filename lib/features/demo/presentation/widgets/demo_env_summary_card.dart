@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../shared/domain/env_extremes.dart';
 import '../../../../shared/domain/num_format.dart';
-import '../../../../shared/widgets/figma_icon.dart';
+import '../../../home/presentation/widgets/control/control_parts.dart'
+    show ScheduleChevron;
 
 /// 둘러보기 온습도 요약 카드 — 실제 홈 `EnvSummaryCard`(Figma A.4 ③, 369×69,
 /// surfaceTint r12) 모양 복제. 실제 카드는 실시간 provider를 읽어 데모에서
@@ -70,8 +71,7 @@ class DemoEnvSummaryCard extends StatelessWidget {
                       .tr(args: [_fmt(ex?.humidMax), _fmt(ex?.humidMin)]),
                 ),
               ),
-              FigmaIcon.tinted(FigmaIcons.arrowNext,
-                  color: glass.textSecondary, size: 18),
+              ScheduleChevron(color: glass.textSecondary),
             ],
           ),
         ),

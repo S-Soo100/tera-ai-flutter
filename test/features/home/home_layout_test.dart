@@ -160,6 +160,16 @@ void main() {
     expect(row.right - arrow.right, 16);
   });
 
+  // Figma 화살표 그림 8×14.4 — 18로 그리면 12.4로 작아 ScheduleChevron을 쓴다.
+  testWidgets('온습도 카드 화살표 — 18칸 ScheduleChevron, 오른쪽 여백 유지', (tester) async {
+    await _pump(tester);
+    final card = find.byKey(EnvSummaryCard.cardKey);
+    final arrow = tester.getRect(
+        find.descendant(of: card, matching: find.byType(ScheduleChevron)));
+    expect(arrow.size, const Size(18, 18));
+    expect(tester.getRect(card).right - arrow.right, 16);
+  });
+
   testWidgets('세트가 다시 조립되는 동안 본문을 스켈레톤으로 갈아 끼우지 않는다', (tester) async {
     // 회귀(2026-09-19 실기기): 카메라 생존 신호(15초)마다 세트가 재조립되며
     // 홈 본문 전체가 한 프레임 회색 스켈레톤으로 바뀌고 라이브·스크롤이 철거됐다.
