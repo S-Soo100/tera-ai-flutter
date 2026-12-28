@@ -273,9 +273,18 @@ class _AutoplayThumb extends ConsumerStatefulWidget {
 }
 
 class _AutoplayThumbState extends ConsumerState<_AutoplayThumb> {
+  /// dispose에서는 `ref`를 쓸 수 없어(이미 정리됨 → StateError) 미리 잡아 둔다.
+  late final StateController<String?> _active;
+
+  @override
+  void initState() {
+    super.initState();
+    _active = ref.read(activeAutoplayPostIdProvider.notifier);
+  }
+
   void _onVisibility(VisibilityInfo info) {
     if (!mounted) return;
-    final active = ref.read(activeAutoplayPostIdProvider.notifier);
+    final active = _active;
     if (info.visibleFraction > 0.6) {
       active.state = widget.post.id;
     } else if (info.visibleFraction < 0.4 && active.state == widget.post.id) {
@@ -287,7 +296,7 @@ class _AutoplayThumbState extends ConsumerState<_AutoplayThumb> {
   void dispose() {
     // 카드가 리스트에서 빠질 때 활성 상태를 남기지 않는다. 언마운트는 빌드
     // 정리 중에 올 수 있어 provider 변경은 microtask로 미룬다(빌드 중 변경 금지).
-    final active = ref.read(activeAutoplayPostIdProvider.notifier);
+    final active = _active;
     final myId = widget.post.id;
     Future.microtask(() {
       try {
