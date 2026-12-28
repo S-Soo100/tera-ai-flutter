@@ -64,7 +64,7 @@ class LedBrightnessRow extends StatelessWidget {
               // 원본 트랙에는 눈금이 없다(시뮬 확인 2026-09-16).
               tickMarkShape: SliderTickMarkShape.noTickMark,
               overlayShape: SliderComponentShape.noOverlay,
-              trackShape: const RoundedRectSliderTrackShape(),
+              trackShape: const PillTrackShape(),
             ),
             child: Slider(
               key: sliderKey,
@@ -116,5 +116,47 @@ class PillThumbShape extends SliderComponentShape {
           ..color = Colors.black.withValues(alpha: 0.12)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
     canvas.drawRRect(rect, Paint()..color = Colors.white);
+  }
+}
+
+/// 트랙을 슬라이더 전체 폭에 그린다. 기본 모양은 썸 반폭(26)만큼 양끝을
+/// 비우는데, 원본은 썸이 끝에 닿아도 트랙 안에 있다.
+class PillTrackShape extends SliderTrackShape with BaseSliderTrackShape {
+  const PillTrackShape();
+
+  @override
+  void paint(PaintingContext context, Offset offset,
+      {required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required Animation<double> enableAnimation,
+      required Offset thumbCenter,
+      Offset? secondaryOffset,
+      bool isEnabled = false,
+      bool isDiscrete = false,
+      required ui.TextDirection textDirection}) {
+    final height = sliderTheme.trackHeight ?? 6;
+    final track = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+            offset.dx,
+            offset.dy + (parentBox.size.height - height) / 2,
+            parentBox.size.width,
+            height),
+        Radius.circular(height / 2));
+    final canvas = context.canvas;
+    Paint fill(Color? disabled, Color? enabled) => Paint()
+      ..color =
+          Color.lerp(disabled, enabled, enableAnimation.value) ?? enabled!;
+    canvas.drawRRect(
+        track,
+        fill(sliderTheme.disabledInactiveTrackColor,
+            sliderTheme.inactiveTrackColor));
+    canvas.save();
+    canvas.clipRect(
+        Rect.fromLTRB(track.left, track.top, thumbCenter.dx, track.bottom));
+    canvas.drawRRect(
+        track,
+        fill(sliderTheme.disabledActiveTrackColor,
+            sliderTheme.activeTrackColor));
+    canvas.restore();
   }
 }

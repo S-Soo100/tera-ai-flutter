@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart'
+    show ScheduleChevron;
 import 'package:vivanaut/features/auth/presentation/auth_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,6 +146,18 @@ void main() {
     expect(find.text('home_subtab_timeline'), findsNothing);
     // 상단 타이머 칩은 지웠다(2026-11-21) — 같은 키의 위젯이 되살아나지 않는다.
     expect(find.byKey(const Key('running_timer_chip')), findsNothing);
+  });
+
+  // Figma 1659:5680 — 줄 높이 52, 화살표 칸 18(오른쪽 16).
+  testWidgets('기기 예약 설정 줄 — 높이 52, 화살표 18칸', (tester) async {
+    await _pump(tester);
+    final row = tester.getRect(find.byKey(HomeScreen.scheduleRowKey));
+    expect(row.height, 52);
+    final arrow = tester.getRect(find.descendant(
+        of: find.byKey(HomeScreen.scheduleRowKey),
+        matching: find.byType(ScheduleChevron)));
+    expect(arrow.width, 18);
+    expect(row.right - arrow.right, 16);
   });
 
   testWidgets('세트가 다시 조립되는 동안 본문을 스켈레톤으로 갈아 끼우지 않는다', (tester) async {

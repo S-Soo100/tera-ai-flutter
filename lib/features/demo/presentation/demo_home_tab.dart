@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/glass_palette.dart';
 import '../../../shared/domain/env_extremes.dart';
-import '../../../shared/widgets/figma_icon.dart';
 import '../../../shared/widgets/glass_dock.dart';
 import '../../../shared/widgets/glass_tab_shell.dart';
 import '../../../shared/widgets/skeleton_loading.dart';
@@ -17,6 +16,8 @@ import 'demo_env_detail_screen.dart';
 import 'demo_notice.dart';
 import 'demo_shell.dart';
 import 'demo_state.dart' show demoClockProvider;
+import '../../home/presentation/widgets/control/control_parts.dart'
+    show ScheduleChevron;
 import 'widgets/demo_control_grid.dart';
 import 'widgets/demo_env_summary_card.dart';
 import 'widgets/demo_live_loop.dart';
@@ -158,7 +159,7 @@ class _DemoScheduleSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: () => showDemoSignupModal(context),
             child: SizedBox(
-              height: 51,
+              height: 52,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -178,11 +179,7 @@ class _DemoScheduleSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    FigmaIcon.tinted(
-                      FigmaIcons.arrowNext,
-                      size: 24,
-                      color: glass.textSecondary,
-                    ),
+                    ScheduleChevron(color: glass.textSecondary),
                   ],
                 ),
               ),

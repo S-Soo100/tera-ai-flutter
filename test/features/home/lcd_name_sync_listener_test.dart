@@ -6,6 +6,8 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vivanaut/features/home/presentation/widgets/control/control_parts.dart'
+    show ScheduleChevron;
 import 'package:vivanaut/features/home/domain/enclosure_set.dart';
 import 'package:vivanaut/features/home/presentation/home_screen.dart';
 import 'package:vivanaut/features/home/presentation/home_set_providers.dart';
@@ -115,6 +117,19 @@ void main() {
     await online(tester, false);
     await online(tester, true);
     expect(sent, hasLength(1));
+  });
+
+  // Figma 1659:5686 — 줄 높이 52, 문구 + 4 + 화살표 칸 18.
+  testWidgets('모듈 화면 설정 줄 — 높이 52, 문구와 화살표 사이 4', (tester) async {
+    await pump(tester, const HomeLcdRow());
+    final row = find.byKey(HomeLcdRow.rowKey);
+    expect(tester.getSize(row).height, 52);
+    final arrow = tester.getRect(
+        find.descendant(of: row, matching: find.byType(ScheduleChevron)));
+    final text = tester.getRect(
+        find.descendant(of: row, matching: find.byType(Text)).last);
+    expect(tester.getRect(row).right - arrow.right, 16);
+    expect(arrow.left - text.right, 4);
   });
 
   testWidgets('대기가 없으면 조회하지 않는다', (tester) async {
