@@ -111,6 +111,9 @@ OverlapEffect overlapEffect(
   return gone.contains(true) ? OverlapEffect.removed : OverlapEffect.trimmed;
 }
 
+/// 저장한 뒤 한 기기의 켜진 예약([Schedule] 또는 [SchedulePair])과 그중 새 예약.
+typedef ScheduleAfter = ({List<Object> rows, Object added});
+
 final scheduleActionsProvider =
     Provider<ScheduleActions>((ref) => ScheduleActions(ref.container));
 
@@ -165,6 +168,62 @@ class ScheduleActions {
             when rows.isNotEmpty)
           id: rows
     };
+  }
+
+  /// [draft]를 저장한 **뒤의** 켜진 예약, 기기별. `added`는 그중 새 예약이고(똑같은
+  /// 것이 이미 있으면 그 예약), 겹친 예약은 겹치는 요일이 빠진 모습이다. 꺼진
+  /// 예약을 고칠 때는 켜지지 않으므로 비어 있다. 읽는 목록은 [overlaps]와 같다.
+  Map<String, ScheduleAfter> after(
+          ScheduleDraft draft, Iterable<String> deviceIds,
+          {ScheduleGroupRow? editing}) =>
+      editing != null && !editing.enabled
+          ? const {}
+          : {
+              for (final id in deviceIds)
+                id: _after(id, _rowOf(_filled(draft, editing, id)),
+                    editing?.byDevice[id])
+            };
+
+  /// 꺼 둔 [row]를 켠 뒤의 켜진 예약. [after]와 같은 규칙이다.
+  Map<String, ScheduleAfter> afterEnable(ScheduleGroupRow row) => row.byDevice
+      .map((id, own) => MapEntry(id, _after(id, _turnedOn(own), own)));
+
+  ScheduleAfter _after(String id, Object next, Object? own) {
+    final all = _container.read(allSchedulesProvider).valueOrNull;
+    final clash = _clash(all, id, next, own);
+    final ownId = own == null ? null : scheduleHead(own).id;
+    // 짝은 묶을 때마다 새로 만들어져 id로 견준다.
+    final trimmed = {for (final row in clash.overlapping) scheduleHead(row).id};
+    return (
+      rows: [
+        for (final row in Schedule.group(all?.byDevice[id] ?? const []))
+          if (scheduleHead(row).id != ownId && _enabled(row))
+            if (!trimmed.contains(scheduleHead(row).id))
+              row
+            else if (_remainingDays(row, next) case final left
+                when left.isNotEmpty)
+              _withDays(row, left),
+        if (clash.identical == null) next,
+      ],
+      added: clash.identical ?? next,
+    );
+  }
+
+  /// [device]의 일괄 타이머가 도는 기기와 끝나는 시각. 이력을 읽지 못했거나
+  /// [_kWait] 안에 오지 않은 기기는 넣지 않는다 — 안내에만 쓰이므로 모른다고
+  /// 저장을 막지 않는다.
+  Future<Map<String, DateTime>> bulkEnds(
+      ScheduleDevice device, Iterable<String> deviceIds) async {
+    final runs = _Runs.hold(_container, device, deviceIds);
+    try {
+      await _Runs._quiet(runs.settle());
+      return {
+        for (final id in deviceIds)
+          if (runs.bulkEnd(id) case final end?) id: end
+      };
+    } finally {
+      runs.close();
+    }
   }
 
   /// [draft]를 [deviceIds]에 저장한다. [editing]이면 그 줄을 고친다 — 있던 기기는
@@ -610,6 +669,14 @@ class _Runs {
 
   static Future<_Runs> open(ProviderContainer container, ScheduleDevice? device,
       Iterable<String> ids) async {
+    final runs = hold(container, device, ids);
+    await runs.settle();
+    return runs;
+  }
+
+  /// 구독만 한다. 값은 [settle] 뒤에 믿을 수 있다.
+  static _Runs hold(ProviderContainer container, ScheduleDevice? device,
+      Iterable<String> ids) {
     final runs = _Runs._(container, device);
     // 분무는 도는 상태가 없다.
     if (device == null || device == ScheduleDevice.mist) return runs;
@@ -619,9 +686,10 @@ class _Runs {
       runs._holds.add(container.listen(
           deviceRunStateProvider((deviceId: id, device: device)), (_, __) {}));
     }
-    await Future.wait(runs._ids.map(runs._settle));
     return runs;
   }
+
+  Future<void> settle() => Future.wait(_ids.map(_settle));
 
   void close() {
     for (final h in _holds) {
@@ -669,6 +737,15 @@ class _Runs {
     return state == ActuatorState.on ||
         state == ActuatorState.unavailable ||
         !_container.read(telemetryStreamProvider(id)).hasValue;
+  }
+
+  /// [id]에서 도는 일괄 타이머가 끝나는 시각. '계속'이거나 모르면 null.
+  DateTime? bulkEnd(String id) {
+    if (!_ids.contains(id)) return null;
+    final run = _state(id);
+    return run.activityKnown && run.bulkRunId(clock.now()) != null
+        ? run.activity?.endsAt
+        : null;
   }
 
   bool linked(String id) => _container.read(moduleOnlineProvider(id));
@@ -775,6 +852,29 @@ List<int> _remainingDays(Object row, Object next) {
   return window.days.where((d) => !lost.contains(d)).toList();
 }
 
+/// 시작 요일을 [days]로 바꾼 [row] — `ScheduleWriter.setDays`가 쓰는 것과 같다.
+Object _withDays(Object row, List<int> days) {
+  Schedule set(Schedule s, List<int> days) =>
+      s.copyWith(kind: ScheduleKind.weekly, daysOfWeek: days);
+  return row is SchedulePair
+      ? SchedulePair(
+          on: set(row.on, days),
+          off: set(
+              row.off,
+              Schedule.offLegDays(
+                  kind: ScheduleKind.weekly,
+                  daysOfWeek: days,
+                  crossesMidnight: _crossesMidnight(scheduleDraftOf(row)))))
+      : set(row as Schedule, days);
+}
+
+/// 켜면 구간의 두 행이 함께 켜진다.
+Object _turnedOn(Object row) => row is SchedulePair
+    ? SchedulePair(
+        on: row.on.copyWith(enabled: true),
+        off: row.off.copyWith(enabled: true))
+    : (row as Schedule).copyWith(enabled: true);
+
 /// [id]에 새로 만들 때의 내용. 편집기는 스마트 조건을 다루지 않아 비워 보내므로
 /// 고치던 예약의 것을 옮긴다 — 그 기기의 행이 있으면 그 행, 더한 기기는 대표 행.
 /// 안 옮기면 조건을 걸어 둔 예약이 조건 없이 돈다.
@@ -821,7 +921,9 @@ ScheduleDraft _withoutTimer(ScheduleDraft d) {
 /// 견주기용 — 저장하면 생길 예약. id는 비어 있다.
 Object _rowOf(ScheduleDraft d) {
   Schedule leg(ScheduleAction action, int hour, int minute,
-          {Map<String, dynamic>? payload, ScheduleGuard? guard}) =>
+          {Map<String, dynamic>? payload,
+          ScheduleGuard? guard,
+          List<int>? days}) =>
       Schedule(
           id: '',
           deviceId: '',
@@ -830,7 +932,7 @@ Object _rowOf(ScheduleDraft d) {
           kind: d.kind,
           hour: hour,
           minute: minute,
-          daysOfWeek: d.daysOfWeek,
+          daysOfWeek: days ?? d.daysOfWeek,
           enabled: true,
           guard: guard,
           nextRunAt: null,
@@ -838,6 +940,18 @@ Object _rowOf(ScheduleDraft d) {
   final on =
       leg(d.action, d.hour, d.minute, payload: d.payload, guard: d.guard);
   return d.isSpan
-      ? SchedulePair(on: on, off: leg(d.offAction!, d.endHour!, d.endMinute!))
+      ? SchedulePair(
+          on: on,
+          off: leg(d.offAction!, d.endHour!, d.endMinute!,
+              days: Schedule.offLegDays(
+                  kind: d.kind,
+                  daysOfWeek: d.daysOfWeek,
+                  crossesMidnight: _crossesMidnight(d))))
       : on;
 }
+
+bool _crossesMidnight(ScheduleDraft d) => Schedule.spanCrossesMidnight(
+    startHour: d.hour,
+    startMinute: d.minute,
+    endHour: d.endHour!,
+    endMinute: d.endMinute!);

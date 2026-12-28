@@ -1234,6 +1234,22 @@ void main() {
       expect(w.actions, ['a:fan_on', 'b:fan_on']);
     });
 
+    scheduleTest('폭 320·글자 2배에서 줄이 많아도 버튼이 남는다', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c', 'd'])..schedulesDown.add('d');
+      for (final (i, id) in ['a', 'b', 'c'].indexed) {
+        w.schedules[id] = [
+          scheduleIn('off', ScheduleAction.fanOff, _h * (i + 2))
+        ];
+      }
+      await openBulk(tester, w, _fan, width: 320, height: 640, textScale: 2);
+      await tester.ensureVisible(_switch);
+      await _tap(tester, _switch);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(modalDetail(tester).split('\n'), hasLength(4));
+      expect(tester.takeException(), isNull);
+      expect(find.text('일괄 제어 실행').hitTestable(), findsOneWidget);
+    });
+
     scheduleTest('예약을 읽는 사이 시트를 닫으면 보내지 않는다', (tester) async {
       final w = BulkWorld(['a', 'b']);
       await openBulk(tester, w, _fan);

@@ -10,15 +10,18 @@ library;
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/viva_modal.dart';
+import '../domain/overlap_notice.dart';
 import '../domain/schedule.dart';
 import '../domain/schedule_batch.dart';
 import '../domain/schedule_device.dart';
 import 'all_schedules_provider.dart';
+import 'overlap_notice_text.dart';
 import 'schedule_actions.dart';
 import 'schedule_writer.dart' show scheduleDraftOf;
 import 'widgets/control_feedback.dart';
@@ -69,12 +72,14 @@ Future<bool> saveScheduleFlow(
         final actions = flow.actions;
         if (await flow.blockedByUnread(deviceIds)) return false;
         final overlaps = actions.overlaps(draft, deviceIds, editing: editing);
-        if (overlaps.isNotEmpty &&
-            !await flow.ask(
-                message: 'schedule_overlap_title'.tr(),
-                detail:
-                    flow.overlapBody('schedule_overlap_body', draft, overlaps),
-                confirmLabel: 'home_sheet_save_schedule'.tr())) {
+        if (!await flow.askOverlap(
+            message: 'schedule_overlap_title'.tr(),
+            bulk: await flow.bulkNotice(
+                actions.after(draft, deviceIds, editing: editing)),
+            overlap: overlaps.isEmpty
+                ? null
+                : flow.overlapBody('schedule_overlap_body', draft, overlaps),
+            confirmLabel: 'home_sheet_save_schedule'.tr())) {
           return false;
         }
         final offline =
@@ -126,12 +131,14 @@ Future<bool> toggleScheduleFlow(
       if (enabled) {
         if (await flow.blockedByUnread(ids)) return false;
         final overlaps = actions.overlapsForEnable(row);
-        if (overlaps.isNotEmpty &&
-            !await flow.ask(
-                message: 'schedule_enable_title'.tr(),
-                detail: flow.overlapBody('schedule_enable_body',
+        if (!await flow.askOverlap(
+            message: 'schedule_enable_title'.tr(),
+            bulk: await flow.bulkNotice(actions.afterEnable(row)),
+            overlap: overlaps.isEmpty
+                ? null
+                : flow.overlapBody('schedule_enable_body',
                     scheduleDraftOf(row.representative), overlaps),
-                confirmLabel: 'schedule_enable_confirm'.tr())) {
+            confirmLabel: 'schedule_enable_confirm'.tr())) {
           return false;
         }
       }
@@ -270,6 +277,20 @@ class _Flow {
     }
   }
 
+  /// 도는 일괄 제어([bulk])와 기존 예약([overlap])을 **한 창에서** 묻는다. 둘 다
+  /// 없으면 묻지 않고 true.
+  Future<bool> askOverlap({
+    required String message,
+    required String? bulk,
+    required String? overlap,
+    required String confirmLabel,
+  }) async =>
+      (bulk == null && overlap == null) ||
+      await ask(
+          message: message,
+          detail: [bulk, overlap].nonNulls.join('\n'),
+          confirmLabel: confirmLabel);
+
   /// 끊겨서 끌 수 없는 기기([offline])가 있으면 예약만 바꿀지 묻는다. [all]은 이번에
   /// 바뀌는 기기 전부 — 한 대뿐이면 이름을 덧붙이지 않는다.
   Future<bool> askOffline(Set<String> offline, Set<String> all) async =>
@@ -292,7 +313,26 @@ class _Flow {
     return true;
   }
 
-  /// 겹침 창의 본문. [key]와 `_removed`·`_mixed`가 한 벌이다(R19·C33).
+  /// 일괄 타이머가 도는 사육장에서 새 예약이 이번에 어떻게 되는가. 없으면 null.
+  Future<String?> bulkNotice(Map<String, ScheduleAfter> after) async {
+    final added = after.values.firstOrNull?.added;
+    final device =
+        added == null ? null : ScheduleDevice.of(scheduleHead(added).action);
+    if (device == null) return null;
+    final ends = await actions.bulkEnds(device, after.keys);
+    final now = clock.now();
+    final notices = [
+      for (final MapEntry(key: id, value: end) in ends.entries)
+        if (after[id] case (:final rows, :final added)?)
+          if (saveOverlap(id, rows, added, end, now: now) case final notice?)
+            notice
+    ];
+    return notices.isEmpty
+        ? null
+        : overlapNoticeText(notices, names: _names, now: now, saving: true);
+  }
+
+  /// 기존 예약과 겹칠 때의 본문. [key]와 `_removed`·`_mixed`가 한 벌이다(R19·C33).
   String overlapBody(String key, ScheduleDraft draft,
           Map<String, List<Object>> overlaps) =>
       switch (overlapEffect(draft, overlaps)) {

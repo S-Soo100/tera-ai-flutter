@@ -311,6 +311,162 @@ void main() {
     });
   });
 
+  group('일괄 타이머가 도는 사육장', () {
+    const resumes = "'크랑이 사육장'의 일괄 제어가 12:50까지 작동 중입니다. "
+        '일괄 제어가 끝나면 예약대로 이어집니다';
+    const skipped = "'크랑이 사육장'의 일괄 제어가 12:50까지 작동 중입니다. "
+        '오늘 12:10 예약은 실행되지 않고 다음 예약부터 실행됩니다';
+
+    /// [ids]의 환기팬을 11:50에 1시간 켰다.
+    ScheduleWorld bulkOn([List<String> ids = const ['a']]) {
+      final w = ScheduleWorld();
+      for (final id in ids) {
+        w.bulk.timer(id, ScheduleDevice.fan, const Duration(hours: 1),
+            const Duration(minutes: 50),
+            run: 'r1');
+      }
+      return w;
+    }
+
+    for (final (what, end, text) in [
+      ('끝난 뒤에도 예약 시간이 남으면 이어진다', '20:00', resumes),
+      ('그 전에 지나가면 이번에는 실행되지 않는다', '12:30', skipped),
+    ]) {
+      scheduleTest('$what고 저장 전에 알린다', (tester) async {
+        final w = bulkOn();
+        final run = _Run(w);
+        await run.start(tester, _save(spanDraft('12:10', end), ['a']));
+        expect(find.text(_saveTitle), findsOneWidget);
+        expect(modalDetail(tester), text);
+        expect(w.log, isEmpty);
+        await tester.tap(modalConfirm);
+        await waitWrites(tester, 1);
+        expect(run.result, isTrue);
+        expect(w.log, ['POST a fan_on', 'POST a fan_off']);
+      });
+    }
+
+    scheduleTest('취소하면 아무것도 쓰지 않는다', (tester) async {
+      final w = bulkOn();
+      final run = _Run(w);
+      await run.start(tester, _save(spanDraft('12:10', '20:00'), ['a']));
+      await tester.tap(modalCancel);
+      await waitWrites(tester, 1);
+      expect(run.result, isFalse);
+      expect(w.log, isEmpty);
+    });
+
+    scheduleTest('기존 예약과도 겹치면 한 창에 잇는다', (tester) async {
+      final w = bulkOn()..server.addSpan('a', '12:20', '14:00');
+      final run = _Run(w);
+      await run.start(tester, _save(spanDraft('12:10', '12:30'), ['a']));
+      final lines = modalDetail(tester).split('\n');
+      expect(lines, [skipped, startsWith("'크랑이 사육장'에 이미 등록된 예약과")]);
+      await tester.tap(modalConfirm);
+      await waitWrites(tester, 1);
+      expect(modalConfirm, findsNothing, reason: '창은 한 번만 뜬다');
+      expect(run.result, isTrue);
+      expect(w.log, ['POST a fan_on', 'POST a fan_off', 'DELETE a-on']);
+    });
+
+    scheduleTest('겹친 예약은 요일이 빠진 뒤의 모습으로 본다', (tester) async {
+      // 화요일 밤에 켠 것이 수요일 12:20에 꺼진다. 새 예약이 그 화요일을 뺀다.
+      final w = bulkOn()..server.addSpan('a', '22:00', '12:20');
+      await _Run(w).start(
+          tester, _save(spanDraft('12:10', '20:00', days: [3]), ['a']));
+      expect(modalDetail(tester).split('\n').first, resumes);
+    });
+
+    scheduleTest('여러 사육장이면 도는 곳만 말한다', (tester) async {
+      final w = bulkOn(['a', 'c']);
+      await _Run(w).start(
+          tester, _save(spanDraft('12:10', '20:00'), ['a', 'b', 'c']));
+      expect(modalDetail(tester), startsWith("'크랑이 사육장', '거실'의 일괄 제어가"));
+    });
+
+    scheduleTest('예약을 고칠 때도 묻는다 — 옛 시각은 보지 않는다', (tester) async {
+      final w = bulkOn()..server.addSpan('a', '12:30', '12:40');
+      final run = _Run(w);
+      await run.start(
+          tester,
+          _save(spanDraft('12:10', '20:00'), ['a'],
+              editing: _row(w, 'a-on', ['a'])));
+      expect(modalDetail(tester), resumes);
+      await tester.tap(modalConfirm);
+      await waitWrites(tester, 1);
+      expect(run.result, isTrue);
+      expect(w.log, ['PATCH a-on', 'PATCH a-off']);
+    });
+
+    scheduleTest('꺼 둔 예약을 켤 때도 묻는다', (tester) async {
+      final w = bulkOn()
+        ..server.addSpan('a', '12:10', '12:30', enabled: false);
+      final run = _Run(w);
+      await run.start(tester, _toggle(_row(w, 'a-on'), true));
+      expect(find.text(_onTitle), findsOneWidget);
+      expect(modalDetail(tester), skipped);
+      expect(w.log, isEmpty);
+      await tester.tap(find.text('예약 켜기'));
+      await waitWrites(tester, 1);
+      expect(run.result, isTrue);
+      expect(w.log, ['PATCH a-on', 'PATCH a-off']);
+    });
+
+    Future<void> saves(WidgetTester tester, ScheduleWorld w, _Call call) async {
+      final run = _Run(w);
+      await run.start(tester, call);
+      expect(modalConfirm, findsNothing);
+      expect(run.result, isTrue);
+      expect(w.log, isNotEmpty);
+    }
+
+    scheduleTest('꺼진 예약을 고치면 묻지 않는다', (tester) async {
+      final w = bulkOn()
+        ..server.addSpan('a', '09:00', '10:00', enabled: false);
+      await saves(
+          tester,
+          w,
+          _save(spanDraft('12:10', '20:00'), ['a'],
+              editing: _row(w, 'a-on', ['a'])));
+    });
+
+    scheduleTest('분무와 다른 기능은 묻지 않는다', (tester) async {
+      await saves(tester, bulkOn(), _save(mistDraft('12:10', 3000), ['a']));
+      await tester.pumpWidget(const SizedBox());
+      await saves(tester, bulkOn(),
+          _save(spanDraft('12:10', '20:00', device: 'led'), ['a']));
+    });
+
+    scheduleTest("'계속' 일괄과 따로 건 타이머는 묻지 않는다", (tester) async {
+      final w = ScheduleWorld();
+      w.bulk
+        ..turnedOn('a', ScheduleDevice.fan, sourceId: 'r1')
+        ..timer('b', ScheduleDevice.fan, const Duration(hours: 1),
+            const Duration(minutes: 50));
+      await saves(tester, w, _save(spanDraft('12:10', '20:00'), ['a', 'b']));
+    });
+
+    scheduleTest('일괄 제어가 끝난 뒤 시작하면 묻지 않는다', (tester) async {
+      await saves(
+          tester, bulkOn(), _save(spanDraft('12:51', '20:00'), ['a']));
+    });
+
+    scheduleTest('이력을 못 읽으면 묻지 않고 저장한다', (tester) async {
+      await saves(tester, bulkOn()..bulk.historyFails = true,
+          _save(spanDraft('12:10', '20:00'), ['a']));
+    });
+
+    scheduleTest('이력이 오지 않아도 5초까지만 기다린다', (tester) async {
+      final w = bulkOn(['a', 'b'])..bulk.historyGate = Completer<void>();
+      final run = _Run(w);
+      await run.start(tester, _save(spanDraft('12:10', '20:00'), ['a', 'b']));
+      expect(w.log, isEmpty);
+      await waitWrites(tester, 5);
+      expect(modalConfirm, findsNothing);
+      expect(run.result, isTrue);
+    });
+  });
+
   group('켜고 끄기', () {
     scheduleTest('겹치지 않으면 묻지 않고 켠다', (tester) async {
       final w = ScheduleWorld()
