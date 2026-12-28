@@ -177,7 +177,7 @@
   - 5분 칸에 `isPartial`(300 미만)을 쓰지 않는다.
 - Acceptance: 아래 테스트와 기존 `telemetry_open_tail_test.dart`가 통과한다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
+- [x] **Step 1: 실패하는 테스트를 쓴다**
   - `preferFine`, 30분 칸 00:00·00:30·01:00(측정 수 각 600)과 5분 칸(각 100):
     - 5분 칸이 00:40부터 01:25까지 → `[00:00(30분), 00:30(30분), 01:00 … 01:25(5분)]`. 00:30 구간은 400 < 600이라 30분 칸이다.
     - 5분 칸이 00:00~00:25와 01:00~01:25에만 → 00:30은 30분 칸.
@@ -188,10 +188,10 @@
   - `telemetryDay`(MockClient): `telemetry_5m`과 `telemetry_30m`을 한 번씩 읽는다. `withTail: true`이고 마지막 칸이 5분 칸 10:05면 원본 조회가 10:10부터다. `withTail: false`면 원본을 읽지 않는다.
   - `telemetry_5m`이 `PGRST205`로 실패하면 30분 칸을 돌려준다. 500 오류면 예외가 그대로 나온다.
   - `env_today_refresh_test.dart`: 오늘은 `telemetryDay(withTail: true)`를 틱마다, 지난 날은 `withTail: false`를 한 번만 부른다. 홈 최고·최저 테스트는 그대로 둔다.
-- [ ] **Step 2:** `flutter test test/features/my_cage test/features/home/env_today_refresh_test.dart` → 새 테스트가 실패한다.
-- [ ] **Step 3:** 위 시그니처대로 구현하고 `envDayBucketsProvider`가 `telemetryDay`를 부르게 한다.
-- [ ] **Step 4:** 같은 명령이 통과한다.
-- [ ] **Step 5:** 커밋 `feat(home): 일간 온습도를 5분 집계로 읽기`
+- [x] **Step 2:** `flutter test test/features/my_cage test/features/home/env_today_refresh_test.dart` → 새 테스트가 실패한다.
+- [x] **Step 3:** 위 시그니처대로 구현하고 `envDayBucketsProvider`가 `telemetryDay`를 부르게 한다.
+- [x] **Step 4:** 같은 명령이 통과한다.
+- [x] **Step 5:** 커밋 `feat(home): 일간 온습도를 5분 집계로 읽기`
 
 ### Task 4: 제어 기록에 서버가 저장한 직전 값 쓰기
 

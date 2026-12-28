@@ -144,9 +144,19 @@ class SupabaseModuleControlRepository {
     String deviceId,
     DateTime from, {
     DateTime? to,
+  }) =>
+      _closedBuckets('telemetry_30m', TelemetryBucket.span, deviceId, from,
+          to: to);
+
+  Future<List<TelemetryBucket>> _closedBuckets(
+    String table,
+    Duration width,
+    String deviceId,
+    DateTime from, {
+    DateTime? to,
   }) async {
     var q = _supabase
-        .from('telemetry_30m')
+        .from(table)
         .select() // Optional per-metric valid counts can arrive without breaking old servers.
         .eq('device_id', deviceId)
         .gte('bucket', from.toUtc().toIso8601String());
@@ -155,7 +165,8 @@ class SupabaseModuleControlRepository {
     }
     final rows = await q.order('bucket', ascending: true);
     return (rows as List)
-        .map((r) => TelemetryBucket.fromJson(r as Map<String, dynamic>))
+        .map((r) =>
+            TelemetryBucket.fromJson(r as Map<String, dynamic>, width: width))
         .toList();
   }
 
@@ -171,6 +182,18 @@ class SupabaseModuleControlRepository {
     DateTime? to,
   }) async {
     final closed = await telemetryHistory(deviceId, from, to: to);
+    return _withRawTail(deviceId, closed, from,
+        to: to, width: TelemetryBucket.span);
+  }
+
+  /// 마감 칸([closed]) 뒤를 원본으로 채운다. 원본은 [width] 칸으로 묶는다.
+  Future<List<TelemetryBucket>> _withRawTail(
+    String deviceId,
+    List<TelemetryBucket> closed,
+    DateTime from, {
+    DateTime? to,
+    required Duration width,
+  }) async {
     final tailFrom = TelemetryBucket.tailFrom(closed, from);
     if (to != null && !tailFrom.isBefore(to)) return closed;
     var q = _supabase
@@ -181,7 +204,44 @@ class SupabaseModuleControlRepository {
     if (to != null) q = q.lt('ts', to.toUtc().toIso8601String());
     final rows = await q.order('ts', ascending: false).limit(1000);
     return TelemetryBucket.withOpenTail(
-        closed, TelemetryBucket.aggregate(_rawSamples(rows)));
+        closed, TelemetryBucket.aggregate(_rawSamples(rows), width: width));
+  }
+
+  /// 하루치 온습도 — 5분 집계(`telemetry_5m`)를 먼저 쓰고, 비거나 모자란 30분
+  /// 구간만 `telemetry_30m`으로 잇는다([TelemetryBucket.preferFine]).
+  ///
+  /// [withTail]이면 아직 마감 전인 칸을 원본으로 채운다(끝이 지금인 오늘만).
+  /// **하루보다 긴 창에 쓰지 않는다** — 5분 칸은 4일이면 PostgREST 상한
+  /// 1000행을 넘어 잘린다.
+  Future<List<TelemetryBucket>> telemetryDay(
+    String deviceId,
+    DateTime from, {
+    required DateTime to,
+    bool withTail = false,
+  }) async {
+    final [coarse, fine] = await Future.wait([
+      telemetryHistory(deviceId, from, to: to),
+      _fineBuckets(deviceId, from, to: to),
+    ]);
+    final closed = TelemetryBucket.preferFine(coarse, fine);
+    if (!withTail) return closed;
+    return _withRawTail(deviceId, closed, from,
+        to: to,
+        width: fine.isEmpty ? TelemetryBucket.span : TelemetryBucket.fineSpan);
+  }
+
+  /// `telemetry_5m` 테이블이 **없을 때만** 빈 목록(30분 자료로 대신). 서버가
+  /// 되돌려도 배포된 앱의 일간 그래프가 사라지지 않게 한다. 다른 오류는 던진다.
+  Future<List<TelemetryBucket>> _fineBuckets(String deviceId, DateTime from,
+      {required DateTime to}) async {
+    try {
+      return await _closedBuckets(
+          'telemetry_5m', TelemetryBucket.fineSpan, deviceId, from,
+          to: to);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST205' || e.code == '42P01') return const [];
+      rethrow;
+    }
   }
 
   /// [instants] 각각의 직전 [kEnvAtCommandWindow] 원본 측정값 — 제어 기록의

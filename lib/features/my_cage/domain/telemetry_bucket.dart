@@ -10,15 +10,16 @@ const kEnvAtCommandWindow = Duration(seconds: 60);
 /// 원본을 찾지 않는다.
 const kRawTelemetryRetention = Duration(days: 8);
 
-/// Supabase `telemetry_30m` row 매핑 (30분 집계, 영구 보관).
+/// Supabase `telemetry_30m`(30분 집계, 영구 보관)·`telemetry_5m`(5분 집계, 1년
+/// 보관) row 매핑. 두 테이블은 컬럼 이름이 같고 칸 길이([width])만 다르다.
 ///
-/// 장기 온습도 추이 그래프의 데이터 소스. 메인 센서 A(`t_a_*`, `h_a_*`)만
+/// 온습도 그래프의 데이터 소스. 메인 센서 A(`t_a_*`, `h_a_*`)만
 /// 사용한다 — 이 디바이스에서 보조 센서 B는 항상 0이라 무시한다.
 class TelemetryBucket {
-  /// 30분 경계 시각 (UTC, timestamptz). 예: 12:00:00, 12:30:00.
+  /// 칸 시작 시각 (UTC, timestamptz). 예: 12:00:00, 12:30:00.
   final DateTime bucket;
 
-  /// 이 30분 버킷에 집계된 원본 telemetry 행 수. 정상 ≈ 600 (30분÷3초).
+  /// 이 칸에 집계된 원본 telemetry 행 수. 정상 ≈ 600 (30분÷3초), 5분 칸 ≈ 100.
   final int sampleCount;
 
   /// Optional server contract: counts after the same validity filter as avg.
@@ -35,6 +36,9 @@ class TelemetryBucket {
   final double? hMin;
   final double? hMax;
 
+  /// 이 칸의 길이 — `telemetry_30m`은 [span], `telemetry_5m`은 [fineSpan].
+  final Duration width;
+
   const TelemetryBucket({
     required this.bucket,
     required this.sampleCount,
@@ -46,13 +50,16 @@ class TelemetryBucket {
     required this.hAvg,
     required this.hMin,
     required this.hMax,
+    this.width = span,
   });
 
   /// sample_count가 정상(≈600)에 크게 못 미치는 부분 집계 버킷.
   /// 300 미만이면 불완전 → 차트에서 옅게 표시(문서 §4).
+  /// ⚠️ 30분 칸 전용 — 5분 칸은 정상이 약 100이라 전부 불완전으로 나온다.
   bool get isPartial => sampleCount < 300;
 
-  factory TelemetryBucket.fromJson(Map<String, dynamic> j) {
+  factory TelemetryBucket.fromJson(Map<String, dynamic> j,
+      {Duration width = span}) {
     return TelemetryBucket(
       bucket: DateTime.parse(j['bucket'].toString()),
       sampleCount: _parseInt(j['sample_count']),
@@ -67,19 +74,63 @@ class TelemetryBucket {
       hAvg: parseDouble(j['h_a_avg']),
       hMin: parseDouble(j['h_a_min']),
       hMax: parseDouble(j['h_a_max']),
+      width: width,
     );
   }
 
   static const span = Duration(minutes: 30);
 
-  /// 원본 행을 30분 칸으로 묶는다 — 서버 `telemetry_30m`과 같은 규칙
-  /// (`a_ok` + 값>0만 평균·최소·최대·유효 개수, 행 수는 전부. 2026-11-04 운영
-  /// 11:30 칸 대조 일치). 아직 마감 전인 칸을 채우는 데 쓴다. 시간 오름차순.
-  static List<TelemetryBucket> aggregate(Iterable<RawEnvSample> samples) {
+  /// `telemetry_5m` 칸 길이.
+  static const fineSpan = Duration(minutes: 5);
+
+  /// 30분 구간마다 5분 칸([fine])과 30분 칸([coarse]) 중 하나를 고른다. 시간
+  /// 오름차순.
+  ///
+  /// 5분 칸 6개가 다 있거나 측정 수 합이 30분 칸 이상이면 5분, 아니면 30분 칸
+  /// 하나. 5분 집계가 멈춘 구간·채우기 전 날짜에서 선이 끊기지 않고, 두 자료가
+  /// 한 구간에 겹치지도 않는다.
+  static List<TelemetryBucket> preferFine(
+      List<TelemetryBucket> coarse, List<TelemetryBucket> fine) {
+    int slotOf(TelemetryBucket b) {
+      final ms = b.bucket.millisecondsSinceEpoch;
+      return ms - ms % span.inMilliseconds;
+    }
+
+    final coarseBySlot = {for (final b in coarse) slotOf(b): b};
+    final fineBySlot = <int, List<TelemetryBucket>>{};
+    for (final b in fine) {
+      (fineBySlot[slotOf(b)] ??= []).add(b);
+    }
+    final fullCount = span.inMinutes ~/ fineSpan.inMinutes;
+    final slots = {...coarseBySlot.keys, ...fineBySlot.keys}.toList()..sort();
+    final out = <TelemetryBucket>[];
+    for (final slot in slots) {
+      final whole = coarseBySlot[slot];
+      final parts = fineBySlot[slot] ?? const <TelemetryBucket>[];
+      final samples = parts.fold(0, (sum, b) => sum + b.sampleCount);
+      final useFine = whole == null ||
+          parts.length >= fullCount ||
+          (parts.isNotEmpty && samples >= whole.sampleCount);
+      if (useFine) {
+        out.addAll(
+            [...parts]..sort((a, b) => a.bucket.compareTo(b.bucket)));
+      } else {
+        out.add(whole);
+      }
+    }
+    return out;
+  }
+
+  /// 원본 행을 [width] 칸으로 묶는다 — 서버 `telemetry_5m`과 같은 규칙.
+  /// `telemetry_30m`은 0 이하 값을 빼지 않는다(서버 회신 2026-12-28).
+  /// `a_ok` + 값>0만 평균·최소·최대·유효 개수에 넣고, 행 수는 전부 센다. 아직
+  /// 마감 전인 칸을 채우는 데 쓴다. 시간 오름차순.
+  static List<TelemetryBucket> aggregate(Iterable<RawEnvSample> samples,
+      {Duration width = span}) {
     final groups = <int, List<RawEnvSample>>{};
     for (final s in samples) {
       final ms = s.ts.toUtc().millisecondsSinceEpoch;
-      final start = ms - ms % span.inMilliseconds;
+      final start = ms - ms % width.inMilliseconds;
       (groups[start] ??= []).add(s);
     }
     final starts = groups.keys.toList()..sort();
@@ -87,11 +138,13 @@ class TelemetryBucket {
       for (final start in starts)
         _fromSamples(
             DateTime.fromMillisecondsSinceEpoch(start, isUtc: true),
-            groups[start]!),
+            groups[start]!,
+            width),
     ];
   }
 
-  static TelemetryBucket _fromSamples(DateTime bucket, List<RawEnvSample> rows) {
+  static TelemetryBucket _fromSamples(
+      DateTime bucket, List<RawEnvSample> rows, Duration width) {
     bool valid(double? v) => v != null && v.isFinite && v > 0;
     final ts = [for (final r in rows) if (r.ok && valid(r.t)) r.t!];
     final hs = [for (final r in rows) if (r.ok && valid(r.h)) r.h!];
@@ -112,13 +165,14 @@ class TelemetryBucket {
       hAvg: avg(hs),
       hMin: lo(hs),
       hMax: hi(hs),
+      width: width,
     );
   }
 
   /// 원본 꼬리를 읽기 시작할 시각 — 마지막 마감 칸의 끝, 마감 칸이 없으면 [from].
   static DateTime tailFrom(List<TelemetryBucket> closed, DateTime from) {
     if (closed.isEmpty) return from;
-    final end = closed.last.bucket.add(span);
+    final end = closed.last.bucket.add(closed.last.width);
     return end.isAfter(from) ? end : from;
   }
 

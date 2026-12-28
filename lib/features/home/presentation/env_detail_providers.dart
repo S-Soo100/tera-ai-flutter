@@ -32,9 +32,9 @@ final envDetailDayProvider =
 final envDetailWeekProvider = StateProvider.autoDispose<WeekRange>(
     (ref) => WeekRange.containing(DateTime.now()));
 
-/// 보고 있는 날의 30분 버킷. 기기가 없으면 빈 목록.
+/// 보고 있는 날의 5분 칸(5분 자료가 없는 구간은 30분 칸). 기기가 없으면 빈 목록.
 ///
-/// **오늘**은 마감 전 30분 칸까지 원본으로 채우고([telemetryHistoryWithTail])
+/// **오늘**은 마감 전 칸까지 원본으로 채우고(`telemetryDay(withTail: true)`)
 /// 1분 틱마다 다시 읽는다 — 마감 칸만 읽으면 최고·최저·그래프가 30분 넘게
 /// 늦어 현재값·실시간 알림과 어긋났다(2026-11-04). 지난 날은 날짜가 바뀔
 /// 때만 다시 읽는다.
@@ -56,9 +56,8 @@ final envDayBucketsProvider =
   // 오늘은 아직 안 지난 시간을 물어볼 이유가 없다 — 끝을 now로 자른다.
   final now = DateTime.now();
   final to = day.end.isBefore(now) ? day.end : now;
-  return day.containsNow(now)
-      ? repository.telemetryHistoryWithTail(deviceId, day.start, to: to)
-      : repository.telemetryHistory(deviceId, day.start, to: to);
+  return repository.telemetryDay(deviceId, day.start,
+      to: to, withTail: day.containsNow(now));
 });
 
 /// 보고 있는 날의 차트 데이터. x = 0(자정)~1(다음 자정) — 오늘의 미도래
