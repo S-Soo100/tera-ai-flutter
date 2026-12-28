@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/feature_flags.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/all_schedules.dart';
+import '../domain/schedule.dart';
 import 'home_set_providers.dart';
 import 'schedule_providers.dart';
 
@@ -78,4 +79,26 @@ Future<AllSchedules?> loadAllSchedules(ProviderContainer container,
   } finally {
     hold?.close();
   }
+}
+
+/// [ids]의 예약만 지금 서버에서 읽는다. 실패하거나 [timeout]을 넘긴 기기는 null이다.
+///
+/// [allSchedulesProvider]의 목록은 이미 실행된 예약을 실행 전으로 보이게 하고,
+/// 다시 읽으면 묻지도 않은 기기 한 대가 느려도 전체가 늦는다.
+Future<Map<String, List<Schedule>?>> readSchedulesOf(
+    WidgetRef ref, Iterable<String> ids,
+    {required Duration timeout}) async {
+  final repo = ref.read(scheduleRepositoryProvider);
+  final lists = await Future.wait([
+    for (final id in ids)
+      () async {
+        try {
+          return (id, await repo.list(id).timeout(timeout));
+        } catch (e) {
+          debugPrint('[schedules] $id 목록 조회 실패: $e');
+          return (id, null);
+        }
+      }()
+  ]);
+  return {for (final (id, list) in lists) id: list};
 }

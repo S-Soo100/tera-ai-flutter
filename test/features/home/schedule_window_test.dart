@@ -16,7 +16,6 @@ Schedule _row(
   String? pairId,
   Map<String, dynamic>? payload,
   bool enabled = true,
-  DateTime? nextRunAt,
 }) {
   final (h, m) = _hm(at);
   return Schedule(
@@ -30,7 +29,7 @@ Schedule _row(
     daysOfWeek: days,
     enabled: enabled,
     pairId: pairId,
-    nextRunAt: nextRunAt,
+    nextRunAt: null,
     lastRunAt: null,
   );
 }
@@ -360,47 +359,6 @@ void main() {
       expect(point('fan_on', '10:00').contains(DateTime(2026, 12, 22, 10)),
           isFalse);
       expect(mist('10:00').contains(DateTime(2026, 12, 22, 10)), isFalse);
-    });
-  });
-
-  group('schedulesFiringWithin', () {
-    final from = DateTime(2026, 12, 22, 12);
-    final to = DateTime(2026, 12, 22, 14);
-    Schedule at(DateTime? next,
-            {ScheduleAction action = ScheduleAction.fanOn,
-            bool enabled = true}) =>
-        _row(action, '12:00', enabled: enabled, nextRunAt: next);
-
-    List<Schedule> run(List<Schedule> list) =>
-        schedulesFiringWithin(list, ScheduleDevice.fan, from, to);
-
-    test('from은 포함하고 to는 제외한다', () {
-      final first = at(from);
-      final mid = at(DateTime(2026, 12, 22, 13));
-      expect(
-          run([
-            at(from.subtract(const Duration(seconds: 1))),
-            first,
-            mid,
-            at(to),
-          ]),
-          [first, mid]);
-    });
-
-    test('꺼진 예약·다른 기능·다음 실행을 모르는 예약은 뺀다', () {
-      final mid = DateTime(2026, 12, 22, 13);
-      expect(
-          run([
-            at(mid, enabled: false),
-            at(mid, action: ScheduleAction.ledOn),
-            at(null),
-          ]),
-          isEmpty);
-    });
-
-    test('같은 기능의 끄기 예약도 실행되는 예약이다', () {
-      final off = at(DateTime(2026, 12, 22, 13), action: ScheduleAction.fanOff);
-      expect(run([off]), [off]);
     });
   });
 }

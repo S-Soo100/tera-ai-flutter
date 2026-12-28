@@ -73,7 +73,10 @@ class BulkWorld {
   Completer<void>? setsGate;
   Completer<void>? historyGate;
   bool historyFails = false;
-  bool schedulesFail = false;
+
+  /// 예약을 읽지 못하는 기기와, 읽는 데 걸리는 시간.
+  final schedulesDown = <String>{};
+  final schedulesDelay = <String, Duration>{};
 
   /// 보낼 때마다 차례로 쓰는 결과. 다 쓰면 [kOk].
   final script = <String, List<({String? status, String? result})>>{};
@@ -334,7 +337,10 @@ class _Schedules extends FakeScheduleRepo {
   final BulkWorld w;
   @override
   Future<List<Schedule>> list(String deviceId) async {
-    if (w.schedulesFail) throw StateError('down');
+    if (w.schedulesDelay[deviceId] case final delay?) {
+      await Future<void>.delayed(delay);
+    }
+    if (w.schedulesDown.contains(deviceId)) throw StateError('down');
     return w.schedules[deviceId] ?? const [];
   }
 }
@@ -364,8 +370,10 @@ class _Settings implements DeviceSettingsRepository {
           autoVentEnabled: autoVentEnabled, autoMistEnabled: autoMistEnabled);
 }
 
-/// [after] 뒤에 실행될 켜진 예약.
-Schedule scheduleIn(String id, ScheduleAction action, Duration after) {
+/// [after] 뒤에 실행될 켜진 매일 예약. 음수면 시각이 지났는데 아직 실행 전이고,
+/// [ran]이면 이미 실행돼(또는 건너뛰어) 다음 회차를 기다린다.
+Schedule scheduleIn(String id, ScheduleAction action, Duration after,
+    {bool ran = false}) {
   final at = clock.now().add(after);
   return Schedule(
     id: id,
@@ -379,8 +387,8 @@ Schedule scheduleIn(String id, ScheduleAction action, Duration after) {
     enabled: true,
     guard: null,
     pairId: null,
-    nextRunAt: at,
-    lastRunAt: null,
+    nextRunAt: ran ? at.add(const Duration(days: 1)) : at,
+    lastRunAt: ran ? at : null,
   );
 }
 

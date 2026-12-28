@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../../core/theme/glass_palette.dart';
+import '../../../../../shared/domain/keep_all_words.dart';
 import '../../../../../shared/providers/clock_providers.dart';
 import '../../../../../shared/widgets/figma_icon.dart';
 import '../../../../../shared/widgets/viva_modal.dart';
@@ -22,9 +23,10 @@ import '../../../domain/cage_labels.dart';
 import '../../../domain/enclosure_set.dart';
 import '../../../domain/fan_timer_duration.dart';
 import '../../../domain/mist_duration.dart';
+import '../../../domain/overlap_notice.dart';
 import '../../../domain/running_timer.dart' show formatCountdownShort;
+import '../../../domain/schedule.dart';
 import '../../../domain/schedule_device.dart';
-import '../../../domain/schedule_window.dart';
 import '../../all_schedules_provider.dart';
 import '../../auto_env_providers.dart';
 import '../../bulk_control.dart';
@@ -33,6 +35,7 @@ import '../../control_pending.dart';
 import '../../device_run_providers.dart';
 import '../../home_control_providers.dart';
 import '../../home_set_providers.dart';
+import '../../overlap_notice_text.dart';
 import '../auto_env_toggle.dart';
 import '../control_feedback.dart';
 import '../device_sheet_parts.dart';
@@ -44,6 +47,9 @@ import 'device_picker_page.dart';
 
 /// 이력·예약 조회를 기다리는 한도. 넘으면 모르는 채로 이어 간다.
 const _kReadTimeout = Duration(seconds: 5);
+
+/// 예약을 읽는 데 이보다 걸리면 기다리는 중임을 보인다. 평소에는 깜빡이지 않는다.
+const _kSlowRead = Duration(milliseconds: 300);
 
 /// 화면이 말하는 작동 시간. 안쪽 null은 '계속', 레코드가 null이면 모름이다.
 typedef _Time = ({FanTimerDuration? value});
@@ -147,6 +153,10 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   bool _sending = false;
   _Flight? _flight;
 
+  /// 켜기 전에 예약을 읽는 중이고, 답이 늦어 화면에 보이는가.
+  bool _reading = false;
+  Timer? _slowRead;
+
   /// 켠 뒤 이력이 따라올 때까지 붙잡아 두는 선택.
   Set<String>? _settling;
 
@@ -179,6 +189,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   @override
   void dispose() {
     _adjust?.cancel();
+    _slowRead?.cancel();
     super.dispose();
   }
 
@@ -385,30 +396,68 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     }
   }
 
-  /// 시간이 있는 켜기가 기존 예약과 겹치면 묻는다. 시트가 닫혔으면 false.
+  /// 켜기가 예약과 겹치면 무엇이 언제 꺼지고 이어지는지 말하고 묻는다. 예약을
+  /// 읽지 못한 기기도 그렇다고 말한다. 취소했거나 시트가 닫혔으면 false.
   ///
-  /// 예약을 읽지 못하면 묻지 않고 켠다 — 예약 서버가 멈췄다고 지금 필요한 제어를
-  /// 막지 않는다.
-  Future<bool> _confirmOverlap(Iterable<String> ids, Duration? duration) async {
-    if (duration == null) return true;
-    AllSchedules? all;
-    try {
-      all = await ref.read(allSchedulesProvider.future).timeout(_kReadTimeout);
-    } catch (e) {
-      debugPrint('[bulk-sheet] overlap check skipped: $e');
+  /// [idsNow]는 지금 켤 기기다. 읽거나 묻는 사이 연결된 기기가 묻지 않은 채
+  /// 켜지지 않게 매번 다시 본다. [durationAt]은 그 시각에 켜면 도는 시간이고
+  /// null은 '계속'이다. 창을 연 채 예약 시각이 지나면 말한 것이 거짓이 되므로,
+  /// 새로 할 말이 생긴 기기는 또 묻는다.
+  Future<bool> _confirmOverlap(Iterable<String> Function() idsNow,
+      Duration? Function(DateTime now) durationAt) async {
+    final schedules = <String, List<Schedule>?>{};
+    final told = <OverlapNotice>{};
+    while (true) {
+      if (!mounted) return false;
+      final ids = idsNow().toList();
+      final unread = ids.where((id) => !schedules.containsKey(id)).toList();
+      if (unread.isNotEmpty) {
+        schedules.addAll(await _readSchedules(unread));
+        continue;
+      }
+      final now = clock.now();
+      final duration = durationAt(now);
+      final notices = [
+        for (final id in ids)
+          if (bulkOverlaps(id, schedules[id], _device,
+                  now: now, duration: duration, spanStart: _spanStart(id, now))
+              case final mine
+              when !mine.every(told.contains))
+            ...mine
+      ];
+      if (notices.isEmpty) return true;
+      if (!await showVivaModal(context,
+          message: 'bulk_overlap_title'.tr(),
+          detail: keepAllWords(overlapNoticeText(notices,
+              names: _namesOf(_targets), now: now)),
+          cancelLabel: 'common_cancel'.tr(),
+          confirmLabel: 'bulk_overlap_confirm'.tr())) {
+        return false;
+      }
+      told.addAll(notices);
     }
-    if (!mounted) return false;
-    final now = clock.now();
-    final overlaps = ids.any((id) => schedulesFiringWithin(
-            all?.byDevice[id] ?? const [], _device, now, now.add(duration))
-        .isNotEmpty);
-    if (!overlaps) return true;
-    final confirmed = await showVivaModal(context,
-        message: 'bulk_overlap_title'.tr(),
-        detail: 'bulk_overlap_body'.tr(),
-        cancelLabel: 'common_cancel'.tr(),
-        confirmLabel: 'bulk_overlap_confirm'.tr());
-    return confirmed && mounted;
+  }
+
+  /// 답이 늦으면 전원 줄에 기다리는 중임을 보인다. 아직 켜기로 한 것이 아니라
+  /// 켜짐·꺼짐은 누르기 전 그대로 둔다.
+  Future<Map<String, List<Schedule>?>> _readSchedules(List<String> ids) async {
+    _slowRead = Timer(_kSlowRead, () => setState(() => _reading = true));
+    try {
+      return await readSchedulesOf(ref, ids, timeout: _kReadTimeout);
+    } finally {
+      _slowRead?.cancel();
+      if (mounted && _reading) setState(() => _reading = false);
+    }
+  }
+
+  /// 도는 일괄 타이머를 끄지 않고 이어 보내는 LED면 그 타이머를 켠 시각. 환기팬은
+  /// 껐다 켜므로 서버가 새 구간으로 본다.
+  DateTime? _spanStart(String id, DateTime now) {
+    if (!_isLed) return null;
+    final run = _runOf(id);
+    final a = run.activity;
+    if (!run.activityKnown || run.bulkRunId(now) == null) return null;
+    return a?.endsAt == null ? null : a?.issuedAt;
   }
 
   Future<void> _power(bool on) => _exclusive(() async {
@@ -455,9 +504,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       ];
     }
 
-    final asked = plan();
-    if (asked.isEmpty ||
-        !await _confirmOverlap(asked.map((t) => t.deviceId), duration)) {
+    if (!await _confirmOverlap(
+        () => plan().map((t) => t.deviceId), (_) => duration)) {
       return;
     }
     // 묻는 사이 켜지거나 끊긴 기기가 있을 수 있다.
@@ -570,7 +618,9 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       if (run == null) return _dropAdjust();
       if (_chosen == null && _brightnessBefore == null) return;
       final duration = _chosenDuration;
-      final confirmed = await _confirmOverlap(run.ids, duration);
+      // 밝기만 바뀌었으면 도는 시간도 예약과의 관계도 그대로다.
+      final confirmed = _chosen == null ||
+          await _confirmOverlap(() => run.ids, (_) => duration);
       if (!mounted) return;
       final now = open();
       // 묻지 않은 기기가 늘었으면 보내지 않는다.
@@ -726,6 +776,9 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     /// 지금 더하고 뺄 기기. 실행이 사라졌으면 null. 남은 시간이 모자라거나
     /// 모르면 더할 기기를 비우고 이유를 남긴다.
     ({List<String> remove, List<BulkTarget> add, Duration? left})? plan() {
+      // 묻는 동안 여러 번 부른다. 이유는 마지막 것만 남긴다.
+      lines.clear();
+      dropped.clear();
       final targets = _targets;
       final run = _scopeOf(targets).run;
       if (run == null || run.runId != runId) return null;
@@ -764,9 +817,14 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     var going = plan();
     if (going == null) return;
     if (going.add.isNotEmpty) {
-      final ids = going.add.map((t) => t.deviceId);
+      final left = going.left;
+      final end = left == null ? null : clock.now().add(left);
       // 취소하면 뺀 것까지 모두 되돌린다.
-      if (!await _confirmOverlap(ids, going.left)) return;
+      if (!await _confirmOverlap(
+          () => plan()?.add.map((t) => t.deviceId) ?? const [],
+          (now) => end?.difference(now))) {
+        return;
+      }
       // 묻는 사이 시간이 흘렀다.
       going = plan();
       if (going == null || !mounted) return;
@@ -885,7 +943,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final glass = context.glass;
     final sets = ref.watch(homeDeviceSetsProvider);
     final targets = ref.watch(bulkTargetsProvider(_device));
-    // 켜기 전에 겹치는 예약을 본다. 시트가 열려 있는 동안 읽어 둔다.
+    // 예약 탭으로 넘어가면 바로 보이게 읽어 둔다.
     ref.listen(allSchedulesProvider, (_, __) {});
     ref.listen(bulkTargetsProvider(_device), (_, next) {
       // 다 꺼졌다 다시 켜진 것은 이 시트가 건 시간이 아니다.
@@ -1048,7 +1106,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
             on: on,
             accent: accent,
             enabled: usable,
-            loading: flight != null,
+            loading: flight != null || _reading,
             onChanged: _power),
         if (retrying.isNotEmpty)
           ControlHint('bulk_retrying_names'.tr(args: [

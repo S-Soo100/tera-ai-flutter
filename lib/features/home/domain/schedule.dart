@@ -394,15 +394,20 @@ class Schedule {
     return (daysOfWeek.map((d) => d % 7 + 1).toList())..sort();
   }
 
-  Schedule copyWith({bool? enabled, String? pairId}) => Schedule(
+  Schedule copyWith(
+          {bool? enabled,
+          String? pairId,
+          ScheduleKind? kind,
+          List<int>? daysOfWeek}) =>
+      Schedule(
         id: id,
         deviceId: deviceId,
         action: action,
         payload: payload,
-        kind: kind,
+        kind: kind ?? this.kind,
         hour: hour,
         minute: minute,
-        daysOfWeek: daysOfWeek,
+        daysOfWeek: daysOfWeek ?? this.daysOfWeek,
         enabled: enabled ?? this.enabled,
         guard: guard,
         pairId: pairId ?? this.pairId,
