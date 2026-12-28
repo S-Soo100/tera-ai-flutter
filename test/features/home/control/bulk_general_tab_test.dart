@@ -1234,6 +1234,70 @@ void main() {
       expect(w.actions, ['a:fan_on', 'b:fan_on']);
     });
 
+    group('예약을 읽는 동안', () {
+      BulkWorld slow(Duration delay) =>
+          BulkWorld(['a', 'b'])..schedulesDelay['a'] = delay;
+      Future<void> press(WidgetTester tester, BulkWorld w) async {
+        await openBulk(tester, w, _fan);
+        await _tap(tester, _switch);
+      }
+
+      scheduleTest('0.3초가 지나면 상태는 그대로 두고 기다림을 보인다', (tester) async {
+        final w = slow(const Duration(seconds: 2));
+        await press(tester, w);
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(_power(tester).loading, isFalse);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(_power(tester).loading, isTrue);
+        expect(_power(tester).on, isFalse);
+        expect(_power(tester).label, '꺼짐');
+        expect(w.sent, isEmpty);
+        await tester.pump(const Duration(seconds: 2));
+        await _finish(tester);
+        expect(_power(tester).loading, isFalse);
+        expect(_power(tester).on, isTrue);
+      });
+
+      scheduleTest('빨리 오면 보이지 않는다', (tester) async {
+        final w = slow(const Duration(milliseconds: 200));
+        w.schedules['a'] = [scheduleIn('off', ScheduleAction.fanOff, _h)];
+        await press(tester, w);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(_power(tester).loading, isFalse);
+        }
+        expect(_modal, findsOneWidget);
+      });
+
+      scheduleTest('창이 뜨면 꺼지고 취소한 뒤에도 꺼져 있다', (tester) async {
+        final w = slow(const Duration(seconds: 1))..schedulesDown.add('a');
+        await press(tester, w);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_power(tester).loading, isTrue);
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(_modal, findsOneWidget);
+        expect(_power(tester).loading, isFalse);
+        await _tap(tester, find.text('취소'));
+        await _finish(tester);
+        expect(_power(tester).loading, isFalse);
+        expect(_power(tester).enabled, isTrue);
+      });
+
+      for (final wait in [100, 500]) {
+        testWidgets('$wait밀리초에 시트가 사라져도 타이머가 남지 않는다', (tester) async {
+          final w = slow(const Duration(milliseconds: 600));
+          await press(tester, w);
+          await tester.pump(Duration(milliseconds: wait));
+          await tester.pumpWidget(const SizedBox());
+          // 예약 응답만 흘려보낸다. 남은 타이머가 있으면 테스트가 실패한다.
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(tester.takeException(), isNull);
+          expect(w.sent, isEmpty);
+        });
+      }
+    });
+
     group('묻는 사이 연결된 기기', () {
       BulkWorld world({required bool overlaps}) {
         final w = BulkWorld(['a', 'b'])..link['a'] = ModuleLink.offline;

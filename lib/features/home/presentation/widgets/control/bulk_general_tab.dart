@@ -47,6 +47,9 @@ import 'device_picker_page.dart';
 /// 이력·예약 조회를 기다리는 한도. 넘으면 모르는 채로 이어 간다.
 const _kReadTimeout = Duration(seconds: 5);
 
+/// 예약을 읽는 데 이보다 걸리면 기다리는 중임을 보인다. 평소에는 깜빡이지 않는다.
+const _kSlowRead = Duration(milliseconds: 300);
+
 /// 화면이 말하는 작동 시간. 안쪽 null은 '계속', 레코드가 null이면 모름이다.
 typedef _Time = ({FanTimerDuration? value});
 
@@ -149,6 +152,10 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   bool _sending = false;
   _Flight? _flight;
 
+  /// 켜기 전에 예약을 읽는 중이고, 답이 늦어 화면에 보이는가.
+  bool _reading = false;
+  Timer? _slowRead;
+
   /// 켠 뒤 이력이 따라올 때까지 붙잡아 두는 선택.
   Set<String>? _settling;
 
@@ -181,6 +188,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   @override
   void dispose() {
     _adjust?.cancel();
+    _slowRead?.cancel();
     super.dispose();
   }
 
@@ -403,8 +411,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       final ids = idsNow().toList();
       final unread = ids.where((id) => !schedules.containsKey(id)).toList();
       if (unread.isNotEmpty) {
-        schedules.addAll(
-            await readSchedulesOf(ref, unread, timeout: _kReadTimeout));
+        schedules.addAll(await _readSchedules(unread));
         continue;
       }
       final now = clock.now();
@@ -427,6 +434,18 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
         return false;
       }
       told.addAll(notices);
+    }
+  }
+
+  /// 답이 늦으면 전원 줄에 기다리는 중임을 보인다. 아직 켜기로 한 것이 아니라
+  /// 켜짐·꺼짐은 누르기 전 그대로 둔다.
+  Future<Map<String, List<Schedule>?>> _readSchedules(List<String> ids) async {
+    _slowRead = Timer(_kSlowRead, () => setState(() => _reading = true));
+    try {
+      return await readSchedulesOf(ref, ids, timeout: _kReadTimeout);
+    } finally {
+      _slowRead?.cancel();
+      if (mounted && _reading) setState(() => _reading = false);
     }
   }
 
@@ -1086,7 +1105,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
             on: on,
             accent: accent,
             enabled: usable,
-            loading: flight != null,
+            loading: flight != null || _reading,
             onChanged: _power),
         if (retrying.isNotEmpty)
           ControlHint('bulk_retrying_names'.tr(args: [
