@@ -119,6 +119,9 @@ class CrecamDetailTopBar extends StatelessWidget {
                         onPressed: onCalendarTap,
                       ),
                     ),
+                  // Figma 1493:9218 — 달력 x289(44) → 4 → 선택 x337.
+                  if (onCalendarTap != null && trailing != null)
+                    const SizedBox(width: 4),
                   if (trailing != null) trailing!,
                 ]),
               ),

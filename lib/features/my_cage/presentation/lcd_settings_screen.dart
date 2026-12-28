@@ -323,7 +323,7 @@ class _LcdSettingsScreenState extends ConsumerState<LcdSettingsScreen> {
         pendingKey: LcdSettingsScreen.quietPendingKey,
         pending: quiet.pending,
         radius: 16,
-        child: _LcdGroup(children: [
+        child: _LcdGroup(line: true, children: [
           _LcdRow(
             key: LcdSettingsScreen.quietRowKey,
             title: 'lcd_settings_quiet_toggle'.tr(),
@@ -354,8 +354,8 @@ class _LcdSettingsScreenState extends ConsumerState<LcdSettingsScreen> {
         ]),
       ),
       Padding(
-        // 묶음 끝 y422 → 각주 y429.
-        padding: const EdgeInsets.only(top: 7, left: 12, right: 12),
+        // 묶음 끝 y421 → 각주 y429.
+        padding: const EdgeInsets.only(top: 8, left: 12, right: 12),
         child: Text.rich(wordJoinerSpan(keepAllWords(quietNote.tr())),
             key: LcdSettingsScreen.quietNoteKey,
             style: _footnoteStyle(context, color: glass.textTertiary)),
@@ -418,10 +418,12 @@ class _Footnote extends StatelessWidget {
 }
 
 /// 흰 줄 묶음 r16 — 줄 사이 2는 비워 바닥(#F4F4F4)이 선처럼 보이게(Figma 줄
-/// y202→y252).
+/// y202→y252). [line]이면 2 대신 1 회색 선(꺼짐 예약 묶음 1659:6371, 줄
+/// y324→y373).
 class _LcdGroup extends StatelessWidget {
-  const _LcdGroup({super.key, required this.children});
+  const _LcdGroup({super.key, required this.children, this.line = false});
   final List<Widget> children;
+  final bool line;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -430,7 +432,12 @@ class _LcdGroup extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(height: 2),
+              if (i > 0)
+                line
+                    ? ColoredBox(
+                        color: context.glass.border,
+                        child: const SizedBox(height: 1))
+                    : const SizedBox(height: 2),
               children[i],
             ],
           ],

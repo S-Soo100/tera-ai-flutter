@@ -149,6 +149,13 @@ void main() {
     expect(play.left, 16);
     expect(play.top, closeTo(430, 3));
     expect(play.size, const Size(36, 36));
+    // 머리글 날짜 y64(19) → 2 → 시각 y85 (Figma 1689:5774).
+    final date = tester.getRect(find.text('2026. 8.28'));
+    expect(date.top, 64);
+    final clock = find.descendant(
+        of: find.byKey(const Key('player_header_date')),
+        matching: find.byType(Text));
+    expect(tester.getRect(clock.last).top, 85);
     final timePill = tester.getRect(find.byKey(const Key('player_time_pill')));
     expect(timePill.left, 60);
     expect(timePill.height, 36);
@@ -204,8 +211,7 @@ void main() {
   });
 
   // Figma 1689:5305·1689:5647 재생바·날짜 (2026-11-04 글자·픽셀 대조).
-  testWidgets('재생바는 Figma 모양 — 세로 좌우 끝까지 영상 바로 아래, 가로 여백 48',
-      (tester) async {
+  testWidgets('재생바는 Figma 모양 — 세로 좌우 끝까지 영상 바로 아래, 가로 여백 48', (tester) async {
     await pump(tester, const Size(393, 852),
         padding: const EdgeInsets.only(top: 62, bottom: 34));
     var bar = tester.widget<VideoSeekBar>(find.byType(VideoSeekBar));
@@ -317,7 +323,8 @@ void main() {
     final visibility = StateProvider<ClipVisibilityState>(
         (_) => const ClipVisibilityState(loading: false));
     await pump(tester, const Size(852, 393), extra: [
-      currentClipVisibilityProvider.overrideWith((ref) => ref.watch(visibility)),
+      currentClipVisibilityProvider
+          .overrideWith((ref) => ref.watch(visibility)),
     ]);
     final container = ProviderScope.containerOf(
         tester.element(find.byType(ClipPlaylistPlayerScreen)));
@@ -479,10 +486,12 @@ void main() {
     testWidgets('1배에서 왼쪽으로 넘기면 다음 영상, 영상이 바뀌면 확대 면도 새로', (tester) async {
       await pump(tester, const Size(393, 852));
       expect(find.byKey(const ValueKey('player_zoom_b_p')), findsOneWidget);
-      await tester.fling(find.byType(PinchZoomView), const Offset(-120, 0), 1000);
+      await tester.fling(
+          find.byType(PinchZoomView), const Offset(-120, 0), 1000);
       await tester.pump(const Duration(seconds: 1));
       expect(find.byKey(const ValueKey('player_zoom_c_p')), findsOneWidget);
-      await tester.fling(find.byType(PinchZoomView), const Offset(120, 0), 1000);
+      await tester.fling(
+          find.byType(PinchZoomView), const Offset(120, 0), 1000);
       await tester.pump(const Duration(seconds: 1));
       expect(find.byKey(const ValueKey('player_zoom_b_p')), findsOneWidget);
     });

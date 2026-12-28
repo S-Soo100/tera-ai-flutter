@@ -61,28 +61,36 @@ class ActivityPetHeader extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                       fontSize: 16,
+                                      height: 1.193359375,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -.32,
                                       color: glass.textSecondary))),
                           const SizedBox(width: 8),
                           Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
+                              // Figma 1223:12039 Tag — 높이 24, 좌우 8.
+                              constraints: const BoxConstraints(minHeight: 24),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
                               decoration: BoxDecoration(
                                   color: glass.surfaceHeader,
                                   borderRadius: BorderRadius.circular(12)),
-                              child: Text(
-                                  'activity_sex_${pet.sex == 'male' || pet.sex == 'female' ? pet.sex : 'unknown'}'
-                                      .tr(),
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -.28,
-                                      color: pet.sex == 'female'
-                                          ? ActivityColors.female
-                                          : pet.sex == 'male'
-                                              ? ActivityColors.male
-                                              : glass.bodySecondary))),
+                              child: Center(
+                                  widthFactor: 1,
+                                  heightFactor: 1,
+                                  child: Text(
+                                      'activity_sex_${pet.sex == 'male' || pet.sex == 'female' ? pet.sex : 'unknown'}'
+                                          .tr(),
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                              fontSize: 14,
+                                              height: 1.193359375,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -.28,
+                                              color: pet.sex == 'female'
+                                                  ? ActivityColors.female
+                                                  : pet.sex == 'male'
+                                                      ? ActivityColors.male
+                                                      : glass.bodySecondary)))),
                         ]),
                         if (details.isNotEmpty) ...[
                           const SizedBox(height: 8),
@@ -91,6 +99,7 @@ class ActivityPetHeader extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                   fontSize: 14,
+                                  height: 1.193359375,
                                   fontWeight: FontWeight.w500,
                                   letterSpacing: -.28,
                                   color: glass.textSecondary))

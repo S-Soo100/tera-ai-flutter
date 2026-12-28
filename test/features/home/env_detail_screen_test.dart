@@ -341,6 +341,12 @@ void main() {
   testWidgets('세그먼트 — 주간 전환 시 범위 바 2개 + 주 페이저(이번 주 → 숨김)', (tester) async {
     await _pump(tester);
 
+    // Figma 1610:5526 — 두 칸 사이 4.
+    final daily = tester.getRect(find.byKey(EnvDetailScreen.segmentDailyKey));
+    final weekly = tester.getRect(find.byKey(EnvDetailScreen.segmentWeeklyKey));
+    expect(weekly.left - daily.right, 4);
+    expect(weekly.width, daily.width);
+
     await tester.tap(find.byKey(EnvDetailScreen.segmentWeeklyKey));
     await tester.pumpAndSettle();
 

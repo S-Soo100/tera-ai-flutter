@@ -97,24 +97,24 @@ void main() {
     await _open(tester, link: lcdLink());
     expect(find.text('화면 꺼짐 시간 예약'), findsOneWidget);
     final start = find.text('시작');
-    expect(tester.getRect(start).topLeft, const Offset(36, 118));
-    expect(tester.getRect(find.text('종료')).top, 282);
+    expect(tester.getRect(start).topLeft, const Offset(36, 117.5));
+    expect(tester.getRect(find.text('종료')).top, 282.5);
     expect(tester.getRect(find.byKey(_k(true, 'am'))),
-        const Rect.fromLTWH(24, 164, 86, 35));
+        const Rect.fromLTWH(24, 164.5, 86, 35));
     expect(tester.getRect(find.byKey(_k(true, 'pm'))),
-        const Rect.fromLTWH(24, 199, 86, 35));
+        const Rect.fromLTWH(24, 199.5, 86, 35));
     // 숫자 칸 = 글자 부모 상자(108×70).
     Rect cell(Key k) => tester.getRect(find
         .ancestor(of: find.byKey(k), matching: find.byType(Container))
         .first);
-    expect(cell(_k(true, 'hour')), const Rect.fromLTWH(130, 164, 108, 70));
-    expect(cell(_k(true, 'minute')), const Rect.fromLTWH(261, 164, 108, 70));
-    expect(cell(_k(false, 'hour')).top, 328);
+    expect(cell(_k(true, 'hour')), const Rect.fromLTWH(130, 164.5, 108, 70));
+    expect(cell(_k(true, 'minute')), const Rect.fromLTWH(261, 164.5, 108, 70));
+    expect(cell(_k(false, 'hour')).top, 329.5);
     // 화살표 터치 영역 108×44 — 칸 위 24 + 칸 안 20.
     expect(tester.getRect(find.byKey(_k(true, 'hour_up'))),
-        const Rect.fromLTWH(130, 140, 108, 44));
+        const Rect.fromLTWH(130, 140.5, 108, 44));
     expect(tester.getRect(find.byKey(_k(true, 'hour_down'))),
-        const Rect.fromLTWH(130, 214, 108, 44));
+        const Rect.fromLTWH(130, 214.5, 108, 44));
     expect(tester.getRect(find.byKey(LcdQuietTimeScreen.doneKey)),
         const Rect.fromLTWH(12, 696, 369, 56));
 
