@@ -27,7 +27,7 @@ Widget controlEntryIcon(
   }
   final asset = switch (entry.kind) {
     MarkerKind.fan => FigmaIcons.fanBadge(on: !off, compact: compact),
-    MarkerKind.cooling => FigmaIcons.coolingBadge(on: !off, compact: compact),
+    MarkerKind.cooling => off ? FigmaIcons.heatOff : FigmaIcons.heatOn,
     MarkerKind.mist =>
       off ? FigmaIcons.mistOff : FigmaIcons.mistBadge(compact: compact),
     MarkerKind.led => FigmaIcons.ledBadge(on: !off, compact: compact),

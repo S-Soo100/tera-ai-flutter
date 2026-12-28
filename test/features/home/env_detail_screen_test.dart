@@ -359,6 +359,17 @@ void main() {
     expect(find.byKey(EnvDayChart.chartKey), findsOneWidget);
   });
 
+  // Figma 1610:7454 — 페이저(172~212) → 헤더 232.
+  testWidgets('주간 — 날짜 아래 20에서 그래프가 시작한다', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(EnvDetailScreen.segmentWeeklyKey));
+    await tester.pumpAndSettle();
+    final pager = tester.getRect(find.byKey(EnvDetailScreen.weekPrevKey));
+    expect(pager.height, 40);
+    expect(tester.getTopLeft(find.byType(WeekRangeChart).first).dy,
+        pager.bottom + 20);
+  });
+
   testWidgets('주간 — 적정 범위 띠는 현재 설정, 습도 축 상한 100(A19)', (tester) async {
     await _pump(tester,
         deviceId: 'd1',
