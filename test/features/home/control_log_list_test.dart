@@ -186,7 +186,8 @@ void main() {
           sprayMs: sprayMs,
         );
 
-    testWidgets('자동 환기 줄', (t) async {
+    // 이유("습도 낮음" 등)는 Figma에 없어 뺐다(2026-12-28 사용자 결정).
+    testWidgets('자동 환기 줄 — 이유 없이 시각만', (t) async {
       await pumpLog(t, [
         entry(
             kind: MarkerKind.fan,
@@ -195,10 +196,10 @@ void main() {
             reason: AutoEnvReason.ventHumidHigh)
       ]);
       expect(find.text('자동 환기 켜짐'), findsOneWidget);
-      expect(find.textContaining('· 습도 높음'), findsOneWidget);
+      expect(find.text('오후 1:30'), findsOneWidget);
     });
 
-    testWidgets('자동 환기 꺼짐 + 적정 범위 도달', (t) async {
+    testWidgets('자동 환기 꺼짐 — 이유 없이 시각만', (t) async {
       await pumpLog(t, [
         entry(
             kind: MarkerKind.fan,
@@ -207,7 +208,7 @@ void main() {
             reason: AutoEnvReason.ventEnd)
       ]);
       expect(find.text('자동 환기 꺼짐'), findsOneWidget);
-      expect(find.textContaining('· 적정 범위 도달'), findsOneWidget);
+      expect(find.text('오후 1:30'), findsOneWidget);
     });
 
     testWidgets('자동 분무 — 초를 알면 초, 모르면 추측하지 않는다', (t) async {
@@ -222,7 +223,7 @@ void main() {
       ]);
       expect(find.text('자동 분무 3초 작동'), findsOneWidget);
       expect(find.text('자동 분무 작동'), findsOneWidget);
-      expect(find.textContaining('· 습도 낮음'), findsOneWidget);
+      expect(find.text('오후 1:30'), findsNWidgets(2));
     });
 
     testWidgets('원인이 없으면 시각만, 사용자 명령은 기존 제목', (t) async {

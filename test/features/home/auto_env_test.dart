@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,8 +130,6 @@ void main() {
           AutoEnvReason.ventBoth);
       expect(AutoEnvReason.fromWire('auto_mist'), AutoEnvReason.mist);
       expect(AutoEnvReason.fromWire('nope'), isNull);
-      expect(
-          AutoEnvReason.ventHumidHigh.labelKey, 'auto_reason_vent_humid_high');
     });
 
     test('계약 C2 여덟 값 전부', () {
@@ -156,27 +152,6 @@ void main() {
       expect(AutoEnvReason.fromWire(3), isNull);
       // 요청서의 옛 이름은 서버가 쓰지 않는다(계약 C2).
       expect(AutoEnvReason.fromWire('humid_high'), isNull);
-    });
-
-    test('labelKey는 auto_reason_ + snake_case', () {
-      expect(AutoEnvReason.values.map((r) => r.labelKey), [
-        'auto_reason_vent_humid_high',
-        'auto_reason_vent_temp_high',
-        'auto_reason_vent_both',
-        'auto_reason_vent_end',
-        'auto_reason_vent_cold',
-        'auto_reason_vent_cap',
-        'auto_reason_vent_disabled',
-        'auto_reason_mist',
-      ]);
-    });
-
-    test('원인 문구 키가 ko.json에 모두 있다', () {
-      final ko = jsonDecode(File('assets/l10n/ko.json').readAsStringSync())
-          as Map<String, dynamic>;
-      for (final r in AutoEnvReason.values) {
-        expect(ko[r.labelKey], isA<String>(), reason: r.labelKey);
-      }
     });
   });
 

@@ -177,15 +177,6 @@ class _LogRow extends StatelessWidget {
         : _stateKey[entry.state]!.tr(args: [name]);
   }
 
-  /// 시각 줄 — 자동 명령의 원인을 알면 "오후 1:30 · 습도 높음".
-  String _timeLine() {
-    final time = formatAmPmTime(entry.at);
-    final reason = entry.reason;
-    return reason == null
-        ? time
-        : 'env_detail_time_reason'.tr(args: [time, reason.labelKey.tr()]);
-  }
-
   /// `+2` / `-5` — 델타는 방향이 본체라 부호를 항상 붙인다.
   static String _signed(double v) =>
       v < 0 ? '-${formatCompact(-v)}' : '+${formatCompact(v)}';
@@ -227,7 +218,7 @@ class _LogRow extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                _timeLine(),
+                formatAmPmTime(entry.at),
                 style: TextStyle(
                   fontFamily: 'Pretendard',
                   fontSize: 14,
