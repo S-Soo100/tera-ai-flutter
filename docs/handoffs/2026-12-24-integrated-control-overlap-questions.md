@@ -2,7 +2,7 @@
 
 일괄 제어와 예약이 겹칠 때 사용자에게 무엇을 알려야 할지 정하려고 합니다. **질문 4개**이고, 문구와 창의 모양을 정해 주시면 그대로 만들겠습니다. 아래 문구는 이해를 돕는 예시입니다.
 
-> 회의에서 띄울 그림 자료: [2026-12-29-integrated-control-overlap-meeting.html](2026-12-29-integrated-control-overlap-meeting.html)
+> 회의에서 띄울 그림 자료: [2026-12-29-integrated-control-overlap-meeting.html](2026-12-29-integrated-control-overlap-meeting.html) · 발표 대본: [2026-12-29-integrated-control-overlap-meeting-script.html](2026-12-29-integrated-control-overlap-meeting-script.html)
 >
 > **2026-12-28 답이 정해졌습니다(사용자 결정).** 각 질문의 **답변**을 보세요. 문구는 모두 예시이며 기획자 확인 전입니다. 앱에는 2026-12-29 반영했고(0.197.39) 통합제어 스위치가 꺼져 있어 사용자에게는 보이지 않습니다. 예약 시간 중에 일괄 제어를 켤 때의 문구("○○ 예약 시간 중입니다. 일괄 제어가 끝나면 꺼지고 다음 예약부터 실행됩니다")는 만들면서 더한 것이라 함께 확인이 필요합니다.
 >
