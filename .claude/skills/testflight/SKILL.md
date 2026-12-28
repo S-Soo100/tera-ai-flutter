@@ -41,7 +41,7 @@ tools/testflight.sh --dry-run --ref origin/<브랜치>   # 병합 전 브랜치 
 - 성공: 버전(빌드 번호), ref와 커밋, 산출물 검사 줄(`▶ 산출물 검사 통과: …`), 업로드 경고(`⚠️` 줄)를 전한다. 업로드했으면 메모리 `project_apple_developer_team`의 마지막 업로드 번호를 갱신한다.
 - 업로드 뒤 사용자가 할 일을 안내한다.
   1. App Store Connect → 비바나트 → TestFlight에서 처리(5~30분)를 기다린다.
-  2. "규정 준수 정보 누락"이 뜨면 **관리**에서 암호화 유형으로 "Apple의 운영 체제 내 암호화를 대체하거나 이와 병행하여 사용하는 표준 암호화 알고리즘"(Flutter BoringSSL·WebRTC DTLS/SRTP)을 고르고, 프랑스 배포는 "아니요"로 답한다.
+  2. 624(0.197.28)부터는 `Info.plist`의 `ITSAppUsesNonExemptEncryption=false`로 미리 답해 수출 규정 질문이 뜨지 않아야 한다. 그 전 빌드이거나 그래도 "규정 준수 정보 누락"이 뜨면 **관리**에서 암호화 유형으로 "Apple의 운영 체제 내 암호화를 대체하거나 이와 병행하여 사용하는 표준 암호화 알고리즘"(Flutter BoringSSL·WebRTC DTLS/SRTP)을 고르고, 프랑스 배포는 "아니요"로 답한다.
   3. 내부 테스팅 그룹이 자동 배포면 테스터의 TestFlight 앱에 바로 뜬다.
 
 ## 실패했을 때
