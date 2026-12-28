@@ -59,7 +59,10 @@ class EnvChartData {
   // 가까운 데이터 지점으로 **맞춘 뒤**([snap]) 그 자리의 값을 읽는다.
 
   /// [x]를 맞출 위치 — [anchorSnap] 안에 분무가 있으면 가장 가까운 분무, 없으면
-  /// 온도·습도를 통틀어 가장 가까운 데이터 지점. 그릴 점이 없으면 null.
+  /// 분무와 온도·습도를 통틀어 가장 가까운 데이터 지점. 그릴 점이 없으면 null.
+  ///
+  /// 분무에서 [anchorSnap] 안의 칸은 고르지 않는다. 그래야 맞춘 자리를 다시
+  /// 맞춰도 그대로다 — 화면은 데이터가 바뀔 때마다 저장된 자리를 다시 맞춘다.
   double? snap(double x) {
     double? best;
     void consider(double candidate) {
@@ -69,18 +72,13 @@ class EnvChartData {
     }
 
     final total = to.difference(from).inMicroseconds;
-    if (total > 0) {
-      final reach = anchorSnap.inMicroseconds / total + 1e-9;
-      for (final a in anchorXs) {
-        if ((a - x).abs() <= reach) consider(a);
-      }
-      if (best != null) return best;
-    }
-    for (final p in tempPoints) {
-      consider(p.x);
-    }
-    for (final p in humidPoints) {
-      consider(p.x);
+    final reach = total > 0 ? anchorSnap.inMicroseconds / total + 1e-9 : 0.0;
+    bool nearAnchor(double at) => anchorXs.any((a) => (a - at).abs() <= reach);
+
+    anchorXs.forEach(consider);
+    if (nearAnchor(x)) return best;
+    for (final p in tempPoints.followedBy(humidPoints)) {
+      if (!nearAnchor(p.x)) consider(p.x);
     }
     return best;
   }

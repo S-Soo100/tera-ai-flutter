@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vivanaut/features/home/presentation/env_detail_providers.dart';
+import 'package:vivanaut/features/home/presentation/home_control_providers.dart';
 import 'package:vivanaut/features/my_cage/domain/telemetry_bucket.dart';
 import 'package:vivanaut/shared/domain/actuator_marker.dart';
 import 'package:vivanaut/shared/domain/control_log.dart';
@@ -92,6 +93,7 @@ void main() {
         Future<List<ControlLogEntry>> Function() log) async {
       final container = ProviderContainer(overrides: [
         envDetailDayProvider.overrideWith((ref) => EnvDay.of(at)),
+        currentDeviceIdProvider.overrideWith((ref) async => 'd1'),
         envDayBucketsProvider.overrideWith(
             (ref) async => [cell(10, 39.8), cell(15, 58.4), cell(20, 70)]),
         envDayControlLogProvider.overrideWith((ref) => log()),
@@ -121,6 +123,42 @@ void main() {
       final d = await read(() async => throw StateError('network'));
       expect(d.humidPoints, hasLength(3));
       expect(d.humidAt(x(at)), closeTo(58.4, 1e-6));
+    });
+
+    test('기기가 바뀌면 이전 기기의 분무 실측을 새 그래프에 넣지 않는다', () async {
+      final device = StateProvider<String>((ref) => 'A');
+      final container = ProviderContainer(overrides: [
+        envDetailDayProvider.overrideWith((ref) => EnvDay.of(at)),
+        currentDeviceIdProvider.overrideWith((ref) async => ref.watch(device)),
+        envDayBucketsProvider.overrideWith((ref) async {
+          await ref.watch(currentDeviceIdProvider.future);
+          return [cell(10, 39.8), cell(15, 58.4), cell(20, 70)];
+        }),
+        envDayControlLogProvider.overrideWith((ref) async {
+          final id = await ref.watch(currentDeviceIdProvider.future);
+          if (id != 'A') throw StateError('network');
+          return [
+            ControlLogEntry(
+                kind: MarkerKind.mist,
+                state: ControlLogState.ran,
+                at: at,
+                measuredHumidity: 39.6),
+          ];
+        }),
+      ]);
+      addTearDown(container.dispose);
+      final sub = container.listen(envDayChartDataProvider, (_, __) {});
+      addTearDown(sub.close);
+      Future<EnvChartData> settled() async {
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        return container.read(envDayChartDataProvider.future);
+      }
+
+      expect((await settled()).anchorXs, hasLength(1));
+      container.read(device.notifier).state = 'B';
+      expect((await settled()).anchorXs, isEmpty);
     });
 
     test('제어 기록이 늦어도 그래프를 기다리게 하지 않는다', () async {

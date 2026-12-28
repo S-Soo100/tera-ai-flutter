@@ -347,7 +347,17 @@ void main() {
           expect(snapped(d, t), mist, reason: '$t');
         }
         expect(snapped(d, at(20, 55)), at(20, 55));
-        expect(snapped(d, at(20, 50, 28)), at(20, 50));
+        // 11분을 막 벗어난 자리는 분무 옆 칸(20:50)이 아니라 그 다음 칸이다.
+        expect(snapped(d, at(20, 50, 28)), at(20, 55));
+      });
+
+      test('맞춘 자리를 다시 맞춰도 그대로다', () {
+        final d =
+            chart(cells, [(at: mist, temperature: 21, humidity: 38.9)]);
+        for (var m = 0; m <= 90; m++) {
+          final once = d.snap(x(at(20, 0).add(Duration(minutes: m))))!;
+          expect(d.snap(once), once, reason: '$m분');
+        }
       });
 
       test('분무 두 건이 가까우면 더 가까운 쪽', () {

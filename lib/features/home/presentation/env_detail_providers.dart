@@ -89,7 +89,7 @@ List<EnvAnchor> mistAnchors(List<ControlLogEntry> log) => [
 final envDayChartDataProvider =
     FutureProvider.autoDispose<EnvChartData>((ref) async {
   final day = ref.watch(envDetailDayProvider);
-  final log = ref.watch(envDayControlLogProvider).valueOrNull ?? const [];
+  final log = ref.watch(envDayLogViewProvider).valueOrNull ?? const [];
   final buckets = await ref.watch(envDayBucketsProvider.future);
   return EnvChartData.from(buckets,
       from: day.start, to: day.end, anchors: mistAnchors(log));
@@ -162,6 +162,38 @@ final envDayControlLogProvider =
       visibleFrom: day.start,
       visibleTo: day.end);
 });
+
+/// 화면과 그래프가 읽는 제어 기록 — [envDayControlLogProvider]에서 **날짜나
+/// 기기가 바뀌기 전의 값**을 뺀 것.
+///
+/// 오늘은 1분마다 다시 읽으므로 그동안, 또 한 번 실패해도 보던 기록을 유지해야
+/// 한다. 하지만 Riverpod은 날짜·기기가 바뀐 재조회에도 이전 값을 붙여 준다 —
+/// 그대로 쓰면 다른 날·다른 기기의 기록이 새 화면에 남는다.
+final envDayLogViewProvider = NotifierProvider.autoDispose<EnvDayLogView,
+    AsyncValue<List<ControlLogEntry>>>(EnvDayLogView.new);
+
+class EnvDayLogView
+    extends AutoDisposeNotifier<AsyncValue<List<ControlLogEntry>>> {
+  /// 마지막으로 다 읽은 기록의 날짜와 기기.
+  (EnvDay, String?)? _loaded;
+
+  @override
+  AsyncValue<List<ControlLogEntry>> build() {
+    final key = (
+      ref.watch(envDetailDayProvider),
+      ref.watch(currentDeviceIdProvider).valueOrNull,
+    );
+    final log = ref.watch(envDayControlLogProvider);
+    if (log.hasValue && !log.isLoading && !log.hasError) {
+      _loaded = key;
+      return log;
+    }
+    if (_loaded == key) return log;
+    return log.isLoading
+        ? const AsyncLoading()
+        : AsyncError(log.error!, log.stackTrace!);
+  }
+}
 
 /// 보고 있는 주의 요일별 온/습 min/max — 각각 **항상 7칸 고정**
 /// (데이터 없는 요일은 min/max null). 기기가 없어도 7칸 빈 축을 준다.
