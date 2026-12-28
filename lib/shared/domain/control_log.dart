@@ -1,6 +1,7 @@
 import '../../features/home/domain/auto_env.dart';
 import '../../features/my_cage/domain/telemetry_bucket.dart';
 import 'actuator_marker.dart';
+import 'num_format.dart';
 
 /// 제어 기록 로우의 상태 (PRD §4.3.2, 계획서 §A.5).
 ///
@@ -10,7 +11,8 @@ enum ControlLogState { on, off, ran }
 
 /// 사육장 제어 기록 한 줄 (PRD §4.3.2).
 ///
-/// [temperature]/[humidity]는 그 시점의 온습도 — 명령 직전 60초 안의 마지막
+/// [temperature]/[humidity]는 그 시점의 온습도 — 서버가 명령 순간에 저장한
+/// 직전 측정값(`commands.env_*`)이 먼저고, 없으면 명령 직전 60초 안의 마지막
 /// 실제 측정값이다. 원본이 지워진 기록(약 일주일 전)은 명령 시각과 가장
 /// 가까운 30분 버킷의 평균이고, 30분 넘게 떨어져 있으면 null.
 /// [deltaTemperature]/[deltaHumidity]는 **off 로우에만** 있다 — 같은 기기의
@@ -28,6 +30,9 @@ class ControlLogEntry {
   /// 명령 직전에 **실제로 잰** 습도. [humidity]를 30분 평균으로 채운 기록은
   /// null이다 — 평균을 "직전 습도"라고 보여 주면 안 된다(2026-12-27 제보).
   final double? measuredHumidity;
+
+  /// 명령 직전에 **실제로 잰** 온도. [measuredHumidity]와 같은 규칙.
+  final double? measuredTemperature;
   final double? deltaTemperature;
   final double? deltaHumidity;
 
@@ -60,6 +65,7 @@ class ControlLogEntry {
     this.temperature,
     this.humidity,
     this.measuredHumidity,
+    this.measuredTemperature,
     this.deltaTemperature,
     this.deltaHumidity,
     this.startedAt,
@@ -89,6 +95,10 @@ typedef _Cmd = ({
   bool continuation,
   bool auto,
   AutoEnvReason? reason,
+
+  /// 서버가 저장한 직전 온습도. null이면 저장된 값으로 정하지 않는 명령이다
+  /// ([commandEnvSettled]) — 원본·30분 평균을 찾는다.
+  ({double? t, double? h})? saved,
 });
 
 /// 한 지표의 작동 시점 값 — 실제 측정값과 30분 평균(원본이 없을 때의 대체).
@@ -144,6 +154,26 @@ List<String> controlLogActions([MarkerKind? kind]) => [
 bool isControlLogStart(Object? action) =>
     action is String && _entryByAction[action]?.state == ControlLogState.on;
 
+/// 서버가 명령 순간의 온습도(`commands.env_*`)를 저장하기 시작한 시각(UTC).
+/// 이 뒤의 명령은 값이 NULL이면 평균으로 채우지 않고 `--`로 둔다. 운영 적용
+/// 전이라 아직 null이다 — 적용을 확인한 뒤 채운다.
+final DateTime? kCommandEnvSnapshotSince = null;
+
+/// 작동 시점 온습도를 서버가 저장한 값(`env_*`)만으로 정할 명령인가.
+///
+/// - `env_measured_at`이 있다 → 저장된 값을 쓴다(NULL이거나 0 이하면 `--`).
+/// - 키는 있는데 NULL이고 [snapshotSince] 뒤의 명령이다 → 둘 다 `--`.
+///
+/// 키가 없으면(서버 적용 전이거나 되돌린 뒤) false — 원본과 30분 평균을 쓴다.
+bool commandEnvSettled(Map<String, Object?> row, DateTime? snapshotSince) {
+  if (row['env_measured_at'] != null) return true;
+  if (snapshotSince == null || !row.containsKey('env_measured_at')) {
+    return false;
+  }
+  final at = DateTime.tryParse('${row['issued_at']}');
+  return at != null && !at.isBefore(snapshotSince);
+}
+
 /// `commands` 원시 행 + 그 날의 30분 버킷 → 제어 기록 (시간 오름차순).
 ///
 /// - `status='acked'`와 `result='ok'`만 쓴다 — 거부/대기 명령을 동작으로 그리면 오해한다.
@@ -151,6 +181,8 @@ bool isControlLogStart(Object? action) =>
 ///   오프라인 센티넬이다(메모리 `project_telemetry_zero_sentinel`).
 /// - 델타 짝: off는 같은 kind의 직전 on을 **소진**한다 — on 하나에 off가
 ///   둘이면 두 번째 off는 짝이 없다(기기는 이미 꺼져 있었다).
+/// - 작동 시점 온습도의 순서는 [commandEnvSettled]가 정한다. [snapshotSince]는
+///   화면에서 [kCommandEnvSnapshotSince]를 넘긴다.
 /// - 묶기는 델타 짝짓기 **전**에 한다 — 이어진 분무(자동·손 분무는 따로)와
 ///   매시간 다시 켠 자동 환기(계획 D4)는 한 줄이다. 온습도 상세의 차트
 ///   마커도 이 결과를 그대로 쓰므로 함께 줄어든다(의도).
@@ -158,6 +190,7 @@ List<ControlLogEntry> buildControlLog({
   required List<Map<String, Object?>> commandRows,
   required List<TelemetryBucket> buckets,
   List<RawEnvSample> samples = const [],
+  DateTime? snapshotSince,
   DateTime? visibleFrom,
   DateTime? visibleTo,
 }) {
@@ -198,6 +231,11 @@ List<ControlLogEntry> buildControlLog({
     return value;
   }
 
+  double? savedValue(Object? raw) {
+    final v = parseDouble(raw);
+    return v == null || !v.isFinite || v <= 0 ? null : v;
+  }
+
   // 파싱 + 시간 오름차순 정렬 (델타 짝짓기는 시간순이 전제다).
   final parsed = <_Cmd>[];
   for (final r in commandRows) {
@@ -224,6 +262,9 @@ List<ControlLogEntry> buildControlLog({
       // `reason` 컬럼은 서버 마이그레이션 뒤에만 있다 — 키가 있을 때만 읽는다.
       reason:
           r.containsKey('reason') ? AutoEnvReason.fromWire(r['reason']) : null,
+      saved: commandEnvSettled(r, snapshotSince)
+          ? (t: savedValue(r['env_t_a']), h: savedValue(r['env_h_a']))
+          : null,
     ));
   }
   parsed.sort((a, b) {
@@ -259,6 +300,7 @@ List<ControlLogEntry> buildControlLog({
         continuation: h.continuation,
         auto: h.auto,
         reason: h.reason,
+        saved: h.saved,
       );
       chainLast = p.at;
       continue;
@@ -319,6 +361,7 @@ List<ControlLogEntry> buildControlLog({
         continuation: h.continuation,
         auto: h.auto,
         reason: h.reason,
+        saved: h.saved,
       );
       ventLastAt = p.at;
       ventLastMs = p.timerMs;
@@ -341,14 +384,21 @@ List<ControlLogEntry> buildControlLog({
   final lastOn = <MarkerKind, ({DateTime at, int? timerMs, _Env t, _Env h})>{};
   final out = <ControlLogEntry>[];
   for (final p in merged) {
-    final _Env t = (
-      measured: measured(p.at, (s) => s.t),
-      average: nearest(p.at, (b) => b.tAvg),
-    );
-    final _Env h = (
-      measured: measured(p.at, (s) => s.h),
-      average: nearest(p.at, (b) => b.hAvg),
-    );
+    // 서버가 저장한 값으로 정한 명령은 평균도 비운다 — 변화량이 실측끼리만
+    // 나오고, 빈 값이 나중에 평균으로 바뀌지 않는다.
+    final saved = p.saved;
+    final _Env t = saved != null
+        ? (measured: saved.t, average: null)
+        : (
+            measured: measured(p.at, (s) => s.t),
+            average: nearest(p.at, (b) => b.tAvg),
+          );
+    final _Env h = saved != null
+        ? (measured: saved.h, average: null)
+        : (
+            measured: measured(p.at, (s) => s.h),
+            average: nearest(p.at, (b) => b.hAvg),
+          );
     double? dT;
     double? dH;
     DateTime? startedAt;
@@ -376,6 +426,7 @@ List<ControlLogEntry> buildControlLog({
       temperature: t.measured ?? t.average,
       humidity: h.measured ?? h.average,
       measuredHumidity: h.measured,
+      measuredTemperature: t.measured,
       deltaTemperature: dT,
       deltaHumidity: dH,
       startedAt: startedAt,

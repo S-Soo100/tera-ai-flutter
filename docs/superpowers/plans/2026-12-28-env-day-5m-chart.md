@@ -52,7 +52,8 @@
 | P3. 직전 습도를 넣을 대상 | 모든 분무(자동·수동)의 **실측** 습도 | 30분 평균만 있는 옛 기록에도 넣기: 제보와 같은 오해를 다시 만든다 |
 | P4. 테이블이 없을 때 | `PGRST205`·`42P01`만 30분 자료로 대신한다 | 대체 없음: 서버가 되돌리면 이미 배포된 앱의 일간 그래프가 통째로 사라진다. 다른 오류는 숨기지 않는다 |
 | P5. 서버 적용 뒤 직전 값이 NULL | `--`. 단, 행에 `env_measured_at` 키가 있을 때만 | 30분 평균으로 채우기: 일주일 뒤 숫자가 바뀌는 문제가 되살아난다. 키를 보지 않기: 서버가 컬럼을 되돌리면 배포된 앱의 기록이 모두 `--`가 된다 |
-| P6. 분무가 든 5분 칸 | 습도선에서 그 칸을 빼고 분무 시각에 직전 실측값을 넣는다 | 그대로 두기: 위 "58.4%" 문제. 칸을 끝 시각에 그리기: 02:16에서 가장 가까운 점이 02:15(39.8)가 되지만, 08:28처럼 칸 뒤쪽의 분무는 08:30(46.6)에 맞춰져 여전히 틀린다 |
+| P6. 분무가 든 5분 칸 | 온도선과 습도선에서 그 칸을 빼고 분무 시각에 직전 실측값을 넣는다. 실측이 없는 지표는 5분 평균을 남긴다 | 그대로 두기: 위 "58.4%" 문제. 칸을 끝 시각에 그리기: 02:16에서 가장 가까운 점이 02:15(39.8)가 되지만, 08:28처럼 칸 뒤쪽의 분무는 08:30(46.6)에 맞춰져 여전히 틀린다 |
+| P8. 분무 자리 붙기 | 분무 시각에서 11분(약 4pt) 안을 짚으면 분무 시각에 맞춘다 | 가장 가까운 칸에만 맞추기: 5분이 1.8pt라 조금만 빗나가도 분무 뒤 72%가 나온다. 대가로 그 11분 안의 다른 값은 짚어서 볼 수 없다 |
 | P7. 출시 순서 | 물방울 말풍선(Task 2)을 먼저 병합하고 나머지는 서버 적용 뒤 | 한 번에 병합: 직전 습도는 지금도 원본에서 7일치를 읽을 수 있는데 서버 일정에 묶인다 |
 
 ## 실패 시나리오
@@ -69,7 +70,7 @@
 
 사육자가 온습도 상세의 12월 27일을 연다. 습도선이 예전보다 잘게 움직이고, 분무 때마다 골짜기가 뚜렷하다. 위쪽 물방울 표시 아래에서 선이 39.6%까지 내려갔다가 바로 오른다. 물방울을 누르면 "오전 2:16 분무 · 직전 습도 39.6%"가 뜬다. 40% 아래에서 뿌렸다는 것을 여기서 안다. 아래 제어 기록의 같은 줄에도 39.6%가 있다.
 
-그래프를 손가락으로 짚으면 지금과 같은 상자가 뜬다. 모양과 항목은 그대로다. 보통 자리는 5분 평균이고, 분무 자리는 "오전 2:16"과 직전 실측 39.6%다. 온도는 가장 가까운 5분 평균이다.
+그래프를 손가락으로 짚으면 지금과 같은 상자가 뜬다. 모양과 항목은 그대로다. 보통 자리는 5분 평균이고, 분무 자리는 "오전 2:16"과 직전 실측 39.6%다. 온도도 직전 실측 21℃라 제어 기록과 같다. 분무 자리에서 조금 빗나가도 분무 시각에 붙는다.
 
 화면을 열어 둔 동안 자동 분무가 일어나면 1분 안에 물방울과 기록 줄이 생기고 선에 직전 실측이 들어간다.
 
@@ -96,7 +97,8 @@
 없음. 2026-12-28에 모두 정했다.
 - **점 모양** — 점을 넣지 않는다. Figma를 고치지 않기 위해서다.
 - **물방울 말풍선의 직전 습도** — 넣는다. 서버를 기다리지 않고 먼저 낸다.
-- **분무 자리의 값** — 분무가 든 5분 평균 대신 직전 실측값을 선과 손가락 상자에 쓴다.
+- **분무 자리의 값** — 분무가 든 5분 평균 대신 직전 실측값을 선과 손가락 상자에 쓴다. 온도도 같은 규칙을 쓴다.
+- **분무 자리 붙기** — 넣는다(P8).
 
 ## Global Constraints
 
@@ -129,8 +131,10 @@
 - Must know: 원본은 7일 뒤 지워진다. 2027-01-03 전에 자료를 뽑는다. 운영 DB는 SELECT만 한다. 기기는 `9bd83dfb-a6c3-4f5c-a63a-3f3b9924adde`.
 - Acceptance: 12-27 하루를 ①지금(30분) ②5분+직전 실측으로 그린 PNG 2장을 사용자가 본다. 5분 선이 지나치게 들쭉날쭉하면 멈추고 다시 정한다.
 
-- [ ] **Step 1:** 12-27 자료를 30분·5분 평균과 분무 6건의 직전 습도로 뽑아 scratchpad에 저장한다.
-- [ ] **Step 2:** 실제 `EnvDayChart`에 자료를 넣어 폭 548pt(전체 콘텐츠)와 393pt(폰)로 그려 사용자에게 보낸다.
+- [x] **Step 1:** 12-27 자료를 30분·5분 평균과 분무 6건의 직전 습도로 뽑아 scratchpad에 저장한다.
+- [x] **Step 2:** 실제 `EnvDayChart`에 자료를 넣어 폭 548pt(전체 콘텐츠)와 393pt(폰)로 그려 사용자에게 보낸다.
+
+2026-12-28 완료. 사용자가 그림을 보고 온도 실측과 분무 자리 붙기를 더해 승인했다.
 
 ### Task 2: 물방울 말풍선에 직전 습도 (서버 없이 먼저 병합)
 
@@ -173,7 +177,7 @@
   - 5분 칸에 `isPartial`(300 미만)을 쓰지 않는다.
 - Acceptance: 아래 테스트와 기존 `telemetry_open_tail_test.dart`가 통과한다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
+- [x] **Step 1: 실패하는 테스트를 쓴다**
   - `preferFine`, 30분 칸 00:00·00:30·01:00(측정 수 각 600)과 5분 칸(각 100):
     - 5분 칸이 00:40부터 01:25까지 → `[00:00(30분), 00:30(30분), 01:00 … 01:25(5분)]`. 00:30 구간은 400 < 600이라 30분 칸이다.
     - 5분 칸이 00:00~00:25와 01:00~01:25에만 → 00:30은 30분 칸.
@@ -184,10 +188,10 @@
   - `telemetryDay`(MockClient): `telemetry_5m`과 `telemetry_30m`을 한 번씩 읽는다. `withTail: true`이고 마지막 칸이 5분 칸 10:05면 원본 조회가 10:10부터다. `withTail: false`면 원본을 읽지 않는다.
   - `telemetry_5m`이 `PGRST205`로 실패하면 30분 칸을 돌려준다. 500 오류면 예외가 그대로 나온다.
   - `env_today_refresh_test.dart`: 오늘은 `telemetryDay(withTail: true)`를 틱마다, 지난 날은 `withTail: false`를 한 번만 부른다. 홈 최고·최저 테스트는 그대로 둔다.
-- [ ] **Step 2:** `flutter test test/features/my_cage test/features/home/env_today_refresh_test.dart` → 새 테스트가 실패한다.
-- [ ] **Step 3:** 위 시그니처대로 구현하고 `envDayBucketsProvider`가 `telemetryDay`를 부르게 한다.
-- [ ] **Step 4:** 같은 명령이 통과한다.
-- [ ] **Step 5:** 커밋 `feat(home): 일간 온습도를 5분 집계로 읽기`
+- [x] **Step 2:** `flutter test test/features/my_cage test/features/home/env_today_refresh_test.dart` → 새 테스트가 실패한다.
+- [x] **Step 3:** 위 시그니처대로 구현하고 `envDayBucketsProvider`가 `telemetryDay`를 부르게 한다.
+- [x] **Step 4:** 같은 명령이 통과한다.
+- [x] **Step 5:** 커밋 `feat(home): 일간 온습도를 5분 집계로 읽기`
 
 ### Task 4: 제어 기록에 서버가 저장한 직전 값 쓰기
 
@@ -216,17 +220,17 @@
 - 오늘은 `envDayBucketsProvider`와 같은 1분 키로 다시 읽는다. 화면은 `skipLoadingOnReload: true`로 두어 목록이 깜빡이지 않게 한다. 지난 날은 다시 읽지 않는다.
 - Acceptance: 아래 테스트와 기존 `control_log_test.dart`가 통과한다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
+- [x] **Step 1: 실패하는 테스트를 쓴다**
   - `env_h_a: 39.6`이 있고 원본 표본은 40.2, 30분 평균은 46.5 → 습도 39.6, `measuredHumidity` 39.6.
   - `env_measured_at` 있음, `env_t_a: 21.0`, `env_h_a: null`, 30분 평균 46.5 → 온도 21.0, 습도 null.
   - `env_measured_at` null, `issued_at`이 `snapshotSince`와 같음, 평균 있음 → 둘 다 null. 같은 행에 키가 없으면 30분 평균 46.5.
   - 같은 행이 `snapshotSince`보다 1초 앞 → 30분 평균 46.5, `measuredHumidity` null.
   - 켜짐은 적용 전 평균만, 꺼짐은 `env_*` 실측 → 변화량 null.
   - 공급자: `env_measured_at`이 있는 명령만 있으면 `telemetryBefore`에 빈 목록이 간다. 오늘은 1분 틱에 다시 읽고 지난 날은 읽지 않는다.
-- [ ] **Step 2:** `flutter test test/features/shared/control_log_test.dart test/features/home/env_day_control_log_provider_test.dart` → 실패한다.
-- [ ] **Step 3:** 구현한다.
-- [ ] **Step 4:** 같은 명령이 통과한다.
-- [ ] **Step 5:** 커밋 `feat(home): 제어 기록에 서버가 저장한 직전 온습도 쓰기`
+- [x] **Step 2:** `flutter test test/features/shared/control_log_test.dart test/features/home/env_day_control_log_provider_test.dart` → 실패한다.
+- [x] **Step 3:** 구현한다.
+- [x] **Step 4:** 같은 명령이 통과한다.
+- [x] **Step 5:** 커밋 `feat(home): 제어 기록에 서버가 저장한 직전 온습도 쓰기`
 
 ### Task 5: 분무 자리에 직전 실측 습도, 문서, 버전
 
@@ -239,29 +243,35 @@
 **Context:**
 - Depends on: Task 1, Task 2(`measuredHumidity`), Task 3(`width`)
 - Produces:
-  - `EnvChartData.from(..., {List<({DateTime at, double value})> humidAnchors = const []})`
-  - `List<({DateTime at, double value})> mistHumidityAnchors(List<ControlLogEntry> log)` in `env_detail_providers.dart` — `kind == mist`, `state != off`, `measuredHumidity != null`
+  - `typedef EnvAnchor = ({DateTime at, double? temperature, double? humidity})` in `env_chart_data.dart`
+  - `EnvChartData.from(..., {List<EnvAnchor> anchors = const []})`
+  - `EnvChartData.anchorXs` — `List<double>`, 기본 `const []`. 쓸 수 있는 실측이 하나라도 있는 분무의 x(0~1)
+  - `static const EnvChartData.anchorSnap = Duration(minutes: 11)`
+  - `ControlLogEntry.measuredTemperature` (`double?`) — `measuredHumidity`와 같은 규칙
+  - `List<EnvAnchor> mistAnchors(List<ControlLogEntry> log)` in `env_detail_providers.dart` — `kind == mist`, `state != off`, 두 실측 가운데 하나라도 있음
 - Must know:
-  - P6 규칙: 실측 시각이 든 칸의 `width`가 5분이면 그 칸을 `humidPoints`에서 뺀다. 30분 칸은 남긴다. 실측값을 `humidPoints`에 넣고 시간순으로 정렬한다. 온도선은 손대지 않는다.
-  - `snap`은 온도와 습도 점을 **모두** 보고 가장 가까운 x를 고른다. 지금은 온도 점만 봐서 분무 시각에 맞춰지지 않는다. `EnvChart`를 쓰는 다른 화면은 두 지표의 x가 같아 결과가 같다.
-  - 실측값은 습도 축 계산에 넣는다. 하루 최고·최저와 일평균은 칸 자료로 계산하므로 영향이 없다.
+  - P6 규칙: 실측 시각이 든 칸의 `width`가 5분이면 그 칸을 뺀다. 30분 칸은 남긴다. 실측값을 넣고 시간순으로 정렬한다. 지표마다 따로 적용한다. 온도 실측이 없으면 온도선은 5분 평균 그대로다.
+  - `snap(x)`: `anchorSnap` 안(경계 포함)에 분무가 있으면 가장 가까운 분무의 x, 없으면 온도와 습도 점을 **모두** 봐서 가장 가까운 x. 지금은 온도 점만 본다. `EnvChart`를 쓰는 다른 화면은 두 지표의 x가 같아 결과가 같다.
+  - 실측값은 각 지표의 축 계산에 넣는다. 하루 최고·최저와 일평균은 칸 자료로 계산하므로 영향이 없다.
   - `envDayChartDataProvider`는 `ref.watch(envDayControlLogProvider).valueOrNull ?? const []`로 읽는다. `.future`를 기다리면 기록 실패가 그래프를 지운다. `ref.watch`는 모두 첫 `await` 앞에 둔다.
   - `env_day_chart.dart`는 고치지 않는다. 선과 상자는 `EnvChartData`만 읽는다.
 - Acceptance: `flutter analyze` 에러 0, `flutter test` 전체 통과. `env_day_chart.dart`에 변경이 없다(`git diff`로 확인).
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
-  - `from`: 5분 칸 02:10(39.8)·02:15(58.4)·02:20(70.0), 실측 02:16:33(39.6) → 습도선의 값은 39.8, 39.6, 70.0. 02:16:33 자리와 02:15 자리의 `humidAt`이 모두 39.6이고, 02:16 자리를 `snap`하면 `timeAt`이 02:16:33이다.
+- [x] **Step 1: 실패하는 테스트를 쓴다**
+  - `from`: 5분 칸 02:10(39.8)·02:15(58.4)·02:20(70.0), 실측 02:16:33(39.6) → 습도선의 값은 39.8, 39.6, 70.0. 02:16:33 자리와 02:15 자리의 `humidAt`이 모두 39.6이고, 02:16 자리를 `snap`하면 `timeAt`이 02:16:33이다. 온도도 20.97, 21.0, 20.01이고 02:16:33 자리의 `tempAt`이 21.0이다.
+  - `from`: 온도 실측이 null이면 온도선은 5분 칸을 모두 남긴다.
+  - `snap`: 20:39:27 분무에서 20:40, 20:50, 20:29 자리는 분무 시각에 붙고 20:55 자리는 20:55 칸이다. 분무 두 건이 가까우면 더 가까운 쪽이다. 분무가 없으면 지금과 같다.
   - `from`: 08:20(40.1)·08:25(46.6)·08:30, 실측 08:28:24(39.3) → 08:25 자리의 `humidAt`이 39.3.
   - `from`: 실측이 30분 칸 안에 있으면 그 칸은 남고 실측이 더해진다.
   - `from`: 습도 평균 40~50, 실측 38.8 → `humidAxis.min <= 38.8`이고 그 점의 y가 0~1이다.
   - `from`: 창 밖 시각, 0 이하, NaN인 실측은 버린다.
-  - `mistHumidityAnchors`: 자동·수동 분무 → 2개. 환기, `relay_off`, `measuredHumidity`가 null인 분무 → 0개. 3초 분무 3건을 이은 묶음 → 1개이고 첫 명령의 값.
+  - `mistAnchors`: 자동·수동 분무 → 2개. 환기, `relay_off`, 두 실측이 모두 null인 분무 → 0개. 습도만 있으면 1개이고 온도는 null. 3초 분무 3건을 이은 묶음 → 1개이고 첫 명령의 값.
   - 공급자: 제어 기록이 오류여도 `envDayChartDataProvider`가 5분 평균만으로 값을 준다.
-- [ ] **Step 2:** `flutter test test/features/shared test/features/home/env_day_chart_provider_test.dart` → 실패한다.
-- [ ] **Step 3:** 구현한다.
-- [ ] **Step 4:** 같은 명령이 통과한다.
-- [ ] **Step 5:** 규칙 문서의 "일간 그래프와 손가락 표시 상자는 30분 평균 그대로 둔다"를 "일간 그래프는 5분 평균, 분무 자리는 직전 실측. 상자의 모양과 항목은 그대로"로 고친다. Task 4의 순서표를 규칙과 승인 설계 문서에 옮긴다.
-- [ ] **Step 6:** 버전을 main보다 한 칸 올리고 CHANGELOG를 쓴다. 전체 검사를 돌리고 커밋한 뒤 브랜치를 push한다. **병합하지 않는다.**
+- [x] **Step 2:** `flutter test test/features/shared test/features/home/env_day_chart_provider_test.dart` → 실패한다.
+- [x] **Step 3:** 구현한다.
+- [x] **Step 4:** 같은 명령이 통과한다.
+- [x] **Step 5:** 규칙 문서의 "일간 그래프와 손가락 표시 상자는 30분 평균 그대로 둔다"를 "일간 그래프는 5분 평균, 분무 자리는 직전 실측. 상자의 모양과 항목은 그대로"로 고친다. Task 4의 순서표를 규칙과 승인 설계 문서에 옮긴다.
+- [x] **Step 6:** 버전을 main보다 한 칸 올리고 CHANGELOG를 쓴다. 전체 검사를 돌리고 커밋한 뒤 브랜치를 push한다. **병합하지 않는다.**
 
 ### Task 6: 운영 적용 확인과 병합
 
@@ -273,6 +283,8 @@
 - Must know: 적용 시각은 서버팀이 준 값과, 새 명령에 `env_measured_at`이 처음 들어온 시각을 대조한다. 어긋나면 늦은 쪽을 쓴다. 이른 쪽을 쓰면 트리거가 생기기 전 명령이 `--`가 된다.
 - 12-27 확인은 2027-01-03 02:10 KST 전에 적용됐을 때만 할 수 있다. 늦었으면 채워진 7일 가운데 자동 분무가 있는 가장 이른 날로 바꿔 같은 방법으로 확인한다.
 - Acceptance: 아래 확인이 모두 맞은 뒤 병합한다.
+
+> **2026-12-28 사용자 결정:** 5분 그래프를 먼저 main에 병합하고, 직전 값 저장(`kCommandEnvSnapshotSince`)은 서버 적용 뒤 이어서 켠다. 병합 전에 확인한 것: 12-27의 `telemetry_5m` 288칸이 원본 재계산과 모두 일치. 12-27 실제 값과 더미 3종을 시뮬레이터에서 확인(실제 계정 로그인은 아님). 남은 것: `env_*` 값 대조(Step 1 뒷부분·Step 2), `kCommandEnvSnapshotSince` 채우기, 실제 계정·실기기 확인.
 
 - [ ] **Step 1:** 운영 조회(SELECT): 12-27 02:10 KST 칸이 평균 39.8, 최저 39.3, 최고 40.3이다. 12-27 분무 6건의 `env_h_a`가 위 표와 같거나, `env_measured_at` 시각의 원본과 같다.
 - [ ] **Step 2:** 새 명령의 `env_h_a`가 `env_measured_at` 시각의 원본과 같다. 적용 뒤 24시간의 명령에서 기기별 `env_measured_at` NULL 비율을 본다. 켜져 있던 기기가 대부분 NULL이면 병합을 멈추고 서버팀과 원인을 확인한다.

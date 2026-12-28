@@ -1,6 +1,9 @@
 import '../../features/my_cage/domain/telemetry_bucket.dart';
 import 'axis_bounds.dart';
 
+/// 분무 한 번의 시각과 그 **직전에 실제로 잰** 온습도. 실측이 없는 지표는 null.
+typedef EnvAnchor = ({DateTime at, double? temperature, double? humidity});
+
 /// 통계 탭 24시간 차트에 바로 그릴 수 있게 정리된 데이터.
 ///
 /// Figma `온습도 그래프 - 24시`(`docs/figma-final-design-transcript.md` §3.1)를
@@ -36,7 +39,15 @@ class EnvChartData {
     required this.humidAxis,
     required this.tempPoints,
     required this.humidPoints,
+    this.anchorXs = const [],
   });
+
+  /// 직전 실측을 넣은 분무의 x(0~1, 오름차순). [snap]이 여기에 먼저 붙는다.
+  final List<double> anchorXs;
+
+  /// 분무 시각에서 이만큼(경계 포함) 안을 짚으면 분무 시각에 맞춘다. 하루
+  /// 524pt에서 약 4pt다 — 5분은 1.8pt라 조금만 빗나가도 분무 뒤 습도가 읽힌다.
+  static const Duration anchorSnap = Duration(minutes: 11);
 
   /// 그릴 선이 하나라도 있는가. 점 1개짜리 선은 그려도 보이지 않으므로 제외한다.
   bool get hasData => tempPoints.length > 1 || humidPoints.length > 1;
@@ -47,9 +58,30 @@ class EnvChartData {
   // 어긋나 보이므로(버킷이 30분 간격이라 최대 15분어치 벌어진다), 먼저 가장
   // 가까운 데이터 지점으로 **맞춘 뒤**([snap]) 그 자리의 값을 읽는다.
 
-  /// [x]에 가장 가까운 데이터 지점의 위치. 그릴 점이 없으면 null.
-  double? snap(double x) =>
-      _nearest(tempPoints.isNotEmpty ? tempPoints : humidPoints, x)?.x;
+  /// [x]를 맞출 위치 — [anchorSnap] 안에 분무가 있으면 가장 가까운 분무, 없으면
+  /// 분무와 온도·습도를 통틀어 가장 가까운 데이터 지점. 그릴 점이 없으면 null.
+  ///
+  /// 분무에서 [anchorSnap] 안의 칸은 고르지 않는다. 그래야 맞춘 자리를 다시
+  /// 맞춰도 그대로다 — 화면은 데이터가 바뀔 때마다 저장된 자리를 다시 맞춘다.
+  double? snap(double x) {
+    double? best;
+    void consider(double candidate) {
+      if (best == null || (candidate - x).abs() < (best! - x).abs()) {
+        best = candidate;
+      }
+    }
+
+    final total = to.difference(from).inMicroseconds;
+    final reach = total > 0 ? anchorSnap.inMicroseconds / total + 1e-9 : 0.0;
+    bool nearAnchor(double at) => anchorXs.any((a) => (a - at).abs() <= reach);
+
+    anchorXs.forEach(consider);
+    if (nearAnchor(x)) return best;
+    for (final p in tempPoints.followedBy(humidPoints)) {
+      if (!nearAnchor(p.x)) consider(p.x);
+    }
+    return best;
+  }
 
   /// [x] 자리의 온도(실제 단위 ℃). 없으면 null.
   double? tempAt(double x) => _realValue(_nearest(tempPoints, x), tempAxis);
@@ -107,39 +139,66 @@ class EnvChartData {
   /// **0 이하 값은 [AxisBounds]와 같은 이유로 버린다** — `telemetry_30m`의 0은
   /// 센서 오프라인 센티넬이지 실측이 아니다. 축뿐 아니라 **점에서도** 빼야
   /// 곡선이 바닥까지 내리꽂히지 않는다.
+  ///
+  /// [anchors]의 실측은 지표마다 따로 넣는다. 그 시각이 든 **5분 칸은 빼고**
+  /// (평균에 분무 뒤 상승분이 섞인다) 분무 시각에 실측을 둔다. 30분 칸은 남긴다
+  /// — 빼면 30분이 통째로 빈다. 창 밖이거나 쓸 수 없는 실측은 버린다.
   factory EnvChartData.from(
     List<TelemetryBucket> buckets, {
     required DateTime from,
     required DateTime to,
+    List<EnvAnchor> anchors = const [],
   }) {
     final span = to.difference(from).inMicroseconds;
 
-    final temps = <double>[];
-    final humids = <double>[];
-    for (final b in buckets) {
-      final t = b.tAvg;
-      final h = b.hAvg;
-      if (t != null && t.isFinite && t > 0) temps.add(t);
-      if (h != null && h.isFinite && h > 0) humids.add(h);
+    bool valid(double? v) => v != null && v.isFinite && v > 0;
+    double xOf(DateTime at) => at.difference(from).inMicroseconds / span;
+
+    final inWindow = [
+      if (span > 0)
+        for (final a in anchors)
+          if (xOf(a.at) >= 0 && xOf(a.at) <= 1) a,
+    ];
+
+    // 한 지표의 (시각, 값) — 분무가 든 5분 칸을 실측으로 바꾼 것.
+    List<({DateTime at, double value})> series(
+      double? Function(TelemetryBucket) pick,
+      double? Function(EnvAnchor) measured,
+    ) {
+      final spots = [
+        for (final a in inWindow)
+          if (valid(measured(a))) (at: a.at, value: measured(a)!),
+      ];
+      bool replaced(TelemetryBucket b) =>
+          b.width == TelemetryBucket.fineSpan &&
+          spots.any((s) =>
+              !s.at.isBefore(b.bucket) && s.at.isBefore(b.bucket.add(b.width)));
+      return [
+        for (final b in buckets)
+          if (valid(pick(b)) && !replaced(b)) (at: b.bucket, value: pick(b)!),
+        ...spots,
+      ];
     }
 
-    final tempAxis = AxisBounds.forValues(temps, minStep: tempStep);
+    final temps = series((b) => b.tAvg, (a) => a.temperature);
+    final humids = series((b) => b.hAvg, (a) => a.humidity);
+
+    final tempAxis =
+        AxisBounds.forValues([for (final s in temps) s.value], minStep: tempStep);
     // 습도는 100%를 넘지 않는다 — 넓은 날(40~92%) 축이 20..120이 되던 것.
-    final humidAxis =
-        AxisBounds.forValues(humids, minStep: humidStep, ceiling: 100);
+    final humidAxis = AxisBounds.forValues([for (final s in humids) s.value],
+        minStep: humidStep, ceiling: 100);
 
     List<({double x, double y})> points(
-      double? Function(TelemetryBucket) pick,
+      List<({DateTime at, double value})> series,
       AxisBounds? axis,
     ) {
       if (axis == null || span <= 0) return const [];
       final out = <({double x, double y})>[];
-      for (final b in buckets) {
-        final v = pick(b);
-        if (v == null || !v.isFinite || v <= 0) continue;
-        final x = b.bucket.difference(from).inMicroseconds / span;
+      for (final s in series) {
+        final x = xOf(s.at);
         if (x < 0 || x > 1) continue; // 구간 밖 버킷은 버린다.
-        out.add((x: x, y: axis.normalize(v)));
+        out.add((x: x, y: axis.normalize(s.value)));
       }
       out.sort((a, b) => a.x.compareTo(b.x));
       return out;
@@ -150,8 +209,12 @@ class EnvChartData {
       to: to,
       tempAxis: tempAxis,
       humidAxis: humidAxis,
-      tempPoints: points((b) => b.tAvg, tempAxis),
-      humidPoints: points((b) => b.hAvg, humidAxis),
+      tempPoints: points(temps, tempAxis),
+      humidPoints: points(humids, humidAxis),
+      anchorXs: [
+        for (final a in inWindow)
+          if (valid(a.temperature) || valid(a.humidity)) xOf(a.at),
+      ]..sort(),
     );
   }
 }

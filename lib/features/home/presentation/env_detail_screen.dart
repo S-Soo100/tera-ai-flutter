@@ -233,7 +233,7 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
   Widget _dailyBody(GlassPalette glass) {
     final day = ref.watch(envDetailDayProvider);
     final chartAsync = ref.watch(envDayChartDataProvider);
-    final logAsync = ref.watch(envDayControlLogProvider);
+    final logAsync = ref.watch(envDayLogViewProvider);
     final log = logAsync.valueOrNull ?? const [];
 
     return ListView(
@@ -266,7 +266,12 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
               : EnvDayChart(
                   data: d,
                   log: log,
-                  scrubX: _scrubX,
+                  // 분무 실측이 뒤늦게 오면 저장된 자리를 다시 맞춘다 — 안 하면
+                  // 상자에 분무 뒤 습도가 남는다.
+                  scrubX: switch (_scrubX) {
+                    final x? => d.snap(x) ?? x,
+                    null => null,
+                  },
                   onScrubChanged: (x) =>
                       ref.read(envDetailScrubProvider.notifier).state = x,
                   initialFraction: _nowFraction(day),
@@ -275,6 +280,10 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
         ),
         ..._alertCard(day),
         logAsync.when(
+          // 오늘은 1분마다 다시 읽는다 — 그동안, 또 한 번 실패해도 목록을
+          // 지우지 않는다. 날짜·기기가 바뀐 이전 목록은 provider가 뺀다.
+          skipLoadingOnReload: true,
+          skipError: true,
           loading: () => _skeleton(glass, height: 160),
           error: (_, __) => Padding(
             padding: const EdgeInsets.all(20),

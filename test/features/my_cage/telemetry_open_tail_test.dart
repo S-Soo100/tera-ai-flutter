@@ -91,4 +91,101 @@ void main() {
       expect(TelemetryBucket.tailFrom(const [], from), from);
     });
   });
+
+  // 2026-12-28 — 일간 그래프는 `telemetry_5m`을 읽고, 모자란 구간만 30분 칸.
+  TelemetryBucket cell(DateTime at, {required Duration width, int count = 100}) =>
+      TelemetryBucket(
+        bucket: at,
+        sampleCount: count,
+        tAvg: 21,
+        tMin: 21,
+        tMax: 21,
+        hAvg: 40,
+        hMin: 40,
+        hMax: 40,
+        width: width,
+      );
+  DateTime at(int h, int m) => DateTime.utc(2026, 12, 27, h, m);
+  TelemetryBucket coarse(int h, int m, {int count = 600}) =>
+      cell(at(h, m), width: TelemetryBucket.span, count: count);
+  List<TelemetryBucket> fine(DateTime from, DateTime last) => [
+        for (var t = from;
+            !t.isAfter(last);
+            t = t.add(TelemetryBucket.fineSpan))
+          cell(t, width: TelemetryBucket.fineSpan),
+      ];
+  List<(DateTime, int)> shape(List<TelemetryBucket> rows) =>
+      [for (final b in rows) (b.bucket, b.width.inMinutes)];
+
+  group('TelemetryBucket.preferFine', () {
+    final threeSlots = [coarse(0, 0), coarse(0, 30), coarse(1, 0)];
+
+    test('5분 자료가 모자란 30분 구간은 30분 칸을 쓴다', () {
+      final rows = TelemetryBucket.preferFine(
+          threeSlots, fine(at(0, 40), at(1, 25)));
+      expect(shape(rows), [
+        (at(0, 0), 30),
+        (at(0, 30), 30),
+        for (var m = 0; m < 30; m += 5) (at(1, m), 5),
+      ]);
+    });
+
+    test('중간이 통째로 빈 구간만 30분 칸이 메운다', () {
+      final rows = TelemetryBucket.preferFine(threeSlots, [
+        ...fine(at(0, 0), at(0, 25)),
+        ...fine(at(1, 0), at(1, 25)),
+      ]);
+      expect(shape(rows), [
+        for (var m = 0; m < 30; m += 5) (at(0, m), 5),
+        (at(0, 30), 30),
+        for (var m = 0; m < 30; m += 5) (at(1, m), 5),
+      ]);
+    });
+
+    test('칸이 6개가 안 돼도 측정 수가 30분 칸만큼이면 5분 칸을 쓴다', () {
+      final rows = TelemetryBucket.preferFine(
+          [coarse(0, 30, count: 400)], fine(at(0, 30), at(0, 45)));
+      expect(shape(rows),
+          [for (var m = 30; m < 50; m += 5) (at(0, m), 5)]);
+    });
+
+    test('칸 6개가 다 있으면 측정 수가 조금 적어도 5분 칸을 쓴다', () {
+      final rows = TelemetryBucket.preferFine(
+          [coarse(0, 0, count: 601)], fine(at(0, 0), at(0, 25)));
+      expect(rows, hasLength(6));
+      expect(rows.every((b) => b.width == TelemetryBucket.fineSpan), isTrue);
+    });
+
+    test('한쪽이 비면 다른 쪽 그대로', () {
+      final f = fine(at(0, 0), at(0, 10));
+      expect(shape(TelemetryBucket.preferFine(threeSlots, const [])),
+          shape(threeSlots));
+      expect(shape(TelemetryBucket.preferFine(const [], f)), shape(f));
+    });
+
+    test('30분 칸이 아직 없는 최신 구간은 5분 칸', () {
+      final rows = TelemetryBucket.preferFine(
+          [coarse(0, 0)], fine(at(0, 0), at(0, 35)));
+      expect(shape(rows), [
+        for (var m = 0; m < 40; m += 5) (at(0, m), 5),
+      ]);
+    });
+  });
+
+  group('5분 칸', () {
+    test('aggregate(width: 5분)은 5분 경계로 나눈다', () {
+      final rows = TelemetryBucket.aggregate([
+        _s('2026-12-27T00:04:59Z', 21, 40),
+        _s('2026-12-27T00:05:00Z', 22, 41),
+      ], width: TelemetryBucket.fineSpan);
+      expect(shape(rows), [(at(0, 0), 5), (at(0, 5), 5)]);
+    });
+
+    test('tailFrom은 마지막 칸의 길이로 끝을 구한다', () {
+      final from = at(0, 0);
+      expect(TelemetryBucket.tailFrom(fine(at(0, 0), at(0, 5)), from),
+          at(0, 10));
+      expect(TelemetryBucket.tailFrom([coarse(0, 30)], from), at(1, 0));
+    });
+  });
 }
