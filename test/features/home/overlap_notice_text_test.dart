@@ -164,6 +164,12 @@ void main() {
     expect(ends(_t(23)), contains('따라 23:00에'));
     expect(ends(_t(0, 0, 1)), contains('따라 내일 00:00에'));
     expect(ends(_t(8, 0, 5)), contains('따라 1월 2일 08:00에'));
+    expect(
+        _text([
+          _n(OverlapKind.skipped, at: _t(23, 55, -1), endsAt: _t(20, 50))
+        ], saving: true),
+        contains('작동 중입니다. 23:55 예약은'),
+        reason: '어제를 오늘이라고 하지 않는다');
     expect(_text([_n(OverlapKind.inside, at: _t(20, 0, -1))]),
         contains("'거실'의 20:00 예약 시간 중"));
   });

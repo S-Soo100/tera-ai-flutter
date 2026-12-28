@@ -12,6 +12,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -72,22 +73,22 @@ Future<bool> saveScheduleFlow(
         final actions = flow.actions;
         if (await flow.blockedByUnread(deviceIds)) return false;
         final overlaps = actions.overlaps(draft, deviceIds, editing: editing);
-        if (!await flow.askOverlap(
+        final question = _OverlapQuestion(flow,
             message: 'schedule_overlap_title'.tr(),
-            bulk: await flow.bulkNotice(
-                actions.after(draft, deviceIds, editing: editing)),
+            bulk: await flow
+                .bulkNotices(actions.after(draft, deviceIds, editing: editing)),
             overlap: overlaps.isEmpty
                 ? null
                 : flow.overlapBody('schedule_overlap_body', draft, overlaps),
-            confirmLabel: 'home_sheet_save_schedule'.tr())) {
-          return false;
-        }
+            confirmLabel: 'home_sheet_save_schedule'.tr());
+        if (!await question.ask()) return false;
         final offline =
             await actions.offlineToStop(draft, deviceIds, editing: editing);
         if (!await flow
             .askOffline(offline, {...deviceIds, ...?editing?.byDevice.keys})) {
           return false;
         }
+        if (!await question.askIfMissed()) return false;
         final result = await actions.save(draft, deviceIds,
             editing: editing, withoutStop: offline);
         flow.report(
@@ -128,24 +129,25 @@ Future<bool> toggleScheduleFlow(
     deviceIds: ids,
     (flow) async {
       final actions = flow.actions;
+      _OverlapQuestion? question;
       if (enabled) {
         if (await flow.blockedByUnread(ids)) return false;
         final overlaps = actions.overlapsForEnable(row);
-        if (!await flow.askOverlap(
+        question = _OverlapQuestion(flow,
             message: 'schedule_enable_title'.tr(),
-            bulk: await flow.bulkNotice(actions.afterEnable(row)),
+            bulk: await flow.bulkNotices(actions.afterEnable(row)),
             overlap: overlaps.isEmpty
                 ? null
                 : flow.overlapBody('schedule_enable_body',
                     scheduleDraftOf(row.representative), overlaps),
-            confirmLabel: 'schedule_enable_confirm'.tr())) {
-          return false;
-        }
+            confirmLabel: 'schedule_enable_confirm'.tr());
+        if (!await question.ask()) return false;
       }
       final offline = enabled
           ? await actions.offlineToStopForEnable(row)
           : await actions.offlineRunning(row);
       if (!await flow.askOffline(offline, {...ids})) return false;
+      if (question != null && !await question.askIfMissed()) return false;
       final result =
           await actions.setEnabled(row, enabled, withoutStop: offline);
       flow.report(result,
@@ -277,20 +279,6 @@ class _Flow {
     }
   }
 
-  /// 도는 일괄 제어([bulk])와 기존 예약([overlap])을 **한 창에서** 묻는다. 둘 다
-  /// 없으면 묻지 않고 true.
-  Future<bool> askOverlap({
-    required String message,
-    required String? bulk,
-    required String? overlap,
-    required String confirmLabel,
-  }) async =>
-      (bulk == null && overlap == null) ||
-      await ask(
-          message: message,
-          detail: [bulk, overlap].nonNulls.join('\n'),
-          confirmLabel: confirmLabel);
-
   /// 끊겨서 끌 수 없는 기기([offline])가 있으면 예약만 바꿀지 묻는다. [all]은 이번에
   /// 바뀌는 기기 전부 — 한 대뿐이면 이름을 덧붙이지 않는다.
   Future<bool> askOffline(Set<String> offline, Set<String> all) async =>
@@ -313,23 +301,21 @@ class _Flow {
     return true;
   }
 
-  /// 일괄 타이머가 도는 사육장에서 새 예약이 이번에 어떻게 되는가. 없으면 null.
-  Future<String?> bulkNotice(Map<String, ScheduleAfter> after) async {
+  /// 일괄 타이머가 도는 사육장에서 새 예약이 이번에 어떻게 되는가.
+  Future<List<OverlapNotice>> bulkNotices(
+      Map<String, ScheduleAfter> after) async {
     final added = after.values.firstOrNull?.added;
     final device =
         added == null ? null : ScheduleDevice.of(scheduleHead(added).action);
-    if (device == null) return null;
+    if (device == null) return const [];
     final ends = await actions.bulkEnds(device, after.keys);
     final now = clock.now();
-    final notices = [
+    return [
       for (final MapEntry(key: id, value: end) in ends.entries)
         if (after[id] case (:final rows, :final added)?)
           if (saveOverlap(id, rows, added, end, now: now) case final notice?)
             notice
     ];
-    return notices.isEmpty
-        ? null
-        : overlapNoticeText(notices, names: _names, now: now, saving: true);
   }
 
   /// 기존 예약과 겹칠 때의 본문. [key]와 `_removed`·`_mixed`가 한 벌이다(R19·C33).
@@ -435,4 +421,43 @@ class _Flow {
       _container.invalidate(allSchedulesProvider);
     }
   }
+}
+
+/// 도는 일괄 제어([bulk])와 기존 예약([overlap])을 **한 창에서** 묻는다.
+class _OverlapQuestion {
+  _OverlapQuestion(
+    this._flow, {
+    required this.message,
+    required this.bulk,
+    required this.overlap,
+    required this.confirmLabel,
+  });
+
+  final _Flow _flow;
+  final String message;
+  final List<OverlapNotice> bulk;
+  final String? overlap;
+  final String confirmLabel;
+
+  /// 말할 것이 없으면 묻지 않고 true.
+  Future<bool> ask() async =>
+      (bulk.isEmpty && overlap == null) || await _show(bulk);
+
+  /// 쓰기 직전에 부른다. 창을 연 채 예약 시각이 지나 이어진다는 말이 거짓이
+  /// 됐으면 고쳐서 한 번 더 묻는다.
+  Future<bool> askIfMissed() async {
+    final now = clock.now();
+    final updated = [for (final n in bulk) missedWhileAsking(n, now)];
+    return listEquals(updated, bulk) || await _show(updated);
+  }
+
+  Future<bool> _show(List<OverlapNotice> bulk) => _flow.ask(
+      message: message,
+      detail: [
+        if (bulk.isNotEmpty)
+          overlapNoticeText(bulk,
+              names: _flow._names, now: clock.now(), saving: true),
+        if (overlap case final overlap?) overlap,
+      ].join('\n'),
+      confirmLabel: confirmLabel);
 }

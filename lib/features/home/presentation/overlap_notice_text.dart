@@ -81,5 +81,7 @@ String _timeText(DateTime? time, DateTime now, {bool today = false}) {
   if (day.isAfter(now)) {
     return 'overlap_time_date'.tr(args: ['${day.month}', '${day.day}', hhmm]);
   }
-  return today ? 'overlap_time_today'.tr(args: [hhmm]) : hhmm;
+  return today && day == DateTime(now.year, now.month, now.day)
+      ? 'overlap_time_today'.tr(args: [hhmm])
+      : hhmm;
 }

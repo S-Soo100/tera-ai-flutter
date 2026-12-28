@@ -181,6 +181,20 @@ OverlapNotice? saveOverlap(
       endsAt: bulkEndsAt);
 }
 
+/// 저장 창에서 이어진다고 한 예약 [n]의 시각이 답을 기다리는 사이 지났으면
+/// '실행되지 않음'으로 바꾼다. 아직 저장 전이라 건너뛴 기록이 없어 서버가 이어
+/// 가지 않는다. 일괄 제어까지 끝났으면 그대로다.
+OverlapNotice missedWhileAsking(OverlapNotice n, DateTime now) {
+  final at = n.at, end = n.endsAt;
+  return n.kind == OverlapKind.resumes &&
+          at != null &&
+          !at.isAfter(now) &&
+          (end?.isAfter(now) ?? false)
+      ? OverlapNotice(
+          deviceId: n.deviceId, kind: OverlapKind.skipped, at: at, endsAt: end)
+      : n;
+}
+
 Iterable<Schedule> _legs(Object row) =>
     row is SchedulePair ? [row.on, row.off] : [row as Schedule];
 

@@ -377,6 +377,88 @@ void main() {
       expect(modalDetail(tester).split('\n').first, resumes);
     });
 
+    group('창을 연 채 예약 시각이 지나면', () {
+      Future<void> pass(WidgetTester tester) async {
+        await tester.pump(const Duration(minutes: 11));
+        await tester.tap(modalConfirm);
+        await waitWrites(tester, 1);
+      }
+
+      scheduleTest('이어진다고 한 예약을 실행되지 않는다고 고쳐 한 번 더 묻는다', (tester) async {
+        final w = bulkOn();
+        final run = _Run(w);
+        await run.start(tester, _save(spanDraft('12:10', '20:00'), ['a']));
+        expect(modalDetail(tester), resumes);
+        await pass(tester);
+        expect(find.text(_saveTitle), findsOneWidget);
+        expect(modalDetail(tester), skipped);
+        expect(w.log, isEmpty);
+        await tester.tap(modalConfirm);
+        await waitWrites(tester, 1);
+        expect(modalConfirm, findsNothing);
+        expect(run.result, isTrue);
+        expect(w.log, ['POST a fan_on', 'POST a fan_off']);
+      });
+
+      scheduleTest('두 번째 창에서 취소해도 쓰지 않고, 겹침 본문도 함께 있다', (tester) async {
+        final w = bulkOn()..server.addSpan('a', '15:00', '16:00');
+        final run = _Run(w);
+        await run.start(tester, _save(spanDraft('12:10', '20:00'), ['a']));
+        final overlap = modalDetail(tester).split('\n').last;
+        expect(overlap, contains('이미 등록된 예약과'));
+        await pass(tester);
+        expect(modalDetail(tester).split('\n'), [skipped, overlap]);
+        await tester.tap(modalCancel);
+        await waitWrites(tester, 1);
+        expect(run.result, isFalse);
+        expect(w.log, isEmpty);
+      });
+
+      scheduleTest('켤 때도 다시 묻는다', (tester) async {
+        final w = bulkOn()
+          ..server.addSpan('a', '12:10', '20:00', enabled: false);
+        await _Run(w).start(tester, _toggle(_row(w, 'a-on'), true));
+        await pass(tester);
+        expect(find.text(_onTitle), findsOneWidget);
+        expect(modalDetail(tester), skipped);
+        expect(w.log, isEmpty);
+      });
+
+      scheduleTest('연결 끊김 창에서 지나도 쓰기 전에 다시 묻는다', (tester) async {
+        final w = bulkOn()..server.addSpan('b', '10:00', '14:00');
+        w
+          ..running('b', 'b-on')
+          ..bulk.link['b'] = ModuleLink.offline;
+        await _Run(w).start(
+            tester, _save(spanDraft('12:10', '20:00'), ['a', 'b']));
+        await tester.tap(modalConfirm);
+        await waitWrites(tester, 1);
+        expect(find.text(_offlineTitle), findsOneWidget);
+        await pass(tester);
+        expect(modalDetail(tester).split('\n').first, skipped);
+        expect(w.log, isEmpty);
+      });
+
+      scheduleTest('이미 실행되지 않는다고 했으면 다시 묻지 않는다', (tester) async {
+        final w = bulkOn();
+        final run = _Run(w);
+        await run.start(tester, _save(spanDraft('12:10', '12:30'), ['a']));
+        await pass(tester);
+        expect(modalConfirm, findsNothing);
+        expect(run.result, isTrue);
+      });
+
+      scheduleTest('일괄 제어까지 끝났으면 다시 묻지 않는다', (tester) async {
+        final w = bulkOn();
+        final run = _Run(w);
+        await run.start(tester, _save(spanDraft('12:10', '20:00'), ['a']));
+        await tester.pump(const Duration(minutes: 40));
+        await pass(tester);
+        expect(modalConfirm, findsNothing);
+        expect(run.result, isTrue);
+      });
+    });
+
     scheduleTest('여러 사육장이면 도는 곳만 말한다', (tester) async {
       final w = bulkOn(['a', 'c']);
       await _Run(w).start(
