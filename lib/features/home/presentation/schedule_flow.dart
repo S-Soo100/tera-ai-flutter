@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/domain/keep_all_words.dart';
 import '../../../shared/widgets/viva_modal.dart';
 import '../domain/overlap_notice.dart';
 import '../domain/schedule.dart';
@@ -453,11 +454,11 @@ class _OverlapQuestion {
 
   Future<bool> _show(List<OverlapNotice> bulk) => _flow.ask(
       message: message,
-      detail: [
+      detail: keepAllWords([
         if (bulk.isNotEmpty)
           overlapNoticeText(bulk,
               names: _flow._names, now: clock.now(), saving: true),
         if (overlap case final overlap?) overlap,
-      ].join('\n'),
+      ].join('\n')),
       confirmLabel: confirmLabel);
 }

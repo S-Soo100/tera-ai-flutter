@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../../core/theme/glass_palette.dart';
+import '../../../../../shared/domain/keep_all_words.dart';
 import '../../../../../shared/providers/clock_providers.dart';
 import '../../../../../shared/widgets/figma_icon.dart';
 import '../../../../../shared/widgets/viva_modal.dart';
@@ -427,8 +428,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       if (notices.isEmpty) return true;
       if (!await showVivaModal(context,
           message: 'bulk_overlap_title'.tr(),
-          detail: overlapNoticeText(notices,
-              names: _namesOf(_targets), now: now),
+          detail: keepAllWords(overlapNoticeText(notices,
+              names: _namesOf(_targets), now: now)),
           cancelLabel: 'common_cancel'.tr(),
           confirmLabel: 'bulk_overlap_confirm'.tr())) {
         return false;

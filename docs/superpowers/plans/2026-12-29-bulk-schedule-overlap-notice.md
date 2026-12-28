@@ -132,8 +132,8 @@ List<OverlapNotice> bulkOverlaps(String deviceId, List<Schedule>? schedules, Sch
 OverlapNotice? saveOverlap(String deviceId, List<Object> after, Object added, DateTime bulkEndsAt, {required DateTime now});
 ```
 
-- [ ] 실패하는 테스트: 규칙 표의 줄마다 하나씩, 경계(`nextRunAt == now`, `== until`, `now-10분`), 자정 넘김, 한쪽만 켜진 짝, 꺼진 예약, 다른 기능, `nextRunAt` null, '계속'에서 가장 이른 끄기, 짝 표시 없는 옛 구간(20:00 켜기 + 20:30 끄기에 21:00까지면 `skipped`), 사이에 낀 별도 끄기, 일괄 연장(환기팬 `inside`, LED `resumes`). 서버 `tests/test_bulk_resume.py`의 경우를 같은 입력으로 옮겨 결과가 맞는지 대조
-- [ ] 구현, 통과, 커밋
+- [x] 실패하는 테스트: 규칙 표의 줄마다 하나씩, 경계(`nextRunAt == now`, `== until`, `now-10분`), 자정 넘김, 한쪽만 켜진 짝, 꺼진 예약, 다른 기능, `nextRunAt` null, '계속'에서 가장 이른 끄기, 짝 표시 없는 옛 구간(20:00 켜기 + 20:30 끄기에 21:00까지면 `skipped`), 사이에 낀 별도 끄기, 일괄 연장(환기팬 `inside`, LED `resumes`). 서버 `tests/test_bulk_resume.py`의 경우를 같은 입력으로 옮겨 결과가 맞는지 대조
+- [x] 구현, 통과, 커밋
 
 ### Task 2: 창 본문
 
@@ -141,8 +141,8 @@ OverlapNotice? saveOverlap(String deviceId, List<Object> after, Object added, Da
 
 **Produces:** `String overlapNoticeText(List<OverlapNotice> notices, {required Map<String, String> names, required DateTime now, bool saving = false})`. `saving`이면 저장 창 문구를 쓰고 끝 시각은 기기마다 `OverlapNotice.endsAt`에서 읽는다.
 
-- [ ] 실패하는 테스트: 종류별 문장 전문, 이름 1·2·3개, 시작·끝이 같은 곳만 묶기, '사육장'으로 끝나는 이름, 오늘·내일·그 뒤 날짜
-- [ ] 구현, 통과, 커밋
+- [x] 실패하는 테스트: 종류별 문장 전문, 이름 1·2·3개, 시작·끝이 같은 곳만 묶기, '사육장'으로 끝나는 이름, 오늘·내일·그 뒤 날짜
+- [x] 구현, 통과, 커밋
 
 ### Task 3: 일괄 시트
 
@@ -150,8 +150,8 @@ OverlapNotice? saveOverlap(String deviceId, List<Object> after, Object added, Da
 
 **Consumes:** Task 1·2. **Produces:** `all_schedules_provider.dart`에 `Future<Map<String, List<Schedule>?>> readSchedulesOf(WidgetRef ref, Iterable<String> ids, {required Duration timeout})` — 고른 기기만 저장소에서 바로 읽고, 실패·시간 초과는 null.
 
-- [ ] 테스트를 새 동작으로 바꾸고 실패를 본다: '계속'도 묻기, 못 읽으면 묻고 실행하면 켜기, 취소하면 보내지 않기, 막 지난 예약, 밝기만 바꾸면 묻지 않기, 창을 연 채 예약 시각이 지나면 다시 묻기, 고르지 않은 기기의 읽기 실패는 무시, 겹침 없으면 묻지 않기
-- [ ] 구현, `flutter test test/features/home/control`, 커밋
+- [x] 테스트를 새 동작으로 바꾸고 실패를 본다: '계속'도 묻기, 못 읽으면 묻고 실행하면 켜기, 취소하면 보내지 않기, 막 지난 예약, 밝기만 바꾸면 묻지 않기, 창을 연 채 예약 시각이 지나면 다시 묻기, 고르지 않은 기기의 읽기 실패는 무시, 겹침 없으면 묻지 않기
+- [x] 구현, `flutter test test/features/home/control`, 커밋
 
 ### Task 4: 예약 저장·수정·켜기
 
@@ -159,9 +159,9 @@ OverlapNotice? saveOverlap(String deviceId, List<Object> after, Object added, Da
 
 **Produces:** `Future<Map<String, DateTime>> ScheduleActions.bulkEnds(ScheduleDevice device, Iterable<String> deviceIds)` — 일괄 타이머가 도는 기기와 끝 시각. 모르는 기기는 넣지 않는다. 전체 한도 `_kWait` 한 번(기기들을 동시에 읽는다). `ScheduleActions.after(draft, deviceIds, {editing})`와 켜기용 짝 — 저장한 뒤의 예약 목록과 새 예약. 비공개 `_rowOf`·`_filled`·`_remainingDays`를 안에서 쓴다.
 
-- [ ] 실패하는 테스트: 두 문구, 기존 겹침과 합친 창 하나, 취소하면 쓰지 않음, 꺼진 예약 수정·분무·'계속' 일괄·이력 모름은 묻지 않음
-- [ ] 구현, 통과, 커밋
+- [x] 실패하는 테스트: 두 문구, 기존 겹침과 합친 창 하나, 취소하면 쓰지 않음, 꺼진 예약 수정·분무·'계속' 일괄·이력 모름은 묻지 않음
+- [x] 구현, 통과, 커밋
 
 ### Task 5: 마무리
 
-- [ ] 전체 테스트, 시뮬레이터 캡처, 버전 patch+build, CHANGELOG, `docs/contracts/cage-control.md`·`.claude/rules/cage-control.md`·확인표·README 갱신, main 병합
+- [x] 전체 테스트, 시뮬레이터 캡처, 버전 patch+build, CHANGELOG, `docs/contracts/cage-control.md`·`.claude/rules/cage-control.md`·확인표·README 갱신, main 병합
