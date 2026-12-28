@@ -1234,6 +1234,76 @@ void main() {
       expect(w.actions, ['a:fan_on', 'b:fan_on']);
     });
 
+    group('묻는 사이 연결된 기기', () {
+      BulkWorld world({required bool overlaps}) {
+        final w = BulkWorld(['a', 'b'])..link['a'] = ModuleLink.offline;
+        final off = [scheduleIn('off', ScheduleAction.fanOff, _h)];
+        w.schedules['b'] = off;
+        if (overlaps) w.schedules['a'] = off;
+        return w;
+      }
+
+      Future<void> joinAndConfirm(WidgetTester tester, BulkWorld w) async {
+        await turnOn(tester, w, _fan);
+        expect(modalDetail(tester), startsWith("'B 사육장'의 예약에"));
+        w.setLink('a', ModuleLink.online);
+        await tester.pump();
+        await confirm(tester);
+      }
+
+      scheduleTest('겹치면 그 기기만 다시 묻고 함께 켠다', (tester) async {
+        final w = world(overlaps: true);
+        await joinAndConfirm(tester, w);
+        expect(w.sent, isEmpty);
+        expect(modalDetail(tester), "'A 사육장'의 예약에 따라 13:00에 꺼집니다");
+        await confirm(tester);
+        await _finish(tester);
+        expect(w.actions, ['a:fan_on', 'b:fan_on']);
+      });
+
+      scheduleTest('다시 물었을 때 취소하면 아무것도 보내지 않는다', (tester) async {
+        final w = world(overlaps: true);
+        await joinAndConfirm(tester, w);
+        await _tap(tester, find.text('취소'));
+        await _finish(tester);
+        expect(w.sent, isEmpty);
+      });
+
+      scheduleTest('겹치지 않으면 창 없이 함께 켠다', (tester) async {
+        final w = world(overlaps: false);
+        await joinAndConfirm(tester, w);
+        expect(_modal, findsNothing);
+        await _finish(tester);
+        expect(w.actions, ['a:fan_on', 'b:fan_on']);
+      });
+
+      scheduleTest('도는 묶음에 더할 때도 다시 묻는다', (tester) async {
+        final w = BulkWorld(['a', 'b', 'c', 'd'])
+          ..timer('a', _fan, _h * 2, _h, run: 'r1')
+          ..timer('b', _fan, _h * 2, _h, run: 'r1');
+        for (final id in ['c', 'd']) {
+          w.schedules[id] = [scheduleIn('s', ScheduleAction.fanOn, _m * 30)];
+        }
+        await openBulk(tester, w, _fan);
+        await _openPicker(tester);
+        await _toggle(tester, 'c');
+        await _toggle(tester, 'd');
+        w.setLink('c', ModuleLink.offline);
+        await tester.pump();
+        await _tap(tester, _back);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(modalDetail(tester), startsWith("'D 사육장'의 12:30"));
+        w.setLink('c', ModuleLink.online);
+        await tester.pump();
+        await confirm(tester);
+        expect(w.sent, isEmpty);
+        expect(modalDetail(tester), startsWith("'C 사육장'의 12:30"));
+        await confirm(tester);
+        await _finish(tester);
+        expect(w.actions, unorderedEquals(['c:fan_on', 'd:fan_on']));
+      });
+    });
+
     scheduleTest('폭 320·글자 2배에서 줄이 많아도 버튼이 남는다', (tester) async {
       final w = BulkWorld(['a', 'b', 'c', 'd'])..schedulesDown.add('d');
       for (final (i, id) in ['a', 'b', 'c'].indexed) {

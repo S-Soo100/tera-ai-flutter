@@ -24,6 +24,7 @@ import '../../../domain/fan_timer_duration.dart';
 import '../../../domain/mist_duration.dart';
 import '../../../domain/overlap_notice.dart';
 import '../../../domain/running_timer.dart' show formatCountdownShort;
+import '../../../domain/schedule.dart';
 import '../../../domain/schedule_device.dart';
 import '../../all_schedules_provider.dart';
 import '../../auto_env_providers.dart';
@@ -389,27 +390,34 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
   /// 켜기가 예약과 겹치면 무엇이 언제 꺼지고 이어지는지 말하고 묻는다. 예약을
   /// 읽지 못한 기기도 그렇다고 말한다. 취소했거나 시트가 닫혔으면 false.
   ///
-  /// [durationAt]은 그 시각에 켜면 도는 시간이고 null은 '계속'이다. 창을 연 채
-  /// 예약 시각이 지나면 말한 것이 거짓이 되므로, 확인한 뒤 다시 보고 새로 할 말이
-  /// 생겼으면 또 묻는다.
-  Future<bool> _confirmOverlap(Iterable<String> ids,
+  /// [idsNow]는 지금 켤 기기다. 읽거나 묻는 사이 연결된 기기가 묻지 않은 채
+  /// 켜지지 않게 매번 다시 본다. [durationAt]은 그 시각에 켜면 도는 시간이고
+  /// null은 '계속'이다. 창을 연 채 예약 시각이 지나면 말한 것이 거짓이 되므로,
+  /// 새로 할 말이 생긴 기기는 또 묻는다.
+  Future<bool> _confirmOverlap(Iterable<String> Function() idsNow,
       Duration? Function(DateTime now) durationAt) async {
-    final asked = ids.toList();
-    final schedules =
-        await readSchedulesOf(ref, asked, timeout: _kReadTimeout);
-    var told = const <OverlapNotice>[];
+    final schedules = <String, List<Schedule>?>{};
+    final told = <OverlapNotice>{};
     while (true) {
       if (!mounted) return false;
+      final ids = idsNow().toList();
+      final unread = ids.where((id) => !schedules.containsKey(id)).toList();
+      if (unread.isNotEmpty) {
+        schedules.addAll(
+            await readSchedulesOf(ref, unread, timeout: _kReadTimeout));
+        continue;
+      }
       final now = clock.now();
       final duration = durationAt(now);
-      // 묻는 사이 다 돌았다. 켜지 않는 것은 부른 쪽이 정한다.
-      if (duration != null && duration <= Duration.zero) return true;
       final notices = [
-        for (final id in asked)
-          ...bulkOverlaps(id, schedules[id], _device,
-              now: now, duration: duration, spanStart: _spanStart(id, now))
+        for (final id in ids)
+          if (bulkOverlaps(id, schedules[id], _device,
+                  now: now, duration: duration, spanStart: _spanStart(id, now))
+              case final mine
+              when !mine.every(told.contains))
+            ...mine
       ];
-      if (notices.every(told.contains)) return true;
+      if (notices.isEmpty) return true;
       if (!await showVivaModal(context,
           message: 'bulk_overlap_title'.tr(),
           detail: overlapNoticeText(notices,
@@ -418,7 +426,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
           confirmLabel: 'bulk_overlap_confirm'.tr())) {
         return false;
       }
-      told = notices;
+      told.addAll(notices);
     }
   }
 
@@ -476,10 +484,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       ];
     }
 
-    final asked = plan();
-    if (asked.isEmpty ||
-        !await _confirmOverlap(
-            asked.map((t) => t.deviceId), (_) => duration)) {
+    if (!await _confirmOverlap(
+        () => plan().map((t) => t.deviceId), (_) => duration)) {
       return;
     }
     // 묻는 사이 켜지거나 끊긴 기기가 있을 수 있다.
@@ -594,7 +600,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       final duration = _chosenDuration;
       // 밝기만 바뀌었으면 도는 시간도 예약과의 관계도 그대로다.
       final confirmed = _chosen == null ||
-          await _confirmOverlap(run.ids, (_) => duration);
+          await _confirmOverlap(() => run.ids, (_) => duration);
       if (!mounted) return;
       final now = open();
       // 묻지 않은 기기가 늘었으면 보내지 않는다.
@@ -750,6 +756,9 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     /// 지금 더하고 뺄 기기. 실행이 사라졌으면 null. 남은 시간이 모자라거나
     /// 모르면 더할 기기를 비우고 이유를 남긴다.
     ({List<String> remove, List<BulkTarget> add, Duration? left})? plan() {
+      // 묻는 동안 여러 번 부른다. 이유는 마지막 것만 남긴다.
+      lines.clear();
+      dropped.clear();
       final targets = _targets;
       final run = _scopeOf(targets).run;
       if (run == null || run.runId != runId) return null;
@@ -788,11 +797,14 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     var going = plan();
     if (going == null) return;
     if (going.add.isNotEmpty) {
-      final ids = going.add.map((t) => t.deviceId);
       final left = going.left;
       final end = left == null ? null : clock.now().add(left);
       // 취소하면 뺀 것까지 모두 되돌린다.
-      if (!await _confirmOverlap(ids, (now) => end?.difference(now))) return;
+      if (!await _confirmOverlap(
+          () => plan()?.add.map((t) => t.deviceId) ?? const [],
+          (now) => end?.difference(now))) {
+        return;
+      }
       // 묻는 사이 시간이 흘렀다.
       going = plan();
       if (going == null || !mounted) return;
