@@ -403,7 +403,7 @@ class _DemoEnvDetailScreenState extends ConsumerState<DemoEnvDetailScreen> {
           onPrev: canPrev ? () => setState(() => _week = week.previous) : null,
           onNext: canNext ? () => setState(() => _week = week.next) : null,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: WeekRangeChart(

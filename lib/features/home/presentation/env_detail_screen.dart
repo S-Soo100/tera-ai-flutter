@@ -710,8 +710,8 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
           EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         _weekPager(glass, week),
-        // Figma 1081:5052 — 페이저(172~212) → 헤더 236.
-        const SizedBox(height: 24),
+        // Figma 1610:7454 — 페이저(172~212) → 헤더 232.
+        const SizedBox(height: 20),
         ...(settingsPending ? const AsyncLoading<Never>() : rowsAsync).when(
           loading: () => [
             _skeleton(glass, height: WeekRangeChart.chartHeight),
