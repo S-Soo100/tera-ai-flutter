@@ -46,7 +46,7 @@ class ControlLogEntry {
   final bool auto;
 
   /// 자동 명령의 원인(`commands.reason`). 컬럼이 생기기 전 서버의 행·모르는
-  /// 값·사용자 명령은 null — 화면은 원인 없이 시각만 보인다.
+  /// 값·사용자 명령은 null. 화면에는 보이지 않는다.
   final AutoEnvReason? reason;
 
   Duration? get duration => state != ControlLogState.off ||

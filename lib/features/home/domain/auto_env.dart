@@ -64,7 +64,8 @@ class AutoEnvState {
 /// 서버 자동 명령의 원인 — `commands.reason`(계약 C2).
 ///
 /// 요청서의 `humid_high`/`temp_high`/`humid_low`와 문자열이 다르다. 계약 표의
-/// 여덟 값만 알아보고, 모르는 값은 null로 둔다(원인 없이 시각만 보인다).
+/// 여덟 값만 알아보고, 모르는 값은 null로 둔다. 화면에는 보이지
+/// 않는다(Figma에 없음, 2026-12-28 사용자 결정).
 enum AutoEnvReason {
   ventHumidHigh('auto_vent:humid_high'),
   ventTempHigh('auto_vent:temp_high'),
@@ -87,11 +88,6 @@ enum AutoEnvReason {
     }
     return null;
   }
-
-  /// ko.json 문구 키 — `auto_reason_` + 이름의 snake_case
-  /// (`ventHumidHigh` → `auto_reason_vent_humid_high`).
-  String get labelKey =>
-      'auto_reason_${name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')}';
 }
 
 /// 자동 토글 저장 응답이 보낸 값과 다르다 — 마이그레이션 전 서버는 모르는
