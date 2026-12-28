@@ -252,11 +252,19 @@ class _ExperienceToggle extends StatelessWidget {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   if (value == e) ...[
-                                    FigmaIcon.tinted('redesign_v2/check',
-                                        size: 24,
-                                        color:
-                                            ManagementColors.buttonForeground(
-                                                context)),
+                                    // 24칸 안 15×11 체크(Figma 1142:9369).
+                                    // 파일이 15×11이라 size 24로 그리면
+                                    // 가로가 32.7로 늘어난다.
+                                    SizedBox.square(
+                                        dimension: 24,
+                                        child: Center(
+                                            child: FigmaIcon.tinted(
+                                                'redesign_v2/check',
+                                                size: 15,
+                                                height: 11,
+                                                color: ManagementColors
+                                                    .buttonForeground(
+                                                        context)))),
                                     const SizedBox(width: 4),
                                   ],
                                   Column(

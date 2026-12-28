@@ -234,6 +234,7 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
               onTap: () =>
                   ref.read(envDetailWeeklyProvider.notifier).state = false,
             ),
+            const SizedBox(width: 4), // Figma 1610:5526 두 칸 사이
             half(
               key: EnvDetailScreen.segmentWeeklyKey,
               label: 'env_detail_weekly'.tr(),

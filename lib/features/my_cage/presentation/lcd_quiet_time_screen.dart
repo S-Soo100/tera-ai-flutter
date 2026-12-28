@@ -68,7 +68,7 @@ class LcdQuietTimeScreen extends ConsumerWidget {
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, 12, 24, ctaBottom + 56 + 16),
+              padding: EdgeInsets.fromLTRB(24, 11.5, 24, ctaBottom + 56 + 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -160,8 +160,8 @@ class _Block extends ConsumerWidget {
               style: managementStyle(context,
                   weight: FontWeight.w600, color: glass.textTertiary)),
         ),
-        // 제목 y118(행간 19.09) → 화살표 y140.
-        const SizedBox(height: 3),
+        // 제목 y117.5(19) → 4 → 화살표 y140.5.
+        const SizedBox(height: 4),
         Row(children: [
           Column(mainAxisSize: MainAxisSize.min, children: [
             const SizedBox(height: 24),

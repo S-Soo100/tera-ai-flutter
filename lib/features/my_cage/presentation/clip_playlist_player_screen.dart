@@ -1031,36 +1031,45 @@ class _ClipPlaylistPlayerScreenState
           ? null
           : MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.2,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    DateFormat(_kDateFormat).format(startedAt.toLocal()),
-                    style: TextStyle(
-                      fontFamily: 'Pretendard',
-                      fontSize: 16,
-                      // Figma 668:764 — Bold + #1E1E1E (2026-09-07 재대조).
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.32, // 16 × -2%
-                      height: 19 / 16,
-                      color: glass.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    formatAmPmTime(startedAt.toLocal()),
-                    style: TextStyle(
-                      fontFamily: 'Pretendard',
-                      fontSize: 14,
-                      // Figma Final Design 세로 플레이어(941:1834 외 5곳) — SemiBold
-                      // #626262. 옛 시안 668:765의 #545454에서 바뀌었다(2026-10-20 대조).
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.28, // 14 × -2%
-                      height: 17 / 14,
-                      color: glass.bodySecondary,
-                    ),
-                  ),
-                ],
-              ),
+              // Figma 1689:5774 — 날짜 y64(19) → 2 → 시각 y85(17). 글자를 키워
+              // 44를 넘으면 그만큼만 줄인다.
+              child: FittedBox(
+                  key: const Key('player_header_date'),
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            DateFormat(_kDateFormat)
+                                .format(startedAt.toLocal()),
+                            style: TextStyle(
+                              fontFamily: 'Pretendard',
+                              fontSize: 16,
+                              // Figma 668:764 — Bold + #1E1E1E (2026-09-07 재대조).
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.32, // 16 × -2%
+                              height: 19 / 16,
+                              color: glass.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            formatAmPmTime(startedAt.toLocal()),
+                            style: TextStyle(
+                              fontFamily: 'Pretendard',
+                              fontSize: 14,
+                              // Figma Final Design 세로 플레이어(941:1834 외 5곳) — SemiBold
+                              // #626262. 옛 시안 668:765의 #545454에서 바뀌었다(2026-10-20 대조).
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.28, // 14 × -2%
+                              height: 17 / 14,
+                              color: glass.bodySecondary,
+                            ),
+                          ),
+                        ],
+                      ))),
             ),
     );
   }

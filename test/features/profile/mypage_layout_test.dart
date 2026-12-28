@@ -21,7 +21,9 @@ import 'package:vivanaut/features/profile/presentation/account_screen.dart';
 import 'package:vivanaut/features/profile/presentation/notification_settings_screen.dart';
 import 'package:vivanaut/features/profile/presentation/password_change_screen.dart';
 import 'package:vivanaut/features/profile/presentation/profile_providers.dart';
+import 'package:vivanaut/features/profile/presentation/community_profile_screen.dart';
 import 'package:vivanaut/features/profile/presentation/profile_screen.dart';
+import 'package:vivanaut/shared/widgets/figma_icon.dart';
 import 'package:vivanaut/features/profile/presentation/withdraw_screen.dart';
 import 'package:vivanaut/features/home/presentation/home_control_providers.dart';
 import 'package:vivanaut/shared/providers/external_url_launcher.dart';
@@ -152,6 +154,29 @@ void main() {
         tester.getRect(find.text('레이 토마토')).left);
   });
 
+  testWidgets('커뮤니티 프로필 — 고른 경험의 체크는 24칸 안 15×11 (Figma 1142:9369)',
+      (tester) async {
+    await pump(
+        tester,
+        const CommunityProfileScreen(),
+        overrides(
+            profile: UserProfile(
+                id: 'u',
+                displayName: '레이토마토',
+                experience: 'expert',
+                createdAt: DateTime(2026),
+                updatedAt: DateTime(2026))));
+    final cell = find.byKey(CommunityProfileScreen.experienceKey('expert'));
+    final check = tester.getRect(find.descendant(
+        of: cell,
+        matching: find.byWidgetPredicate(
+            (w) => w is FigmaIcon && w.name == 'redesign_v2/check')));
+    expect(check.size, const Size(15, 11));
+    final label = tester
+        .getRect(find.descendant(of: cell, matching: find.byType(Column)));
+    expect(label.left - check.center.dx, 16); // 24칸 절반 12 + 간격 4
+  });
+
   testWidgets('내 계정 — 행 122/194, 로그아웃 CTA 696', (tester) async {
     await pump(tester, const AccountScreen(), overrides());
     expect(tester.getRect(find.byKey(AccountScreen.passwordRowKey)),
@@ -243,8 +268,7 @@ void main() {
     expect(PasswordChangeScreen.meetsRule('a1!'), isFalse);
   });
 
-  testWidgets('작은 폰 키보드 — CTA는 키보드 위 12, 포커스한 칸은 CTA에 안 가린다',
-      (tester) async {
+  testWidgets('작은 폰 키보드 — CTA는 키보드 위 12, 포커스한 칸은 CTA에 안 가린다', (tester) async {
     await pump(tester, const PasswordChangeScreen(), overrides());
     tester.view.physicalSize = const Size(375, 667);
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);

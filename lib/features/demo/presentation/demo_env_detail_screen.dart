@@ -213,6 +213,7 @@ class _DemoEnvDetailScreenState extends ConsumerState<DemoEnvDetailScreen> {
               selected: !_weekly,
               onTap: () => setState(() => _weekly = false),
             ),
+            const SizedBox(width: 4), // Figma 1610:5526 두 칸 사이
             half(
               key: DemoEnvDetailScreen.segmentWeeklyKey,
               label: 'env_detail_weekly'.tr(),

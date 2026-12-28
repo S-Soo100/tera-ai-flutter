@@ -99,7 +99,7 @@ void main() {
   setUpAll(initLcdTestStrings);
 
   group('수치 (Figma 1659:5964 · 1660:6770, 393×852)', () {
-    testWidgets('예약 꺼짐 — 묶음 y130/y202/y324, 줄 48, 줄 사이 2, 각주 y429',
+    testWidgets('예약 꺼짐 — 묶음 y130/y202/y324, 줄 48, 예약 줄 사이만 1 선, 각주 y429',
         (tester) async {
       await _pump(tester, link: lcdLink());
       Rect r(Key k) => tester.getRect(find.byKey(k));
@@ -112,7 +112,7 @@ void main() {
       expect(r(LcdSettingsScreen.quietRowKey),
           const Rect.fromLTWH(24, 324, 345, 48));
       expect(r(LcdSettingsScreen.timeRowKey),
-          const Rect.fromLTWH(24, 374, 345, 48));
+          const Rect.fromLTWH(24, 373, 345, 48));
       expect(r(LcdSettingsScreen.quietNoteKey).top, 429);
       expect(r(LcdSettingsScreen.quietNoteKey).left, 36);
 
@@ -502,16 +502,14 @@ void main() {
               name: '사육장 1',
               groupId: 'g1')
         ]));
-    expect(
-        tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
+    expect(tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
         '거실 사육장');
     expect(find.text('viva-iot-0001'), findsNothing);
   });
 
   testWidgets('이름을 모르면 문구 줄은 지금 표시(기기 ID)로 대신한다', (tester) async {
     await _pump(tester, link: lcdLink());
-    expect(
-        tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
+    expect(tester.widget<Text>(find.byKey(LcdSettingsScreen.textValueKey)).data,
         'viva-iot-0001');
   });
 
@@ -554,8 +552,7 @@ void main() {
       expect(find.byKey(HomeLcdRow.rowKey), findsOneWidget);
     });
 
-    testWidgets('보고 있는 기기가 꺼짐→켜짐이면 그 기기 LCD 맞추기를 한 번 돌린다',
-        (tester) async {
+    testWidgets('보고 있는 기기가 꺼짐→켜짐이면 그 기기 LCD 맞추기를 한 번 돌린다', (tester) async {
       final links = StreamController<DeviceLinkStatus?>();
       addTearDown(links.close);
       final sync = _RunOneSync();

@@ -368,7 +368,7 @@ class _Summary extends StatelessWidget {
                             fontSize: 28,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -.56,
-                            height: 1.2,
+                            height: 1.193359375,
                             color: color))),
                 if (estimated && seconds != null) ...[
                   const SizedBox(width: 4),

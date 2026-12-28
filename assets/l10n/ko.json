@@ -1240,7 +1240,7 @@
   "env_detail_env_value": "{}℃ {}%",
   "env_detail_delta_temp": "{}℃",
   "env_detail_delta_humid": "{}%",
-  "env_detail_temp_value": "{}°C",
+  "env_detail_temp_value": "{}℃",
   "env_detail_humid_value": "{}%",
   "env_detail_scrub_temp": "{}°C",
   "env_detail_scrub_humid": "{}%",

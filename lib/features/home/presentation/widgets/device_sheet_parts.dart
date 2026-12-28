@@ -136,6 +136,7 @@ class DeviceSheetSegment extends StatelessWidget {
         child: Row(children: [
           half(DeviceControlTab.immediate, DeviceSheetKeys.immediateTab,
               'home_sheet_tab_immediate'.tr()),
+          const SizedBox(width: 4), // Figma 1635:6168 — 168.5 두 칸 사이
           half(DeviceControlTab.scheduled, DeviceSheetKeys.scheduledTab,
               'home_sheet_tab_scheduled'.tr()),
         ]));
