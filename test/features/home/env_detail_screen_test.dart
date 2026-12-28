@@ -103,6 +103,9 @@ class _SettingsRepo implements DeviceSettingsRepository {
       current;
 }
 
+/// 제어 기록의 1분 재조회를 흉내 낸다.
+final _logTick = StateProvider<int>((ref) => 0);
+
 Future<void> _pump(
   WidgetTester tester, {
   bool empty = false,
@@ -139,8 +142,10 @@ Future<void> _pump(
         envDayChartDataProvider
             .overrideWith((ref) async => _chartData(empty: empty)),
         envDayExtremesProvider.overrideWith((ref) async => _extremes),
-        envDayControlLogProvider.overrideWith(
-            (ref) async => loadLog != null ? await loadLog() : log ?? _log()),
+        envDayControlLogProvider.overrideWith((ref) async {
+          ref.watch(_logTick);
+          return loadLog != null ? await loadLog() : log ?? _log();
+        }),
         envWeekRowsProvider.overrideWith((ref) async =>
             weekRowsError ? throw Exception('boom') : _weekRows()),
         envReportRepositoryProvider
@@ -190,6 +195,21 @@ void main() {
     expect(calls, 2);
     expect(find.text('env_log_load_failed'), findsNothing);
     expect(find.byKey(ControlLogList.sectionKey), findsOneWidget);
+  });
+  testWidgets('제어 기록을 다시 읽는 동안 목록을 지우지 않는다', (tester) async {
+    var calls = 0;
+    final gate = Completer<List<ControlLogEntry>>();
+    await _pump(tester,
+        loadLog: () => ++calls == 1 ? Future.value(_log()) : gate.future);
+    expect(find.byKey(ControlLogList.sectionKey), findsOneWidget);
+    ProviderScope.containerOf(tester.element(find.byType(EnvDetailScreen)))
+        .read(_logTick.notifier)
+        .state++;
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.byKey(ControlLogList.sectionKey), findsOneWidget);
+    gate.complete(_log());
+    await tester.pumpAndSettle();
   });
   testWidgets('일간 기본 — 타이틀·오늘 날짜·차트·제어 기록, → 숨김', (tester) async {
     await _pump(tester);

@@ -32,6 +32,19 @@ final envDetailDayProvider =
 final envDetailWeekProvider = StateProvider.autoDispose<WeekRange>(
     (ref) => WeekRange.containing(DateTime.now()));
 
+/// 오늘이면 1분마다, 지난 날이면 날짜가 바뀔 때만 [ref]를 다시 돌린다.
+/// 그래프와 제어 기록이 같은 박자로 갱신된다. 첫 `await` 앞에서 부른다.
+void _watchDayRefresh(Ref ref, EnvDay day) {
+  ref.watch(envDetailNowProvider.select((value) {
+    // 첫 틱 전에도 같은 키를 내야 열자마자 두 번 읽지 않는다.
+    final now = value.valueOrNull ?? DateTime.now();
+    // 오늘이면 분마다, 아니면 날짜가 바뀔 때만 키가 바뀐다.
+    return day.containsNow(now)
+        ? (now.year, now.month, now.day, now.hour, now.minute)
+        : (now.year, now.month, now.day, null, null);
+  }));
+}
+
 /// 보고 있는 날의 5분 칸(5분 자료가 없는 구간은 30분 칸). 기기가 없으면 빈 목록.
 ///
 /// **오늘**은 마감 전 칸까지 원본으로 채우고(`telemetryDay(withTail: true)`)
@@ -43,14 +56,7 @@ final envDayBucketsProvider =
   // watch는 await 앞에서 (home_set_providers.dart 규칙).
   final repository = ref.watch(supabaseModuleControlRepositoryProvider);
   final day = ref.watch(envDetailDayProvider);
-  ref.watch(envDetailNowProvider.select((value) {
-    // 첫 틱 전에도 같은 키를 내야 열자마자 두 번 읽지 않는다.
-    final now = value.valueOrNull ?? DateTime.now();
-    // 오늘이면 분마다, 아니면 날짜가 바뀔 때만 키가 바뀐다.
-    return day.containsNow(now)
-        ? (now.year, now.month, now.day, now.hour, now.minute)
-        : (now.year, now.month, now.day, null, null);
-  }));
+  _watchDayRefresh(ref, day);
   final deviceId = await ref.watch(currentDeviceIdProvider.future);
   if (deviceId == null) return const [];
   // 오늘은 아직 안 지난 시간을 물어볼 이유가 없다 — 끝을 now로 자른다.
@@ -79,12 +85,13 @@ final envDayExtremesProvider =
 /// 보고 있는 날의 사육장 제어 기록 (시간 오름차순).
 ///
 /// 마커와 **같은 rows**([fetchCommandRows])에 그 날 버킷을 붙여 시점
-/// 온습도·델타를 계산한다.
+/// 온습도·델타를 계산한다. 오늘은 1분마다 다시 읽는다.
 final envDayControlLogProvider =
     FutureProvider.autoDispose<List<ControlLogEntry>>((ref) async {
   final day = ref.watch(envDetailDayProvider);
   final client = ref.watch(supabaseClientProvider);
   final repository = ref.watch(supabaseModuleControlRepositoryProvider);
+  _watchDayRefresh(ref, day);
   final deviceId = await ref.watch(currentDeviceIdProvider.future);
   if (deviceId == null) return const [];
   final now = DateTime.now();
@@ -107,16 +114,18 @@ final envDayControlLogProvider =
       starts.add(at);
     }
   }
-  // 작동 직전의 실제 측정값. 원본 보관 기간이 지난 명령은 묻지 않는다.
+  // 작동 직전의 실제 측정값. 서버가 이미 저장한 명령과 원본 보관 기간이 지난
+  // 명령은 묻지 않는다.
   final rawSince = now.subtract(kRawTelemetryRetention);
   final samplesFuture = repository.telemetryBefore(deviceId, [
     for (final row in [
       ...history.preceding.where((r) => isControlLogStart(r['action'])),
       ...history.rows,
     ])
-      if (DateTime.tryParse('${row['issued_at']}') case final at?
-          when at.isAfter(rawSince))
-        at,
+      if (!commandEnvSettled(row, kCommandEnvSnapshotSince))
+        if (DateTime.tryParse('${row['issued_at']}') case final at?
+            when at.isAfter(rawSince))
+          at,
   ]);
   final contextFuture = Future.wait([
     for (final start in starts)
@@ -129,6 +138,7 @@ final envDayControlLogProvider =
       commandRows: [...history.preceding, ...history.rows],
       buckets: [...buckets, ...contextBuckets.expand((rows) => rows)],
       samples: samples,
+      snapshotSince: kCommandEnvSnapshotSince,
       visibleFrom: day.start,
       visibleTo: day.end);
 });

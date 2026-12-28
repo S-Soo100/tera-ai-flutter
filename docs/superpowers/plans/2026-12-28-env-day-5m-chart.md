@@ -220,17 +220,17 @@
 - 오늘은 `envDayBucketsProvider`와 같은 1분 키로 다시 읽는다. 화면은 `skipLoadingOnReload: true`로 두어 목록이 깜빡이지 않게 한다. 지난 날은 다시 읽지 않는다.
 - Acceptance: 아래 테스트와 기존 `control_log_test.dart`가 통과한다.
 
-- [ ] **Step 1: 실패하는 테스트를 쓴다**
+- [x] **Step 1: 실패하는 테스트를 쓴다**
   - `env_h_a: 39.6`이 있고 원본 표본은 40.2, 30분 평균은 46.5 → 습도 39.6, `measuredHumidity` 39.6.
   - `env_measured_at` 있음, `env_t_a: 21.0`, `env_h_a: null`, 30분 평균 46.5 → 온도 21.0, 습도 null.
   - `env_measured_at` null, `issued_at`이 `snapshotSince`와 같음, 평균 있음 → 둘 다 null. 같은 행에 키가 없으면 30분 평균 46.5.
   - 같은 행이 `snapshotSince`보다 1초 앞 → 30분 평균 46.5, `measuredHumidity` null.
   - 켜짐은 적용 전 평균만, 꺼짐은 `env_*` 실측 → 변화량 null.
   - 공급자: `env_measured_at`이 있는 명령만 있으면 `telemetryBefore`에 빈 목록이 간다. 오늘은 1분 틱에 다시 읽고 지난 날은 읽지 않는다.
-- [ ] **Step 2:** `flutter test test/features/shared/control_log_test.dart test/features/home/env_day_control_log_provider_test.dart` → 실패한다.
-- [ ] **Step 3:** 구현한다.
-- [ ] **Step 4:** 같은 명령이 통과한다.
-- [ ] **Step 5:** 커밋 `feat(home): 제어 기록에 서버가 저장한 직전 온습도 쓰기`
+- [x] **Step 2:** `flutter test test/features/shared/control_log_test.dart test/features/home/env_day_control_log_provider_test.dart` → 실패한다.
+- [x] **Step 3:** 구현한다.
+- [x] **Step 4:** 같은 명령이 통과한다.
+- [x] **Step 5:** 커밋 `feat(home): 제어 기록에 서버가 저장한 직전 온습도 쓰기`
 
 ### Task 5: 분무 자리에 직전 실측 습도, 문서, 버전
 

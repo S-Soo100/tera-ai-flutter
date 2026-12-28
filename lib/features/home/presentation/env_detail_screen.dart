@@ -275,6 +275,8 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
         ),
         ..._alertCard(day),
         logAsync.when(
+          // 오늘은 1분마다 다시 읽는다 — 그동안 목록을 지우지 않는다.
+          skipLoadingOnReload: true,
           loading: () => _skeleton(glass, height: 160),
           error: (_, __) => Padding(
             padding: const EdgeInsets.all(20),

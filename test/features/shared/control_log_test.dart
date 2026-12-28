@@ -321,6 +321,107 @@ void main() {
     });
   });
 
+  group('buildControlLog — 서버가 저장한 직전 값(commands.env_*)', () {
+    final at = DateTime(2026, 12, 27, 2, 16, 33);
+    RawEnvSample raw(DateTime ts, double t, double h) =>
+        (ts: ts, t: t, h: h, ok: true);
+    Map<String, dynamic> withEnv(Map<String, dynamic> r,
+            {double? t, double? h, bool measured = true}) =>
+        r
+          ..['env_t_a'] = t
+          ..['env_h_a'] = h
+          ..['env_measured_at'] =
+              measured ? '2026-12-26T17:16:31+00:00' : null;
+
+    test('원본·30분 평균보다 서버가 저장한 값을 먼저 쓴다', () {
+      final e = buildControlLog(
+        commandRows: [withEnv(row('mist', at), t: 21, h: 39.6)],
+        buckets: [bucket(at, t: 20, h: 46.5)],
+        samples: [raw(at.subtract(const Duration(seconds: 2)), 21.3, 40.2)],
+      ).single;
+      expect(e.humidity, 39.6);
+      expect(e.measuredHumidity, 39.6);
+      expect(e.temperature, 21);
+    });
+
+    test('한쪽만 NULL이거나 0 이하면 그쪽만 비운다', () {
+      for (final missing in [null, 0.0]) {
+        final e = buildControlLog(
+          commandRows: [withEnv(row('mist', at), t: 21, h: missing)],
+          buckets: [bucket(at, t: 20, h: 46.5)],
+        ).single;
+        expect(e.temperature, 21);
+        expect(e.humidity, isNull);
+        expect(e.measuredHumidity, isNull);
+      }
+    });
+
+    test('적용 뒤 명령의 NULL은 평균으로 채우지 않는다 — 키가 없으면 채운다', () {
+      final buckets = [bucket(at, t: 20, h: 46.5)];
+      final settled = buildControlLog(
+        commandRows: [withEnv(row('mist', at), measured: false)],
+        buckets: buckets,
+        snapshotSince: at.toUtc(),
+      ).single;
+      expect(settled.temperature, isNull);
+      expect(settled.humidity, isNull);
+
+      // 서버가 컬럼을 되돌린 경우.
+      final reverted = buildControlLog(
+        commandRows: [row('mist', at)],
+        buckets: buckets,
+        snapshotSince: at.toUtc(),
+      ).single;
+      expect(reverted.humidity, 46.5);
+    });
+
+    test('적용 1초 전 명령은 지금 방식대로 30분 평균', () {
+      final e = buildControlLog(
+        commandRows: [withEnv(row('mist', at), measured: false)],
+        buckets: [bucket(at, t: 20, h: 46.5)],
+        snapshotSince: at.add(const Duration(seconds: 1)).toUtc(),
+      ).single;
+      expect(e.humidity, 46.5);
+      expect(e.measuredHumidity, isNull);
+    });
+
+    test('켜짐은 평균·꺼짐은 실측이면 변화량을 만들지 않는다', () {
+      final off = at.add(const Duration(minutes: 40));
+      final log = buildControlLog(commandRows: [
+        row('fan_on', at),
+        withEnv(row('fan_off', off), t: 19, h: 45),
+      ], buckets: [
+        bucket(at, t: 20, h: 70),
+        bucket(off, t: 19.5, h: 50),
+      ]);
+      expect(log.last.humidity, 45);
+      expect(log.last.deltaTemperature, isNull);
+      expect(log.last.deltaHumidity, isNull);
+    });
+
+    test('이어진 분무는 첫 명령에 저장된 값을 쓴다', () {
+      final e = buildControlLog(commandRows: [
+        withEnv(row('mist', at, ms: 3000), t: 21, h: 39.6),
+        withEnv(row('mist', at.add(const Duration(seconds: 5)), ms: 3000),
+            t: 20.5, h: 58),
+      ], buckets: const []).single;
+      expect(e.sprayMs, 6000);
+      expect(e.humidity, 39.6);
+    });
+
+    test('commandEnvSettled — 원본을 찾을 필요가 없는 명령', () {
+      final since = at.toUtc();
+      expect(commandEnvSettled(withEnv(row('mist', at), h: 39.6), null), isTrue);
+      final empty = withEnv(row('mist', at), measured: false);
+      expect(commandEnvSettled(empty, since), isTrue);
+      expect(commandEnvSettled(empty, null), isFalse);
+      expect(
+          commandEnvSettled(empty, since.add(const Duration(seconds: 1))),
+          isFalse);
+      expect(commandEnvSettled(row('mist', at), since), isFalse);
+    });
+  });
+
   group('buildControlLog — 델타', () {
     test('off는 같은 kind의 직전 on과의 차이를 기록한다 (off쪽에만)', () {
       final on = DateTime(2026, 9, 2, 10);
