@@ -5,11 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/glass_palette.dart';
 import '../../../../shared/domain/num_format.dart';
-import '../../../../shared/widgets/figma_icon.dart';
 import '../env_detail_providers.dart';
 import '../env_live_providers.dart';
 import '../home_control_providers.dart';
 import '../../domain/env_realtime_values.dart';
+import 'control/control_parts.dart' show ScheduleChevron;
 
 /// 온습도 요약 카드 — Figma A.4 ③ (369×69, bg surfaceTint, radius 12).
 ///
@@ -88,8 +88,7 @@ class EnvSummaryCard extends ConsumerWidget {
                       ]),
                     ),
                   ),
-                  FigmaIcon.tinted(FigmaIcons.arrowNext,
-                      color: glass.textSecondary, size: 18),
+                  ScheduleChevron(color: glass.textSecondary),
                 ],
               ),
               if (caption != null) ...[
