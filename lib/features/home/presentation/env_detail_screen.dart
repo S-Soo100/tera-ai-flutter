@@ -23,6 +23,7 @@ import '../domain/env_report.dart';
 import '../../../shared/widgets/inline_retry.dart';
 import 'widgets/control_log_list.dart';
 import 'widgets/env_alert_card.dart';
+import 'widgets/env_graph_info.dart';
 import 'widgets/env_report_cards.dart';
 import 'widgets/env_range_bar.dart';
 import 'widgets/env_day_chart.dart';
@@ -40,6 +41,7 @@ class EnvDetailScreen extends ConsumerStatefulWidget {
 
   static const closeKey = Key('env_detail_close');
   static const settingsKey = Key('env_detail_settings');
+  static const infoKey = Key('env_detail_info');
   static const segmentDailyKey = Key('env_detail_segment_daily');
   static const segmentWeeklyKey = Key('env_detail_segment_weekly');
   static const dailyReportCaptionKey = Key('env_daily_report_caption');
@@ -81,7 +83,7 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
   }
 
   // ── 상단바 (Figma S03·A06 — bg appBar #FAFAFA + 하단 1px, 타이틀 중앙,
-  //    ✕ 왼쪽 위, 설정(discover_tune) 오른쪽 위) ──
+  //    ✕ 왼쪽 위, 안내(info)·설정(discover_tune) 오른쪽 위) ──
 
   Widget _topBar(GlassPalette glass) {
     final device = ref.watch(currentDeviceIdProvider);
@@ -131,6 +133,23 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
                   ),
                 ),
               ),
+              // Figma info (293,62 44×44) — 일간·주간 모두(2668:27640·1610:7454).
+              Positioned(
+                right: 56,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: IconButton(
+                    key: EnvDetailScreen.infoKey,
+                    tooltip: 'env_graph_info_title'.tr(),
+                    onPressed: () => showEnvGraphInfo(context),
+                    padding: EdgeInsets.zero,
+                    iconSize: 44,
+                    icon: FigmaIcon.tinted(FigmaIcons.info,
+                        color: glass.textPrimary, size: 44),
+                  ),
+                ),
+              ),
               // Figma discover_tune (337,62 44×44) — 44 프레임 export 그대로.
               if (deviceId != null)
                 Positioned(
@@ -146,7 +165,7 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
                       padding: EdgeInsets.zero,
                       iconSize: 44,
                       icon: FigmaIcon.tinted(FigmaIcons.management,
-                          color: glass.textSecondary, size: 44),
+                          color: glass.textPrimary, size: 44),
                     ),
                   ),
                 ),

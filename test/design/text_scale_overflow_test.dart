@@ -587,6 +587,18 @@ void main() {
         await tester.pumpAndSettle();
       });
 
+      // 그래프 안내 팝업(Figma 2668:27862).
+      testWidgets('온습도 상세 — 그래프 안내', (tester) async {
+        await _pump(tester, system, const EnvDetailScreen(),
+            overrides: envV4DetailOverrides());
+        await tester.tap(find.byKey(EnvDetailScreen.infoKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('viva_modal_detail')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('viva_modal_confirm')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('viva_modal_surface')), findsNothing);
+      });
+
       // 실시간 카드 세 줄 — 온도·습도·습기 사이클(A26·A36, 설명 두 줄).
       testWidgets('온습도 상세 — 이탈 카드 세 줄', (tester) async {
         await _pump(tester, system, const EnvDetailScreen(),
