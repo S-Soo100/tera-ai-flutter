@@ -44,6 +44,10 @@ abstract final class FigmaIcons {
   // 원형 면이 들어 있는 28/36/40px 파일은 metric으로 그린다.
   static const management = 'redesign_v2/discover_tune';
 
+  /// 안내 ⓘ(44 프레임, Figma 2668:27833) — 4배 PNG 실측으로 그린 것(원 지름 20·
+  /// 두께 2). 디자이너 SVG를 받으면 바꾼다.
+  static const info = 'redesign_v2/info';
+
   /// 메모 없을때(외곽선) / 있을때(채움) — Figma 아이콘 시트(2026-09-21).
   /// 채움본은 18 프레임 export를 36 프레임 가운데로 옮겨 담아, 두 상태가
   /// 같은 크기로 보인다.

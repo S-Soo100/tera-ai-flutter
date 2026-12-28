@@ -14,7 +14,9 @@ import 'word_joiner_span.dart';
 ///
 /// [detail]은 제목 아래 본문이다. 있으면 [message]는 제목(18/700)이 되고 본문은
 /// 18/500, 사이 8(Figma 2303:19388·2531:19709). [headline]이면 제목 20/700에 사이
-/// 12(시청 기기 전환하기 1323:6611).
+/// 12(시청 기기 전환하기 1323:6611). 본문 일부만 굵게 하려면 [detailSpan]을 쓴다
+/// ([detail] 대신). 제목·본문은 가운데 정렬이고 [textAlign]으로 바꾼다(온습도
+/// 그래프 안내 2668:27862는 왼쪽).
 ///
 /// [footer]는 버튼 16 아래에 붙는 줄(Figma 밖 공통 규격 아님 — 신호 약함 모달
 /// 2020:11196의 "알림 다시 보지 않기" 체크, 2026-11-19).
@@ -31,6 +33,7 @@ Future<bool> showVivaModal(
   BuildContext context, {
   required String message,
   String? detail,
+  InlineSpan? detailSpan,
   String? confirmLabel,
   String? cancelLabel,
   Color? confirmColor,
@@ -38,17 +41,20 @@ Future<bool> showVivaModal(
   Future<void>? dismissOn,
   Widget? footer,
   bool headline = false,
+  TextAlign textAlign = TextAlign.center,
 }) async =>
     await showVivaModalChoice(context,
         message: message,
         detail: detail,
+        detailSpan: detailSpan,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
         confirmColor: confirmColor,
         confirmKey: confirmKey,
         dismissOn: dismissOn,
         footer: footer,
-        headline: headline) ==
+        headline: headline,
+        textAlign: textAlign) ==
     VivaModalResult.confirm;
 
 /// [showVivaModalChoice]의 결과.
@@ -70,6 +76,7 @@ Future<VivaModalResult> showVivaModalChoice(
   BuildContext context, {
   required String message,
   String? detail,
+  InlineSpan? detailSpan,
   String? confirmLabel,
   String? cancelLabel,
   Color? confirmColor,
@@ -77,7 +84,10 @@ Future<VivaModalResult> showVivaModalChoice(
   Future<void>? dismissOn,
   Widget? footer,
   bool headline = false,
+  TextAlign textAlign = TextAlign.center,
 }) async {
+  final body =
+      detailSpan ?? (detail == null ? null : wordJoinerSpan(detail));
   final result = await showDialog<VivaModalResult>(
     context: context,
     useSafeArea: false,
@@ -134,21 +144,21 @@ Future<VivaModalResult> showVivaModalChoice(
                                         children: [
                                   Text.rich(wordJoinerSpan(message),
                                       key: const Key('viva_modal_message'),
-                                      textAlign: TextAlign.center,
+                                      textAlign: textAlign,
                                       style: managementStyle(ctx,
                                               size: headline ? 20 : 18,
-                                              weight: detail == null
+                                              weight: body == null
                                                   ? FontWeight.w500
                                                   : FontWeight.w700,
                                               color: glass.textPrimary)
                                           .copyWith(
                                               height:
                                                   28 / (headline ? 20 : 18))),
-                                  if (detail != null) ...[
+                                  if (body != null) ...[
                                     SizedBox(height: headline ? 12 : 8),
-                                    Text.rich(wordJoinerSpan(detail),
+                                    Text.rich(body,
                                         key: const Key('viva_modal_detail'),
-                                        textAlign: TextAlign.center,
+                                        textAlign: textAlign,
                                         style: managementStyle(ctx,
                                                 size: 18,
                                                 color: glass.textPrimary)

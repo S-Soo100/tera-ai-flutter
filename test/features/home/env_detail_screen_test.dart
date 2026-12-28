@@ -267,6 +267,33 @@ void main() {
     expect(find.byKey(ControlLogList.sectionKey), findsNothing);
     expect(find.text('env_log_load_failed'), findsOneWidget);
   });
+  // Figma 2668:27640 — ⓘ(293,62 44×44)를 누르면 안내 팝업. 일간·주간 같은 문구.
+  for (final weekly in [false, true]) {
+    testWidgets('그래프 안내 — ${weekly ? '주간' : '일간'}에서 열고 닫는다', (tester) async {
+      await _pump(tester);
+      if (weekly) {
+        await tester.tap(find.byKey(EnvDetailScreen.segmentWeeklyKey));
+        await tester.pumpAndSettle();
+      }
+      final width = tester.getSize(find.byType(EnvDetailScreen)).width;
+      final info = tester.getRect(find.byKey(EnvDetailScreen.infoKey));
+      expect(info.size, const Size(44, 44));
+      expect(width - info.right, 56);
+
+      await tester.tap(find.byKey(EnvDetailScreen.infoKey));
+      await tester.pumpAndSettle();
+      expect(find.text('env_graph_info_title'), findsOneWidget);
+      expect(find.text('env_graph_info_body'), findsOneWidget);
+      for (final key in ['viva_modal_message', 'viva_modal_detail']) {
+        expect(tester.widget<Text>(find.byKey(Key(key))).textAlign,
+            TextAlign.start);
+      }
+      await tester.tap(find.text('env_graph_info_close'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('viva_modal_surface')), findsNothing);
+      expect(find.byType(EnvDetailScreen), findsOneWidget);
+    });
+  }
   testWidgets('일간 기본 — 타이틀·오늘 날짜·차트·제어 기록, → 숨김', (tester) async {
     await _pump(tester);
 
