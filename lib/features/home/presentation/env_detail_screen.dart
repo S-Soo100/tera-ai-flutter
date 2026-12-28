@@ -266,12 +266,7 @@ class _EnvDetailScreenState extends ConsumerState<EnvDetailScreen> {
               : EnvDayChart(
                   data: d,
                   log: log,
-                  // 분무 실측이 뒤늦게 오면 저장된 자리를 다시 맞춘다 — 안 하면
-                  // 상자에 분무 뒤 습도가 남는다.
-                  scrubX: switch (_scrubX) {
-                    final x? => d.snap(x) ?? x,
-                    null => null,
-                  },
+                  scrubX: _scrubX,
                   onScrubChanged: (x) =>
                       ref.read(envDetailScrubProvider.notifier).state = x,
                   initialFraction: _nowFraction(day),

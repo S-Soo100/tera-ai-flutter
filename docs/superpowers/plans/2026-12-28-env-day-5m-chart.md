@@ -1,5 +1,7 @@
 # 일간 온습도 5분 그래프와 분무 직전 습도 Implementation Plan
 
+> **2026-12-28 되돌림(0.197.30, 사용자 결정).** 일간 그래프는 분무 자리까지 30분 평균으로 돌아갔다. Task 3(5분 조회)과 Task 5의 분무 자리 실측은 앱에서 뺐다. Task 2(물방울 말풍선)와 Task 4(제어 기록의 `env_*`)는 유지한다. Task 6에서 남은 것은 새 명령의 `env_*` 확인과 `kCommandEnvSnapshotSince`뿐이다.
+
 > **2026-12-28 사용자 승인.** Figma를 고치지 않으려고 새 표시(파란 점)는 뺐다. 분무 자리에 직전 실측값을 쓰는 안(P6)과 물방울 문구는 승인됐다.
 
 > **구현 방식 (CAOF):** Critical 트랙. 사용자 승인 뒤 `flutter-dev`가 task 단위로 구현한다(`executing-plans`). Steps use checkbox (`- [ ]`) syntax for tracking.
