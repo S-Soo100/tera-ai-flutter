@@ -9,7 +9,7 @@ import '../../../../my_cage/presentation/widgets/management_widgets.dart';
 import '../../../domain/cage_labels.dart';
 import '../control_loading_overlay.dart';
 import '../device_sheet_parts.dart';
-import '../led_brightness_row.dart' show PillThumbShape;
+import '../led_brightness_row.dart' show PillThumbShape, PillTrackShape;
 import '../schedule_switch.dart';
 
 /// 새 제어 시트(통합제어)의 겉모양 부품. 수치는
@@ -310,7 +310,7 @@ class ControlBrightnessRow extends StatelessWidget {
                 thumbShape: const PillThumbShape(),
                 tickMarkShape: SliderTickMarkShape.noTickMark,
                 overlayShape: SliderComponentShape.noOverlay,
-                trackShape: const _FullWidthTrackShape(),
+                trackShape: const PillTrackShape(),
               ),
               child: Slider(
                 value: value,
@@ -327,48 +327,6 @@ class ControlBrightnessRow extends StatelessWidget {
         ]),
       ),
     );
-  }
-}
-
-/// 트랙을 슬라이더 전체 폭에 그린다. 기본 모양은 썸 반폭(26)만큼 양끝을
-/// 비우는데, 원본은 썸이 끝에 닿아도 트랙 안에 있다.
-class _FullWidthTrackShape extends SliderTrackShape with BaseSliderTrackShape {
-  const _FullWidthTrackShape();
-
-  @override
-  void paint(PaintingContext context, Offset offset,
-      {required RenderBox parentBox,
-      required SliderThemeData sliderTheme,
-      required Animation<double> enableAnimation,
-      required Offset thumbCenter,
-      Offset? secondaryOffset,
-      bool isEnabled = false,
-      bool isDiscrete = false,
-      required TextDirection textDirection}) {
-    final height = sliderTheme.trackHeight ?? 6;
-    final track = RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-            offset.dx,
-            offset.dy + (parentBox.size.height - height) / 2,
-            parentBox.size.width,
-            height),
-        Radius.circular(height / 2));
-    final canvas = context.canvas;
-    Paint fill(Color? disabled, Color? enabled) => Paint()
-      ..color =
-          Color.lerp(disabled, enabled, enableAnimation.value) ?? enabled!;
-    canvas.drawRRect(
-        track,
-        fill(sliderTheme.disabledInactiveTrackColor,
-            sliderTheme.inactiveTrackColor));
-    canvas.save();
-    canvas.clipRect(
-        Rect.fromLTRB(track.left, track.top, thumbCenter.dx, track.bottom));
-    canvas.drawRRect(
-        track,
-        fill(sliderTheme.disabledActiveTrackColor,
-            sliderTheme.activeTrackColor));
-    canvas.restore();
   }
 }
 

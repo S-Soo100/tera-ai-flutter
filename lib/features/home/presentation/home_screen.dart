@@ -21,6 +21,7 @@ import 'home_card_providers.dart';
 import 'home_set_providers.dart';
 import 'integrated_home_view.dart';
 import 'widgets/cage_control_grid.dart';
+import 'widgets/control/control_parts.dart' show ScheduleChevron;
 import 'widgets/device_offline_notice.dart';
 import 'widgets/env_summary_card.dart';
 import 'widgets/home_header_bar.dart';
@@ -221,7 +222,7 @@ class CageHomeView extends ConsumerWidget {
   }
 }
 
-/// 기기 예약 설정(2026-09-19 '일정 설정'에서 통일, Figma 1107:10445) — Figma A.4 ⑤ (라벨 14 Medium + 로우 h51 surfaceTint radius 12).
+/// 기기 예약 설정(2026-09-19 '일정 설정'에서 통일, Figma 1107:10445) — Figma A.4 ⑤ (라벨 14 Medium + 로우 h52 surfaceTint radius 12).
 class _ScheduleSection extends StatelessWidget {
   const _ScheduleSection();
 
@@ -253,7 +254,7 @@ class _ScheduleSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: () => context.push('/home/routines'),
             child: SizedBox(
-              height: 51,
+              height: 52,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -273,11 +274,7 @@ class _ScheduleSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    FigmaIcon.tinted(
-                      FigmaIcons.arrowNext,
-                      size: 24,
-                      color: glass.textSecondary,
-                    ),
+                    ScheduleChevron(color: glass.textSecondary),
                   ],
                 ),
               ),
@@ -292,7 +289,7 @@ class _ScheduleSection extends StatelessWidget {
 }
 
 /// '모듈 화면 설정' 로우(Figma 1659:5675, 2026-11-03 — 구 'LCD 문구' 로우를
-/// 대체). 일정 로우와 같은 문법(h51 surfaceTint radius 12), 오른쪽은 지금 LCD
+/// 대체). 일정 로우와 같은 문법(h52 surfaceTint radius 12), 오른쪽은 지금 LCD
 /// 문구. 탭하면 모듈 화면 설정 화면(문구·전원·꺼짐 예약·보호 사진).
 ///
 /// 대상은 현재 세트의 제어 기기 — 기기가 없는 세트, LCD가 없는 허브
@@ -327,7 +324,7 @@ class HomeLcdRow extends ConsumerWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: () => context.push(lcdSettingsPath(device.id)),
             child: SizedBox(
-              height: 51,
+              height: 52,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -366,12 +363,8 @@ class HomeLcdRow extends ConsumerWidget {
                               letterSpacing: -.28,
                               color: glass.textTertiary)),
                     ),
-                    const SizedBox(width: 8),
-                    FigmaIcon.tinted(
-                      FigmaIcons.arrowNext,
-                      size: 24,
-                      color: glass.textSecondary,
-                    ),
+                    const SizedBox(width: 4),
+                    ScheduleChevron(color: glass.textSecondary),
                   ],
                 ),
               ),
