@@ -3,6 +3,13 @@ import '../../../shared/domain/num_format.dart';
 /// `telemetry` 원본 한 행(메인 센서 A만). [TelemetryBucket.aggregate]의 입력.
 typedef RawEnvSample = ({DateTime ts, double? t, double? h, bool ok});
 
+/// "작동 시점 온습도"로 인정하는 원본 측정값의 최대 나이 — 명령 직전 60초.
+const kEnvAtCommandWindow = Duration(seconds: 60);
+
+/// 원본 `telemetry` 보관 기간(약 7일)에 하루 여유. 이보다 오래된 명령은
+/// 원본을 찾지 않는다.
+const kRawTelemetryRetention = Duration(days: 8);
+
 /// Supabase `telemetry_30m` row 매핑 (30분 집계, 영구 보관).
 ///
 /// 장기 온습도 추이 그래프의 데이터 소스. 메인 센서 A(`t_a_*`, `h_a_*`)만

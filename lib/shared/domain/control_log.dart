@@ -10,8 +10,9 @@ enum ControlLogState { on, off, ran }
 
 /// 사육장 제어 기록 한 줄 (PRD §4.3.2).
 ///
-/// [temperature]/[humidity]는 그 시점의 온습도 — 명령 시각과 가장 가까운
-/// 30분 버킷의 평균이고, 30분 넘게 떨어져 있으면 모른다고 말한다(null).
+/// [temperature]/[humidity]는 그 시점의 온습도 — 명령 직전 60초 안의 마지막
+/// 실제 측정값이다. 원본이 지워진 기록(약 일주일 전)은 명령 시각과 가장
+/// 가까운 30분 버킷의 평균이고, 30분 넘게 떨어져 있으면 null.
 /// [deltaTemperature]/[deltaHumidity]는 **off 로우에만** 있다 — 같은 기기의
 /// 직전 on 시점 온습도와의 차이(off − on).
 class ControlLogEntry {
@@ -85,6 +86,21 @@ typedef _Cmd = ({
   AutoEnvReason? reason,
 });
 
+/// 한 지표의 작동 시점 값 — 실제 측정값과 30분 평균(원본이 없을 때의 대체).
+typedef _Env = ({double? measured, double? average});
+
+/// 켜짐 → 꺼짐 변화량. 실측과 평균을 섞어 빼지 않는다 — 양쪽 다 실측이면
+/// 실측끼리, 아니면 평균끼리.
+double? _envDelta(_Env on, _Env off) {
+  if (on.measured != null && off.measured != null) {
+    return off.measured! - on.measured!;
+  }
+  if (on.average != null && off.average != null) {
+    return off.average! - on.average!;
+  }
+  return null;
+}
+
 /// action 문자열 → (kind, state).
 ///
 /// [ActuatorMarker._kindByAction]과 같은 action 집합을 다룬다 — 새 명령을
@@ -136,6 +152,7 @@ bool isControlLogStart(Object? action) =>
 List<ControlLogEntry> buildControlLog({
   required List<Map<String, Object?>> commandRows,
   required List<TelemetryBucket> buckets,
+  List<RawEnvSample> samples = const [],
   DateTime? visibleFrom,
   DateTime? visibleTo,
 }) {
@@ -155,6 +172,25 @@ List<ControlLogEntry> buildControlLog({
       }
     }
     return best;
+  }
+
+  // 명령 **직전** 측정값만 본다 — 뒤의 값은 그 명령의 결과라, 분무 기록에
+  // 분무 뒤 습도가 붙는다(2026-12-27 제보: 39.6%에서 뿌렸는데 73.4%).
+  double? measured(DateTime at, double? Function(RawEnvSample) pick) {
+    double? value;
+    DateTime? valueAt;
+    for (final s in samples) {
+      final v = pick(s);
+      if (!s.ok || v == null || !v.isFinite || v <= 0) continue;
+      if (s.ts.isAfter(at) || at.difference(s.ts) > kEnvAtCommandWindow) {
+        continue;
+      }
+      if (valueAt == null || s.ts.isAfter(valueAt)) {
+        value = v;
+        valueAt = s.ts;
+      }
+    }
+    return value;
   }
 
   // 파싱 + 시간 오름차순 정렬 (델타 짝짓기는 시간순이 전제다).
@@ -297,43 +333,43 @@ List<ControlLogEntry> buildControlLog({
   }
 
   // 마지막으로 본 on 로우 (kind별) — off가 나오면 소진한다.
-  final lastOn = <MarkerKind, ({ControlLogEntry entry, int? timerMs})>{};
+  final lastOn = <MarkerKind, ({DateTime at, int? timerMs, _Env t, _Env h})>{};
   final out = <ControlLogEntry>[];
   for (final p in merged) {
-    final env =
-        (t: nearest(p.at, (b) => b.tAvg), h: nearest(p.at, (b) => b.hAvg));
+    final _Env t = (
+      measured: measured(p.at, (s) => s.t),
+      average: nearest(p.at, (b) => b.tAvg),
+    );
+    final _Env h = (
+      measured: measured(p.at, (s) => s.h),
+      average: nearest(p.at, (b) => b.hAvg),
+    );
     double? dT;
     double? dH;
     DateTime? startedAt;
     if (p.state == ControlLogState.off) {
-      final previous =
-          lastOn.remove(p.kind); // Consume each explicit start once.
-      final on = previous?.entry;
+      final on = lastOn.remove(p.kind); // Consume each explicit start once.
       final elapsed = on == null ? null : p.at.difference(on.at);
       // Timer expiry is firmware-owned, not a synthetic off command. A later
       // explicit off cannot prove that a timed fan ran continuously until then.
-      final expired = previous?.timerMs != null &&
+      final expired = on?.timerMs != null &&
           elapsed != null &&
-          elapsed.inMilliseconds > previous!.timerMs!;
+          elapsed.inMilliseconds > on!.timerMs!;
       if (on != null &&
           elapsed != null &&
           elapsed > Duration.zero &&
           !expired) {
         startedAt = on.at;
-        if (env.t != null && on.temperature != null) {
-          dT = env.t! - on.temperature!;
-        }
-        if (env.h != null && on.humidity != null) {
-          dH = env.h! - on.humidity!;
-        }
+        dT = _envDelta(on.t, t);
+        dH = _envDelta(on.h, h);
       }
     }
     final entry = ControlLogEntry(
       kind: p.kind,
       state: p.state,
       at: p.at,
-      temperature: env.t,
-      humidity: env.h,
+      temperature: t.measured ?? t.average,
+      humidity: h.measured ?? h.average,
       deltaTemperature: dT,
       deltaHumidity: dH,
       startedAt: startedAt,
@@ -344,7 +380,7 @@ List<ControlLogEntry> buildControlLog({
       reason: p.reason,
     );
     if (p.state == ControlLogState.on) {
-      lastOn[p.kind] = (entry: entry, timerMs: p.timerMs);
+      lastOn[p.kind] = (at: p.at, timerMs: p.timerMs, t: t, h: h);
     }
     if (p.state == ControlLogState.ran) lastOn.remove(p.kind);
     // Pair using lookback context first, then show only the selected day.
