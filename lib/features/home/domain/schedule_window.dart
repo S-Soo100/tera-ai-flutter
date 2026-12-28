@@ -139,19 +139,3 @@ class ScheduleWindow {
           _startOn(day)) %
       _weekMinutes;
 }
-
-/// 켜진 예약 중 다음 실행이 `[from, to)`인 [device]의 예약. 끄기 예약도 실행되는
-/// 예약이라 포함한다. 다음 실행을 모르는(`nextRunAt` null) 예약은 뺀다.
-List<Schedule> schedulesFiringWithin(
-  Iterable<Schedule> list,
-  ScheduleDevice device,
-  DateTime from,
-  DateTime to,
-) =>
-    [
-      for (final s in list)
-        if (s.enabled && ScheduleDevice.of(s.action) == device)
-          if (s.nextRunAt case final at?
-              when !at.isBefore(from) && at.isBefore(to))
-            s,
-    ];

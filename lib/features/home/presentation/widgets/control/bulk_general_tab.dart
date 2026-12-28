@@ -22,9 +22,9 @@ import '../../../domain/cage_labels.dart';
 import '../../../domain/enclosure_set.dart';
 import '../../../domain/fan_timer_duration.dart';
 import '../../../domain/mist_duration.dart';
+import '../../../domain/overlap_notice.dart';
 import '../../../domain/running_timer.dart' show formatCountdownShort;
 import '../../../domain/schedule_device.dart';
-import '../../../domain/schedule_window.dart';
 import '../../all_schedules_provider.dart';
 import '../../auto_env_providers.dart';
 import '../../bulk_control.dart';
@@ -33,6 +33,7 @@ import '../../control_pending.dart';
 import '../../device_run_providers.dart';
 import '../../home_control_providers.dart';
 import '../../home_set_providers.dart';
+import '../../overlap_notice_text.dart';
 import '../auto_env_toggle.dart';
 import '../control_feedback.dart';
 import '../device_sheet_parts.dart';
@@ -385,30 +386,50 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     }
   }
 
-  /// 시간이 있는 켜기가 기존 예약과 겹치면 묻는다. 시트가 닫혔으면 false.
+  /// 켜기가 예약과 겹치면 무엇이 언제 꺼지고 이어지는지 말하고 묻는다. 예약을
+  /// 읽지 못한 기기도 그렇다고 말한다. 취소했거나 시트가 닫혔으면 false.
   ///
-  /// 예약을 읽지 못하면 묻지 않고 켠다 — 예약 서버가 멈췄다고 지금 필요한 제어를
-  /// 막지 않는다.
-  Future<bool> _confirmOverlap(Iterable<String> ids, Duration? duration) async {
-    if (duration == null) return true;
-    AllSchedules? all;
-    try {
-      all = await ref.read(allSchedulesProvider.future).timeout(_kReadTimeout);
-    } catch (e) {
-      debugPrint('[bulk-sheet] overlap check skipped: $e');
+  /// [durationAt]은 그 시각에 켜면 도는 시간이고 null은 '계속'이다. 창을 연 채
+  /// 예약 시각이 지나면 말한 것이 거짓이 되므로, 확인한 뒤 다시 보고 새로 할 말이
+  /// 생겼으면 또 묻는다.
+  Future<bool> _confirmOverlap(Iterable<String> ids,
+      Duration? Function(DateTime now) durationAt) async {
+    final asked = ids.toList();
+    final schedules =
+        await readSchedulesOf(ref, asked, timeout: _kReadTimeout);
+    var told = const <OverlapNotice>[];
+    while (true) {
+      if (!mounted) return false;
+      final now = clock.now();
+      final duration = durationAt(now);
+      // 묻는 사이 다 돌았다. 켜지 않는 것은 부른 쪽이 정한다.
+      if (duration != null && duration <= Duration.zero) return true;
+      final notices = [
+        for (final id in asked)
+          ...bulkOverlaps(id, schedules[id], _device,
+              now: now, duration: duration, spanStart: _spanStart(id, now))
+      ];
+      if (notices.every(told.contains)) return true;
+      if (!await showVivaModal(context,
+          message: 'bulk_overlap_title'.tr(),
+          detail: overlapNoticeText(notices,
+              names: _namesOf(_targets), now: now),
+          cancelLabel: 'common_cancel'.tr(),
+          confirmLabel: 'bulk_overlap_confirm'.tr())) {
+        return false;
+      }
+      told = notices;
     }
-    if (!mounted) return false;
-    final now = clock.now();
-    final overlaps = ids.any((id) => schedulesFiringWithin(
-            all?.byDevice[id] ?? const [], _device, now, now.add(duration))
-        .isNotEmpty);
-    if (!overlaps) return true;
-    final confirmed = await showVivaModal(context,
-        message: 'bulk_overlap_title'.tr(),
-        detail: 'bulk_overlap_body'.tr(),
-        cancelLabel: 'common_cancel'.tr(),
-        confirmLabel: 'bulk_overlap_confirm'.tr());
-    return confirmed && mounted;
+  }
+
+  /// 도는 일괄 타이머를 끄지 않고 이어 보내는 LED면 그 타이머를 켠 시각. 환기팬은
+  /// 껐다 켜므로 서버가 새 구간으로 본다.
+  DateTime? _spanStart(String id, DateTime now) {
+    if (!_isLed) return null;
+    final run = _runOf(id);
+    final a = run.activity;
+    if (!run.activityKnown || run.bulkRunId(now) == null) return null;
+    return a?.endsAt == null ? null : a?.issuedAt;
   }
 
   Future<void> _power(bool on) => _exclusive(() async {
@@ -457,7 +478,8 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
 
     final asked = plan();
     if (asked.isEmpty ||
-        !await _confirmOverlap(asked.map((t) => t.deviceId), duration)) {
+        !await _confirmOverlap(
+            asked.map((t) => t.deviceId), (_) => duration)) {
       return;
     }
     // 묻는 사이 켜지거나 끊긴 기기가 있을 수 있다.
@@ -570,7 +592,9 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
       if (run == null) return _dropAdjust();
       if (_chosen == null && _brightnessBefore == null) return;
       final duration = _chosenDuration;
-      final confirmed = await _confirmOverlap(run.ids, duration);
+      // 밝기만 바뀌었으면 도는 시간도 예약과의 관계도 그대로다.
+      final confirmed = _chosen == null ||
+          await _confirmOverlap(run.ids, (_) => duration);
       if (!mounted) return;
       final now = open();
       // 묻지 않은 기기가 늘었으면 보내지 않는다.
@@ -765,8 +789,10 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     if (going == null) return;
     if (going.add.isNotEmpty) {
       final ids = going.add.map((t) => t.deviceId);
+      final left = going.left;
+      final end = left == null ? null : clock.now().add(left);
       // 취소하면 뺀 것까지 모두 되돌린다.
-      if (!await _confirmOverlap(ids, going.left)) return;
+      if (!await _confirmOverlap(ids, (now) => end?.difference(now))) return;
       // 묻는 사이 시간이 흘렀다.
       going = plan();
       if (going == null || !mounted) return;
@@ -885,7 +911,7 @@ class BulkGeneralTabState extends ConsumerState<BulkGeneralTab> {
     final glass = context.glass;
     final sets = ref.watch(homeDeviceSetsProvider);
     final targets = ref.watch(bulkTargetsProvider(_device));
-    // 켜기 전에 겹치는 예약을 본다. 시트가 열려 있는 동안 읽어 둔다.
+    // 예약 탭으로 넘어가면 바로 보이게 읽어 둔다.
     ref.listen(allSchedulesProvider, (_, __) {});
     ref.listen(bulkTargetsProvider(_device), (_, next) {
       // 다 꺼졌다 다시 켜진 것은 이 시트가 건 시간이 아니다.

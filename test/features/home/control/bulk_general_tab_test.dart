@@ -32,6 +32,7 @@ import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers
 
 import '../control_sheet_fixtures.dart' show FakeDeviceSettingsRepo, reading;
 import 'bulk_sheet_fixtures.dart';
+import 'schedule_sheet_fixtures.dart' show modalDetail, scheduleTest;
 
 const _fan = ScheduleDevice.fan;
 const _led = ScheduleDevice.led;
@@ -1082,57 +1083,194 @@ void main() {
   });
 
   group('예약과 겹침', () {
-    testWidgets('1시간 뒤 예약 + 2시간이면 묻고, 30분·계속이면 묻지 않는다', (tester) async {
-      for (final (steps, asks) in [(4, true), (2, false), (0, false)]) {
-        final w = BulkWorld(['a', 'b']);
-        w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
-        await openBulk(tester, w, _fan);
-        await _tap(tester, _next, steps);
-        await _tap(tester, _switch);
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(_modal, asks ? findsOneWidget : findsNothing, reason: '$steps');
-        if (asks) {
-          expect(
-              find.textContaining('기존 예약은 실행되지 않고 일괄 제어만 실행됩니다',
-                  findRichText: true),
-              findsOneWidget);
-          expect(w.sent, isEmpty);
-          await _tap(tester, find.text('일괄 제어 실행'));
-        }
-        await _finish(tester);
-        expect(w.actions, ['a:fan_on', 'b:fan_on']);
-        await tester.pumpWidget(const SizedBox());
-      }
-      await drainBulk(tester);
-    });
-
-    testWidgets('취소하면 보내지 않고 꺼진 채다', (tester) async {
-      final w = BulkWorld(['a', 'b']);
-      w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
-      await openBulk(tester, w, _fan);
-      await _tap(tester, _prev);
+    /// 정오에 [w]를 열어 시간을 [steps]번 넘기고 켠다.
+    Future<void> turnOn(WidgetTester tester, BulkWorld w, ScheduleDevice d,
+        [int steps = 0]) async {
+      await openBulk(tester, w, d);
+      await _tap(tester, _next, steps);
       await _tap(tester, _switch);
       await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> confirm(WidgetTester tester) async {
+      await _tap(tester, find.text('일괄 제어 실행'));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    scheduleTest('1시간 뒤 예약 + 2시간이면 묻고, 실행하면 켠다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
+      await turnOn(tester, w, _fan, 4);
+      expect(_modal, findsOneWidget);
+      expect(modalDetail(tester),
+          "'B 사육장'의 13:00 예약과 시간이 겹칩니다. 일괄 제어가 끝나면 예약대로 이어집니다");
+      expect(w.sent, isEmpty);
+      await confirm(tester);
+      expect(_modal, findsNothing, reason: '달라진 것이 없으면 다시 묻지 않는다');
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on']);
+    });
+
+    scheduleTest('겹치지 않으면 묻지 않는다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
+      await turnOn(tester, w, _fan, 2);
+      expect(_modal, findsNothing);
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on']);
+    });
+
+    scheduleTest("'계속'도 예약의 끄기가 있으면 묻는다", (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [
+        scheduleIn('on', ScheduleAction.fanOn, _h),
+        scheduleIn('off', ScheduleAction.fanOff, _h * 8),
+      ];
+      await turnOn(tester, w, _fan);
+      expect(_modal, findsOneWidget);
+      expect(modalDetail(tester), "'B 사육장'의 예약에 따라 20:00에 꺼집니다");
+      expect(w.sent, isEmpty);
+      await confirm(tester);
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on']);
+    });
+
+    scheduleTest("'계속' — 끄기가 없는 예약은 묻지 않는다", (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
+      await turnOn(tester, w, _fan);
+      expect(_modal, findsNothing);
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on']);
+    });
+
+    scheduleTest('취소하면 보내지 않고 꺼진 채다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
+      await turnOn(tester, w, _fan, 4);
       await _tap(tester, find.text('취소'));
       await _finish(tester);
       expect(w.sent, isEmpty);
       expect(_power(tester).on, isFalse);
       expect(_power(tester).enabled, isTrue);
-      await drainBulk(tester);
     });
 
-    testWidgets('예약을 못 읽어도 제어는 막지 않는다', (tester) async {
-      final w = BulkWorld(['a', 'b'])..schedulesFail = true;
+    scheduleTest('예약을 못 읽은 곳은 이름을 밝혀 묻고, 실행하면 켠다', (tester) async {
+      final w = BulkWorld(['a', 'b'])..schedulesDown.add('b');
+      await turnOn(tester, w, _fan);
+      expect(_modal, findsOneWidget);
+      expect(modalDetail(tester),
+          "'B 사육장'의 예약을 확인하지 못했습니다. 겹치는 예약이 있을 수 있습니다");
+      expect(w.sent, isEmpty);
+      await confirm(tester);
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on']);
+    });
+
+    scheduleTest('5초 안에 답이 없는 곳만 못 읽은 것이다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['a'] = [scheduleIn('s', ScheduleAction.fanOn, _h)];
+      w.schedulesDelay['b'] = const Duration(seconds: 8);
+      await turnOn(tester, w, _fan, 4);
+      await tester.pump(const Duration(seconds: 4));
+      expect(_modal, findsNothing);
+      expect(_power(tester).enabled, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(modalDetail(tester).split('\n'), [
+        startsWith("'B 사육장'의 예약을 확인하지 못했습니다"),
+        startsWith("'A 사육장'의 13:00 예약과"),
+      ]);
+      expect(w.sent, isEmpty);
+    });
+
+    scheduleTest('고르지 않은 기기의 예약은 못 읽어도 묻지 않는다', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c'])..schedulesDown.add('c');
       await openBulk(tester, w, _fan);
-      await _tap(tester, _prev);
+      await _openPicker(tester);
+      await _toggle(tester, 'c');
+      await _tap(tester, _back);
       await _tap(tester, _switch);
       await _finish(tester);
       expect(_modal, findsNothing);
       expect(w.actions, ['a:fan_on', 'b:fan_on']);
-      await drainBulk(tester);
     });
 
-    testWidgets("'계속' 실행을 시간으로 바꿀 때도 묻고, 취소하면 되돌린다", (tester) async {
+    scheduleTest('시트를 연 뒤 생긴 예약도 본다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      await openBulk(tester, w, _fan);
+      w.schedules['a'] = [scheduleIn('s', ScheduleAction.fanOff, _h)];
+      await _tap(tester, _switch);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(modalDetail(tester), "'A 사육장'의 예약에 따라 13:00에 꺼집니다");
+    });
+
+    scheduleTest('막 지났지만 아직 실행 전인 예약이 이어받는다고 알린다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [
+        scheduleIn('on', ScheduleAction.fanOn, -_m),
+        scheduleIn('off', ScheduleAction.fanOff, _h * 8),
+      ];
+      await turnOn(tester, w, _fan, 2);
+      expect(modalDetail(tester),
+          "'B 사육장'의 11:59 예약과 시간이 겹칩니다. 예약이 실행되면 20:00에 꺼집니다");
+    });
+
+    scheduleTest('창을 연 채 예약 시각이 지나면 바뀐 내용으로 다시 묻는다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      w.schedules['b'] = [
+        scheduleIn('on', ScheduleAction.fanOn, _m * 5),
+        scheduleIn('off', ScheduleAction.fanOff, _h * 8),
+      ];
+      await turnOn(tester, w, _fan, 2);
+      expect(modalDetail(tester), endsWith('일괄 제어가 끝나면 예약대로 이어집니다'));
+      await tester.pump(_m * 6);
+      await confirm(tester);
+      expect(w.sent, isEmpty);
+      expect(modalDetail(tester),
+          "'B 사육장'의 12:05 예약과 시간이 겹칩니다. 예약이 실행되면 20:00에 꺼집니다");
+      await confirm(tester);
+      await _finish(tester);
+      expect(w.actions, ['a:fan_on', 'b:fan_on']);
+    });
+
+    scheduleTest('예약을 읽는 사이 시트를 닫으면 보내지 않는다', (tester) async {
+      final w = BulkWorld(['a', 'b']);
+      await openBulk(tester, w, _fan);
+      w.schedulesDelay['a'] = const Duration(seconds: 2);
+      await _tap(tester, _switch);
+      await _tap(tester, _back);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(BulkControlSheet), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await _finish(tester);
+      expect(_modal, findsNothing);
+      expect(w.sent, isEmpty);
+    });
+
+    // 11:40부터 도는 타이머가 11:50 예약을 건너뛰었다. 팬은 껐다 켜서 서버가 새
+    // 구간으로 본다.
+    for (final (d, says) in [
+      (_led, "11:50 예약과 시간이 겹칩니다. 일괄 제어가 끝나면 예약대로 이어집니다"),
+      (_fan, "11:50 예약 시간 중입니다. 일괄 제어가 끝나면 꺼지고 다음 예약부터 실행됩니다"),
+    ]) {
+      scheduleTest('도는 일괄 타이머를 늘릴 때 — ${d.name}', (tester) async {
+        final w = BulkWorld(['a', 'b'])..timer('b', d, _h, _m * 40, run: 'r0');
+        w.schedules['b'] = [
+          scheduleIn('on', d.onAction, -_m * 10, ran: true),
+          scheduleIn('off', d.offAction!, _h * 8),
+        ];
+        await openBulk(tester, w, d);
+        while (_time(tester) != '2시간') {
+          await _tap(tester, _next);
+        }
+        await _tap(tester, _switch);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(modalDetail(tester), "'B 사육장'의 $says");
+      });
+    }
+
+    scheduleTest("'계속' 실행을 시간으로 바꿀 때도 묻고, 취소하면 되돌린다", (tester) async {
       final w = BulkWorld(['a', 'b'])
         ..turnedOn('a', _fan, sourceId: 'r1')
         ..turnedOn('b', _fan, sourceId: 'r1');
@@ -1146,10 +1284,28 @@ void main() {
       await _finish(tester);
       expect(w.sent, isEmpty);
       expect(_time(tester), '계속');
-      await drainBulk(tester);
     });
 
-    testWidgets('도는 매트 묶음에 더할 때 예약이 겹치면 묻고, 취소면 체크가 풀린다', (tester) async {
+    scheduleTest('시간을 되돌리고 밝기만 바꾸면 묻지 않는다', (tester) async {
+      final w = BulkWorld(['a', 'b'])
+        ..turnedOn('a', _led, sourceId: 'r1')
+        ..turnedOn('b', _led, sourceId: 'r1');
+      w.schedules['b'] = [scheduleIn('off', ScheduleAction.ledOff, _h)];
+      await openBulk(tester, w, _led);
+      await _tap(tester, _next);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(40);
+      await tester.pump();
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(40);
+      await _tap(tester, _prev);
+      expect(_time(tester), '계속');
+      await tester.pump(const Duration(milliseconds: 1500));
+      await _finish(tester);
+      expect(_modal, findsNothing);
+      expect([for (final c in w.sent) c.payload],
+          List.filled(2, {'brightness': 40}));
+    });
+
+    scheduleTest('도는 매트 묶음에 더할 때 예약이 겹치면 묻고, 취소면 체크가 풀린다', (tester) async {
       final w = BulkWorld(['a', 'b', 'c'])
         ..timer('a', _mat, _h * 6, _h * 3, run: 'r1')
         ..timer('b', _mat, _h * 6, _h * 3, run: 'r1');
@@ -1160,12 +1316,26 @@ void main() {
       await _tap(tester, _back);
       await tester.pump(const Duration(milliseconds: 300));
       expect(_modal, findsOneWidget);
+      expect(modalDetail(tester), startsWith("'C 사육장'의 13:00 예약과"));
       await _tap(tester, find.text('취소'));
       await _finish(tester);
       expect(w.sent, isEmpty);
       await _openPicker(tester);
       expect(_checked(tester, 'c'), isFalse);
-      await drainBulk(tester);
+    });
+
+    scheduleTest('묶음에 더할 때는 남은 시간만큼만 겹침을 본다', (tester) async {
+      final w = BulkWorld(['a', 'b', 'c'])
+        ..timer('a', _mat, _h * 6, _m * 50, run: 'r1')
+        ..timer('b', _mat, _h * 6, _m * 50, run: 'r1');
+      w.schedules['c'] = [scheduleIn('s', ScheduleAction.fan2On, _h)];
+      await openBulk(tester, w, _mat);
+      await _openPicker(tester);
+      await _toggle(tester, 'c');
+      await _tap(tester, _back);
+      await _finish(tester);
+      expect(_modal, findsNothing);
+      expect(w.actions, ['c:fan2_on']);
     });
   });
 

@@ -1175,7 +1175,6 @@
   "bulk_add_ending_soon": "곧 꺼질 예정이라 사육장을 더하지 않았어요",
   "bulk_add_end_unknown": "남은 시간을 확인하지 못해 사육장을 더하지 않았어요",
   "bulk_overlap_title": "일괄 제어를 실행할까요?",
-  "bulk_overlap_body": "일부 사육장의 기존 예약과 실행 시간이 겹칩니다. 기존 예약은 실행되지 않고 일괄 제어만 실행됩니다",
   "bulk_overlap_confirm": "일괄 제어 실행",
   "overlap_unread": "{}의 예약을 확인하지 못했습니다. 겹치는 예약이 있을 수 있습니다",
   "overlap_takes_over": "{}의 {} 예약과 시간이 겹칩니다. 예약이 실행되면 {}에 꺼집니다",
