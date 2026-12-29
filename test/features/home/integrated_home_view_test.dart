@@ -337,6 +337,17 @@ void main() {
           findsOneWidget);
     });
 
+    scheduleTest('오프라인 값이 오늘 것이 아니면 날짜도 보인다', (tester) async {
+      final h = _figma()
+        ..env['b'] = CardHome.envOf(31, 55.5,
+            freshness: EnvFreshness.offline,
+            age: const Duration(days: 4),
+            at: DateTime(2026, 12, 25, 22, 34))
+        ..w.bulk.link['b'] = ModuleLink.offline;
+      await pumpCardHome(tester, h);
+      expect(find.text('오프라인 · 12/25 22:34 기준'), findsOneWidget);
+    });
+
     scheduleTest('온도 글자를 눌러도 그 사육장의 기존 홈이 열린다', (tester) async {
       final h = CardHome();
       await pumpCardHome(tester, h);
@@ -381,6 +392,33 @@ void main() {
       expect(inCard('a', '온열 매트, 켜짐'), findsOneWidget);
       expect(inCard('a', 'LED, 꺼짐'), findsOneWidget);
       expect(inCard('b', '환기팬, 꺼짐'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    scheduleTest('연결이 끊긴 카드는 마지막 상태를 켜짐으로 칠하지 않는다', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final h = CardHome()
+        ..w.bulk.state['a'] = reading(fan: _on, fan2: _on, led: _on, relay: _on)
+        ..w.bulk.link['a'] = ModuleLink.offline;
+      await pumpCardHome(tester, h);
+      for (final (d, off, label) in [
+        (ScheduleDevice.fan, FigmaIcons.fanOff, '환기팬, 상태 모름'),
+        (ScheduleDevice.mist, FigmaIcons.mistOff, '분무, 상태 모름'),
+        (ScheduleDevice.cool, FigmaIcons.heatOff, '온열 매트, 상태 모름'),
+        (ScheduleDevice.led, FigmaIcons.ledOff, 'LED, 상태 모름'),
+      ]) {
+        expect(_glyph(tester, _icon('a', d)), off);
+        expect(
+            find.ancestor(
+                of: _icon('a', d),
+                matching: find.byWidgetPredicate(
+                    (w) => w is Opacity && w.opacity == .5)),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: _card('a'), matching: find.bySemanticsLabel(label)),
+            findsOneWidget);
+      }
       semantics.dispose();
     });
 

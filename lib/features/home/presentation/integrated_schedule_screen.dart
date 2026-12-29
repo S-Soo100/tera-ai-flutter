@@ -248,7 +248,7 @@ class _IntegratedScheduleScreenState
           ScheduleRetryRow(scheduleLoadFailedText(failed, names),
               onRetry: async.isLoading ? null : () => retrySchedules(ref))
         else if (rows.isEmpty)
-          const _EmptyBox(),
+          _EmptyBox(bulk: cage == null),
       ],
     );
   }
@@ -418,7 +418,10 @@ class _ChipsState extends State<_Chips> {
 /// 빈 목록 — 지금 예약 화면과 같은 흰 상자(Figma 1106:7142). 글자를 키우면
 /// 상자가 늘어난다.
 class _EmptyBox extends StatelessWidget {
-  const _EmptyBox();
+  const _EmptyBox({required this.bulk});
+
+  /// 여러 사육장에 걸린 예약만 보는 중 — 사육장마다 따로 둔 예약은 있을 수 있다.
+  final bool bulk;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -429,7 +432,7 @@ class _EmptyBox extends StatelessWidget {
         decoration: BoxDecoration(
             color: context.glass.surfaceHeader,
             borderRadius: BorderRadius.circular(12)),
-        child: Text('routine_schedule_empty'.tr(),
+        child: Text((bulk ? 'bulk_schedule_empty' : 'routine_schedule_empty').tr(),
             style: managementStyle(context, color: context.glass.textTertiary)
                 .copyWith(height: 28 / 16)),
       );

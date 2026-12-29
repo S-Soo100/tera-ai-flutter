@@ -145,7 +145,9 @@ class ControlScheduleTabState extends ConsumerState<ControlScheduleTab> {
         else if (rows.isEmpty)
           _Note((noTarget && names.isNotEmpty
                   ? 'bulk_no_target'
-                  : 'routine_schedule_empty')
+                  : _bulk
+                      ? 'bulk_schedule_empty'
+                      : 'routine_schedule_empty')
               .tr()),
         if (rows.isNotEmpty) const SizedBox(height: kControlGap),
         DeviceSheetCta(

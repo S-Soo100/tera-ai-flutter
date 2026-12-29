@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../my_cage/presentation/supabase_module_providers.dart';
@@ -69,9 +70,12 @@ String? envLiveCaption(EnvLiveView view) {
   switch (view.freshness) {
     case EnvFreshness.offline:
       final at = view.measuredAt;
-      return at == null
-          ? 'env_live_offline'.tr()
-          : 'env_live_offline_since'.tr(args: [DateFormat('HH:mm').format(at)]);
+      if (at == null) return 'env_live_offline'.tr();
+      // 오늘 값이 아니면 날짜도 적는다 — 시각만 있으면 며칠 전 값이 어젯밤
+      // 값으로 읽힌다(2026-12-29).
+      final today = DateUtils.isSameDay(at, at.add(view.age));
+      return 'env_live_offline_since'
+          .tr(args: [DateFormat(today ? 'HH:mm' : 'M/d HH:mm').format(at)]);
     case EnvFreshness.aging:
       if (view.sensorError) return 'env_live_sensor_error'.tr();
       final seconds = view.age.inSeconds;
