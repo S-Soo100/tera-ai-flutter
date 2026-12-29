@@ -90,24 +90,28 @@ class CageControlGrid extends ConsumerWidget {
     final online = ref.watch(moduleOnlineProvider(deviceId)) &&
         pending == null &&
         !mistWaiting;
+    // 연결이 끊기면 마지막 보고는 지금 상태가 아니다 — 켜짐으로 칠하지 않고
+    // 흐리게 "상태 모름"으로 둔다(2026-12-29, 카드 홈과 같다).
+    final offline =
+        ref.watch(moduleLinkProvider(deviceId)) == ModuleLink.offline;
     bool loading(ScheduleDevice d) =>
         pending?.device == d || (d == ScheduleDevice.mist && mistWaiting);
     ActuatorState? shown(ScheduleDevice d) {
       final expect = loading(d) ? pending!.expectOn : null;
-      if (expect == null) return actuatorStateOf(t, d);
+      if (expect == null) return offline ? null : actuatorStateOf(t, d);
       return expect ? ActuatorState.on : ActuatorState.off;
     }
 
     // 다른 제어의 확인을 기다리는 동안 눌리지 않는 타일은 흐리게 — 멀쩡해
     // 보이는데 안 눌려 고장으로 읽혔다(2026-09-25 점검).
-    final controlLocked = pending != null || mistWaiting;
+    final controlLocked = pending != null || mistWaiting || offline;
     final mistRun = ref.watch(mistRunProvider(deviceId));
     final lock = ref.watch(mistLockProvider(deviceId));
     final glass = context.glass;
     final mistLocked = lock.isLocked(DateTime.now());
     // 분사 중(릴레이 ON 텔레메트리) 또는 방금 눌러 잠금 중이면 "켜짐" —
     // 텔레메트리는 3초 주기라 3초 펄스를 놓칠 수 있어 잠금을 함께 본다.
-    final mistOn = t?.relay == ActuatorState.on || mistLocked;
+    final mistOn = (!offline && t?.relay == ActuatorState.on) || mistLocked;
 
     final fanOn = shown(ScheduleDevice.fan) == ActuatorState.on;
     final coolOn = shown(ScheduleDevice.cool) == ActuatorState.on;
@@ -178,7 +182,7 @@ class CageControlGrid extends ConsumerWidget {
                 .tr(args: ['${mistRun.part}', '${mistRun.duration.parts}'])
             : mistOn
                 ? 'device_state_running'.tr()
-                : 'device_state_off'.tr(),
+                : _stateLabel(offline ? null : ActuatorState.off),
         // 꺼짐=format_color_reset(사선 물방울, 원 40 프레임 export라 40),
         // 켜짐=humidity_high(물방울, 글리프만 17×20 → 20) — 2026-09-08
         // 사용자 지시.
@@ -222,7 +226,9 @@ class CageControlGrid extends ConsumerWidget {
         name: 'device_led'.tr(),
         status: loading(ScheduleDevice.led) && pending!.expectOn != null
             ? _stateLabel(shown(ScheduleDevice.led))
-            : _ledLabel(t),
+            : offline
+                ? _stateLabel(null)
+                : _ledLabel(t),
         glyph: FigmaIcon.metric(ledOn ? FigmaIcons.ledOn : FigmaIcons.ledOff,
             size: 40),
         active: ledOn,
@@ -240,6 +246,7 @@ class CageControlGrid extends ConsumerWidget {
       if (heaterVisible)
         _heaterTile(context, ref, deviceId, t, online,
             loading: loading(ScheduleDevice.heater),
+            dimmed: offline,
             shownState: shown(ScheduleDevice.heater)),
     ];
 
@@ -281,7 +288,9 @@ class CageControlGrid extends ConsumerWidget {
   /// 있다. 미결 Q(전용 '히터팬' API)가 확정되면 명령만 갈아끼운다.
   Widget _heaterTile(BuildContext context, WidgetRef ref, String deviceId,
       TelemetryReading? t, bool online,
-      {required bool loading, required ActuatorState? shownState}) {
+      {required bool loading,
+      required bool dimmed,
+      required ActuatorState? shownState}) {
     final glass = context.glass;
     final heaterOn = shownState == ActuatorState.on;
     return CageDeviceTile(
@@ -293,6 +302,7 @@ class CageControlGrid extends ConsumerWidget {
           Icon(Icons.local_fire_department, size: 20, color: glass.deviceGlyph),
       active: heaterOn,
       loading: loading,
+      dimmed: dimmed,
       tileColor: heaterOn ? glass.deviceHeatBg : glass.surfaceTint,
       iconCircleColor: heaterOn ? glass.deviceHeat : glass.deviceOff,
       onTap: online ? () => handleHeaterTap(context, ref, deviceId, t) : null,

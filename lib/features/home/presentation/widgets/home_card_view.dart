@@ -409,14 +409,18 @@ class _Icons extends ConsumerWidget {
     final locked = pending != null || mistWaiting;
     final loading = pending?.device == d || (mist && mistWaiting);
     final expected = loading ? pending?.expectOn : null;
+    // 연결이 끊기면 마지막 보고는 지금 상태가 아니다 — 켜짐으로 칠하지 않고
+    // 흐리게 '상태 모름'으로 둔다(2026-12-29).
+    final offline =
+        ref.watch(moduleLinkProvider(deviceId)) == ModuleLink.offline;
     final state = expected == null
-        ? actuatorStateOf(t, d)
+        ? (offline ? null : actuatorStateOf(t, d))
         : expected
             ? ActuatorState.on
             : ActuatorState.off;
     // 분무는 3초라 보고를 놓칠 수 있어 방금 누른 것도 켜짐으로 본다.
     final on = mist
-        ? t?.relay == ActuatorState.on ||
+        ? (!offline && t?.relay == ActuatorState.on) ||
             ref.watch(mistLockProvider(deviceId)).isLocked(DateTime.now())
         : state == ActuatorState.on;
 
@@ -440,7 +444,11 @@ class _Icons extends ConsumerWidget {
     final status = disabled
         ? 'device_state_disabled'
         : mist
-            ? (on ? 'device_state_running' : 'device_state_off')
+            ? (on
+                ? 'device_state_running'
+                : offline
+                    ? 'device_state_unknown'
+                    : 'device_state_off')
             : switch (state) {
                 ActuatorState.on => 'device_state_on',
                 ActuatorState.off => 'device_state_off',
@@ -460,6 +468,6 @@ class _Icons extends ConsumerWidget {
         ]),
       ),
     );
-    return locked && !loading ? Opacity(opacity: .5, child: cell) : cell;
+    return (locked || offline) && !loading ? Opacity(opacity: .5, child: cell) : cell;
   }
 }

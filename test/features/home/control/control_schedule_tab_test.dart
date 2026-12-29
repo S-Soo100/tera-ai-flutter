@@ -26,6 +26,7 @@ import 'schedule_sheet_fixtures.dart';
 const _mat = ScheduleDevice.cool;
 const _mist = ScheduleDevice.mist;
 const _empty = '예약이 없습니다. 예약을 추가해 주세요.';
+const _bulkEmpty = '일괄 예약이 없습니다. 예약을 추가해 주세요.';
 
 final _add = find.byKey(ControlScheduleTab.addKey);
 final _save = find.byKey(ControlScheduleTab.saveKey);
@@ -155,10 +156,17 @@ void main() {
       expect(_retry, findsOneWidget);
     });
 
+    scheduleTest('일괄 — 한 사육장에만 걸린 예약이 있으면 일괄 예약이 없다고 한다', (tester) async {
+      final w = ScheduleWorld()..server.addSpan('a', '10:00', '12:00');
+      await openSchedules(tester, w);
+      expect(find.text(_bulkEmpty), findsOneWidget);
+      expect(find.text(_empty), findsNothing);
+    });
+
     scheduleTest('일괄 — 일부를 모르면 비었다고도 하지 않는다', (tester) async {
       final w = ScheduleWorld()..server.unreadable.add('c');
       await openSchedules(tester, w);
-      expect(find.text(_empty), findsNothing);
+      expect(find.text(_bulkEmpty), findsNothing);
       expect(_retry, findsOneWidget);
     });
 

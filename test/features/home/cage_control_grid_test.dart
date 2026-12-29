@@ -6,6 +6,7 @@ import 'package:vivanaut/core/config/feature_flags.dart';
 import 'package:vivanaut/features/home/presentation/cage_control_actions.dart';
 import 'package:vivanaut/features/home/presentation/home_control_providers.dart';
 import 'package:vivanaut/features/home/presentation/widgets/cage_control_grid.dart';
+import 'package:vivanaut/features/home/presentation/widgets/cage_device_tile.dart';
 import 'package:vivanaut/features/home/presentation/widgets/device_control_sheet.dart';
 import 'package:vivanaut/features/home/presentation/widgets/running_timer_chip.dart';
 import 'package:vivanaut/features/home/domain/running_timer.dart';
@@ -75,6 +76,8 @@ Future<void> _pump(
         telemetryStreamProvider
             .overrideWith((ref, id) => Stream.value(reading ?? _reading())),
         moduleOnlineProvider(_deviceId).overrideWithValue(online),
+        moduleLinkProvider(_deviceId).overrideWithValue(
+            online ? ModuleLink.online : ModuleLink.offline),
         deviceListProvider.overrideWith((ref) async => [
               Device(
                 id: _deviceId,
@@ -244,6 +247,23 @@ void main() {
     await tester.tap(find.byKey(CageControlGrid.ventFanKey));
     await tester.pumpAndSettle();
     expect(find.byKey(DeviceControlSheet.segmentKey), findsNothing);
+  });
+
+  testWidgets('오프라인이면 마지막 상태 대신 흐린 "상태 모름"', (tester) async {
+    await _pump(tester,
+        online: false,
+        reading: _reading(
+            fan: ActuatorState.on,
+            fan2: ActuatorState.on,
+            led: ActuatorState.on,
+            ledBrightness: 100));
+    expect(find.text('device_state_unknown'), findsNWidgets(4));
+    expect(find.text('device_state_on'), findsNothing);
+    for (final t
+        in tester.widgetList<CageDeviceTile>(find.byType(CageDeviceTile))) {
+      expect(t.active, isFalse);
+      expect(t.dimmed, isTrue);
+    }
   });
 
   testWidgets('LED unavailable(구 펌웨어) → "상태 모름" — 꺼짐으로 칠하지 않는다',

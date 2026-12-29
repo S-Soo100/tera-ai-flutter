@@ -31,6 +31,7 @@ import 'control/schedule_sheet_fixtures.dart';
 import 'control_sheet_fixtures.dart' show reading;
 
 const _empty = '예약이 없습니다. 예약을 추가해 주세요.';
+const _bulkEmpty = '일괄 예약이 없습니다. 예약을 추가해 주세요.';
 const _unavailable = '현재는 사용할 수 없는 기능입니다';
 
 final _screen = find.byType(IntegratedScheduleScreen);
@@ -291,7 +292,7 @@ void main() {
     scheduleTest('일괄 — 전부 못 읽으면 다시 시도만 보인다', (tester) async {
       final w = ScheduleWorld()..server.unreadable.addAll(['a', 'b', 'c']);
       await _open(tester, w, bulk: true);
-      expect(find.text(_empty), findsNothing);
+      expect(find.text(_bulkEmpty), findsNothing);
       expect(_retry, findsOneWidget);
       expect(_add, findsNothing);
     });
@@ -435,7 +436,7 @@ void main() {
       await waitWrites(tester, 1);
       expect(w.log,
           unorderedEquals(['DELETE a-on', 'DELETE b-on', 'DELETE c-on']));
-      expect(find.text(_empty), findsOneWidget);
+      expect(find.text(_bulkEmpty), findsOneWidget);
     });
 
     scheduleTest('작동 중인 예약을 지우면 끄기 명령이 먼저다', (tester) async {

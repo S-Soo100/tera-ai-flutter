@@ -1272,6 +1272,7 @@
   "routine_pending_footnote": "가동 중 자동 정지(예: 목표 온도 도달 시 히터 OFF)와 히터 타이머는 기기 펌웨어 지원을 기다리고 있어요.",
   "routine_schedule_section": "일정 (반복 예약)",
   "routine_schedule_empty": "예약이 없습니다. 예약을 추가해 주세요.",
+  "bulk_schedule_empty": "일괄 예약이 없습니다. 예약을 추가해 주세요.",
   "routine_load_failed": "예약을 불러오지 못했어요 — {}",
   "routine_action_failed": "처리하지 못했어요 — {}",
   "schedule_last_run": "마지막 실행 {}",
