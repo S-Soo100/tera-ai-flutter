@@ -266,6 +266,12 @@ void main() {
     }
   });
 
+  testWidgets('오프라인이면 온열 매트를 못 쓰는 기기도 "비활성화"가 아니라 "상태 모름"', (tester) async {
+    await _pump(tester, online: false, coolFanEnabled: false);
+    expect(find.text('device_state_unknown'), findsNWidgets(4));
+    expect(find.text('device_state_disabled'), findsNothing);
+  });
+
   testWidgets('LED unavailable(구 펌웨어) → "상태 모름" — 꺼짐으로 칠하지 않는다',
       (tester) async {
     await _pump(tester);

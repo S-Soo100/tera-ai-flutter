@@ -425,8 +425,11 @@ class _Icons extends ConsumerWidget {
         : state == ActuatorState.on;
 
     final cool = d == ScheduleDevice.cool;
-    final disabled =
-        cool && !ref.watch(heaterAvailableForProvider(deviceId)) && !on;
+    // 연결이 끊겼으면 다른 칸처럼 '상태 모름'이 먼저다.
+    final disabled = cool &&
+        !offline &&
+        !ref.watch(heaterAvailableForProvider(deviceId)) &&
+        !on;
     final available =
         !cool || (t != null && t.fan2 != ActuatorState.unavailable);
     final VoidCallback? onTap;

@@ -422,6 +422,20 @@ void main() {
       semantics.dispose();
     });
 
+    scheduleTest('연결이 끊기면 매트를 못 쓰는 기기도 비활성화가 아니라 상태 모름', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final h = CardHome()
+        ..w.bulk.link['a'] = ModuleLink.offline
+        ..w.bulk.caps['a'] = const {'hub': false}
+        ..w.bulk.caps['b'] = const {'hub': false};
+      await pumpCardHome(tester, h);
+      Finder inCard(String id, String label) => find.descendant(
+          of: _card(id), matching: find.bySemanticsLabel(label));
+      expect(inCard('a', '온열 매트, 상태 모름'), findsOneWidget);
+      expect(inCard('b', '온열 매트, 비활성화'), findsOneWidget);
+      semantics.dispose();
+    });
+
     scheduleTest('연결 끊김은 안 눌리고, 매트를 못 쓰면 준비 중 안내', (tester) async {
       final h = CardHome()
         ..w.bulk.link['a'] = ModuleLink.offline
