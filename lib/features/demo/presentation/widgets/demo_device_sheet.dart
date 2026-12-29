@@ -19,7 +19,7 @@ import '../demo_notice.dart';
 import '../demo_state.dart';
 import 'demo_control_sheet.dart';
 
-/// 둘러보기 제어 시트를 연다 — 환기팬·분무·온열매트(fan2)·LED만.
+/// 둘러보기 제어 시트를 연다 — 환기팬·분무·온열 매트(fan2)·LED만.
 ///
 /// 실제 `openDeviceControlSheet`와 같은 [showDeviceSheet] 옵션(루트 내비게이터·
 /// 투명 배리어)이다. 릴레이 히터(`ScheduleDevice.heater`)는 데모에 없다 —
@@ -28,7 +28,7 @@ import 'demo_control_sheet.dart';
 /// 통합제어 스위치가 켜져 있으면 새 디자인([DemoControlSheet])이다.
 Future<void> openDemoDeviceSheet(BuildContext context, ScheduleDevice device) {
   if (_actuatorOf(device) == null) {
-    assert(false, '데모 시트는 환기팬·분무·온열매트·LED만: $device');
+    assert(false, '데모 시트는 환기팬·분무·온열 매트·LED만: $device');
     return Future<void>.value();
   }
   return showDeviceSheet<void>(
@@ -58,7 +58,7 @@ DemoActuator? _actuatorOf(ScheduleDevice device) => switch (device) {
 ///   값이고, 켜기·분사에 성공했을 때만 [DemoState]에 남는다 — 꺼진 채 칩만
 ///   바꾸고 닫으면 다음에 열 때 이전 값이다(실제와 같다).
 /// - 켜진 환기팬에서 다른 칩 → 그 값으로 다시 켠다(타이머 교체), 같은 칩 → 무시.
-/// - 켜진 온열매트는 시간 칩이 잠긴다. 켤 때 확인 모달은 없다(2026-12-03 사용자
+/// - 켜진 온열 매트는 시간 칩이 잠긴다. 켤 때 확인 모달은 없다(2026-12-03 사용자
 ///   결정 — 과열 경고는 권장사양 문구).
 /// - 분무: 2초 실행 취소 창 없이 바로 '분무 중', 그 동안 칩·시작이 잠긴다.
 /// - 예약 탭: 편집기 + [예약 저장] → 가입 유도([showDemoSignupModal]).
@@ -86,7 +86,7 @@ class DemoDeviceSheet extends ConsumerStatefulWidget {
 class _DemoDeviceSheetState extends ConsumerState<DemoDeviceSheet> {
   DeviceControlTab _tab = DeviceControlTab.immediate;
 
-  /// 이 시트에서 고른 작동 시간(null = 계속) — 환기팬·온열매트.
+  /// 이 시트에서 고른 작동 시간(null = 계속) — 환기팬·온열 매트.
   late FanTimerDuration? _fanChoice;
 
   /// 이 시트에서 고른 분사 시간.
@@ -124,7 +124,7 @@ class _DemoDeviceSheetState extends ConsumerState<DemoDeviceSheet> {
       setState(() => _fanChoice = d);
       return;
     }
-    // 켜진 온열매트는 시간 칩이 잠긴다 — 바꾸려면 끄고 다시 켠다.
+    // 켜진 온열 매트는 시간 칩이 잠긴다 — 바꾸려면 끄고 다시 켠다.
     if (widget.device == ScheduleDevice.cool) return;
     // 켜진 채 같은 칩은 무시한다(실제도 같은 명령을 다시 보내지 않는다).
     if (d == _fanChoice) return;

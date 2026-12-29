@@ -57,9 +57,8 @@ typedef _Time = ({FanTimerDuration? value});
 /// 남은 시간. 안쪽 null은 '계속', 레코드가 null이면 모름이다.
 typedef _Left = ({Duration? value});
 
-/// 일괄 화면의 기능 이름. 온열 매트는 Figma 표기("온열 매트")를 쓴다.
-String bulkDeviceName(ScheduleDevice d) =>
-    (d == ScheduleDevice.cool ? 'bulk_name_mat' : d.nameKey).tr();
+/// 일괄 화면의 기능 이름.
+String bulkDeviceName(ScheduleDevice d) => d.nameKey.tr();
 
 Map<String, String> _namesOf(List<BulkTarget> targets) =>
     {for (final t in targets) t.deviceId: t.name};
