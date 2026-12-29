@@ -1173,7 +1173,7 @@ void main() {
       for (final (name, tile, scheduled) in const [
         ('환기팬', DemoControlGrid.ventFanKey, false),
         ('분무', DemoControlGrid.mistKey, false),
-        ('온열매트', DemoControlGrid.heatMatKey, false),
+        ('온열 매트', DemoControlGrid.heatMatKey, false),
         ('LED', DemoControlGrid.ledKey, false),
         ('환기팬 예약', DemoControlGrid.ventFanKey, true),
       ]) {
@@ -1363,7 +1363,7 @@ void _integratedControlTests(double system, Size size) {
   for (final (name, tile) in const [
     ('환기팬', DemoControlGrid.ventFanKey),
     ('분무', DemoControlGrid.mistKey),
-    ('온열매트', DemoControlGrid.heatMatKey),
+    ('온열 매트', DemoControlGrid.heatMatKey),
     ('LED', DemoControlGrid.ledKey),
   ]) {
     testWidgets('둘러보기 새 제어 시트 — $name', (tester) async {

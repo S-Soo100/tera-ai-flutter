@@ -14,16 +14,16 @@ import '../demo_state.dart';
 import 'demo_device_sheet.dart';
 
 /// 둘러보기 제어 그리드 — 실제 홈 `CageControlGrid`와 같은 [CageDeviceTile]
-/// 2열 배치(타일 72, 갭 8). 순서도 실제와 같다: 환기팬 → 분무 → 온열매트 → LED.
+/// 2열 배치(타일 72, 갭 8). 순서도 실제와 같다: 환기팬 → 분무 → 온열 매트 → LED.
 ///
 /// **명령을 보내지 않는다.** 네 타일 모두 누르면 실제 앱과 같은 제어 시트
 /// ([openDemoDeviceSheet])가 열리고, 상태는 시트 안 조작으로만
 /// [demoStateProvider]에서 바뀐다. 그리드는 상태를 그리기만 한다 — 분무 종료·
 /// 자동 꺼짐 같은 만료는 [DemoStateNotifier]가 쥔 Timer가 푼다.
-/// - 환기팬·온열매트: 타이머로 켰으면 부제가 "켜짐 · N 뒤 꺼짐"
+/// - 환기팬·온열 매트: 타이머로 켰으면 부제가 "켜짐 · N 뒤 꺼짐"
 ///   (꺼질 시각 − [demoClockProvider], 계획서 선택지 3A). 남은 시간이 있을
 ///   때만, 그리고 이 탭이 보일 때만 1초 [Timer.periodic]으로 다시 그린다.
-/// - 온열매트: 데모 사육장은 허브라 켜고 끈다(실제 그리드처럼 켜짐이면 열 색).
+/// - 온열 매트: 데모 사육장은 허브라 켜고 끈다(실제 그리드처럼 켜짐이면 열 색).
 /// - 히터 타일은 없다(기준 기록에서 꺼짐 → 실제 앱도 숨김, 켜기 진입점 금지).
 class DemoControlGrid extends ConsumerStatefulWidget {
   const DemoControlGrid({super.key});
@@ -146,7 +146,7 @@ class _DemoControlGridState extends ConsumerState<DemoControlGrid> {
         iconCircleColor: mistOn ? glass.deviceMist : glass.deviceOff,
         onTap: () => _open(ScheduleDevice.mist),
       ),
-      // 온열매트(fan2) — 실제 그리드 ③과 같은 색(cage_control_grid.dart).
+      // 온열 매트(fan2) — 실제 그리드 ③과 같은 색(cage_control_grid.dart).
       CageDeviceTile(
         key: DemoControlGrid.heatMatKey,
         name: 'device_cool_fan'.tr(),

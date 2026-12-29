@@ -149,7 +149,7 @@ abstract final class FigmaIcons {
   static const ledOff = 'led_off';
 
   // 기록 36px / 차트 28px 전용 export. 40px 홈 아이콘을 축소하지 않는다 —
-  // 온열매트만 예외다(Figma에 40만 있어 [heatOn]·[heatOff]를 줄여 쓴다,
+  // 온열 매트만 예외다(Figma에 40만 있어 [heatOn]·[heatOff]를 줄여 쓴다,
   // 2026-12-28 사용자 결정).
   static String fanBadge({required bool on, required bool compact}) =>
       'redesign_v2/${compact ? '2828' : '3636'}/${on ? 'mode_fan_2' : 'mode_fan_off'}';

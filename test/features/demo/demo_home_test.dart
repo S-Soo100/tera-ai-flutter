@@ -102,7 +102,7 @@ void main() {
       'device_cool_fan'.tr(),
       'device_led'.tr()
     ]);
-    // 데모 사육장은 허브라 온열매트도 켜고 끈다(계획서 선택지 2) — '비활성화'가
+    // 데모 사육장은 허브라 온열 매트도 켜고 끈다(계획서 선택지 2) — '비활성화'가
     // 아니라 '꺼짐'이다.
     final heatMat = _tile(tester, DemoControlGrid.heatMatKey);
     expect(heatMat.status, 'device_state_off'.tr());

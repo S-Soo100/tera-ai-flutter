@@ -9,12 +9,12 @@ import '../../home/domain/mist_duration.dart';
 
 /// 데모의 "지금". 기본은 기기 시계이고, 테스트가 고정 시각으로 덮는다.
 /// 데모 기록은 이 시각의 날짜로 옮겨지고(`DemoCageFixture.rebasedTo`),
-/// 오늘 그래프·기록·현재값이 이 시각에서 잘린다. 환기팬·온열매트의 꺼질
+/// 오늘 그래프·기록·현재값이 이 시각에서 잘린다. 환기팬·온열 매트의 꺼질
 /// 시각([DemoState.fanOffAt])도 이 시각으로 계산한다.
 final demoClockProvider =
     Provider.autoDispose<DateTime Function()>((ref) => DateTime.now);
 
-/// 데모 사육장의 온열매트(fan2) 타이머 상한 — 새 허브(0.5.40+)가 보고하는
+/// 데모 사육장의 온열 매트(fan2) 타이머 상한 — 새 허브(0.5.40+)가 보고하는
 /// `capabilities.fan2_timer_max_ms` 12시간. 선택지는 6·8·12시간 + 계속
 /// ([FanTimerDuration.heaterChoices]).
 const kDemoFan2TimerMaxMs = 12 * 3600000;
@@ -23,7 +23,7 @@ const kDemoFan2TimerMaxMs = 12 * 3600000;
 /// `capabilities.led_timer_max_ms` 3시간. 새 시트([DemoState]의 LED 시간)만 쓴다.
 const kDemoLedTimerMaxMs = 3 * 3600000;
 
-/// 데모에서 켜고 끌 수 있는 기기. 데모 사육장은 허브라 온열매트(fan2)도
+/// 데모에서 켜고 끌 수 있는 기기. 데모 사육장은 허브라 온열 매트(fan2)도
 /// 켜고 끈다(계획서 2026-12-17-demo-control-sheet 선택지 2). 릴레이 히터
 /// (`heater_on`)는 데모에 없다 — 히터 켜기 진입점은 만들지 않는다(CLAUDE.md).
 enum DemoActuator { fan, mist, heatMat, led }
@@ -56,7 +56,7 @@ class DemoState {
   /// `fan_choice_store`의 기본 30분과 같다.
   final FanTimerDuration? fanChoice;
 
-  /// 온열매트 작동 시간(null = 계속). 기본은
+  /// 온열 매트 작동 시간(null = 계속). 기본은
   /// `heaterChoices(kDemoFan2TimerMaxMs).first`(6시간, 테스트가 확인).
   final FanTimerDuration? heatMatChoice;
 
@@ -130,7 +130,7 @@ class DemoState {
 /// 데모 내부 UI 상태(계획서 선택지 4). autoDispose라 데모 화면이 사라지면
 /// 함께 사라진다 — 다시 들어오면 처음 상태다.
 ///
-/// 만료(분무 종료·환기팬/온열매트 자동 꺼짐)는 이 notifier가 쥔 [Timer]가
+/// 만료(분무 종료·환기팬/온열 매트 자동 꺼짐)는 이 notifier가 쥔 [Timer]가
 /// 푼다 — 시계 비교가 아니라서 고정 시계 테스트에서도 풀린다. 다시 켜거나
 /// 끄면 이전 Timer를 취소하고, 데모를 나가면([Ref.onDispose]) 모두 취소한다.
 class DemoStateNotifier extends AutoDisposeNotifier<DemoState> {
