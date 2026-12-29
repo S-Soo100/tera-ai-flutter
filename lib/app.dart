@@ -1,8 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/network/connectivity_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/theme/android_top_inset.dart';
 import 'core/theme/app_text_scaler.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
@@ -38,7 +40,9 @@ class App extends ConsumerWidget {
           kDarkModeEnabled ? ref.watch(themeModeProvider) : ThemeMode.light,
       routerConfig: router,
       builder: (context, child) {
-        final mq = MediaQuery.of(context);
+        // 노치가 없는 안드로이드는 위쪽 안전 영역을 16~24px 넓힌다.
+        final mq =
+            withAndroidTopInset(MediaQuery.of(context), defaultTargetPlatform);
         final online = ref.watch(connectivityProvider).valueOrNull ?? true;
         return MediaQuery(
           // Figma 크기 그대로 × 휴대폰 글자 크기 설정(최대 2배, UX-06).
