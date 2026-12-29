@@ -118,7 +118,9 @@ class CageControlGrid extends ConsumerWidget {
     final coolAvailable = t != null && t.fan2 != ActuatorState.unavailable;
     // 냉각팬을 꺼 둔 동안(FeatureFlags.coolFanEnabled)엔 "비활성화" + 토스트.
     // 단 켜져 있으면 평소처럼 시트를 열어 끌 수 있게 둔다(시트는 끄기만).
-    final coolDisabled = !ref.watch(heaterAvailableProvider) && !coolOn;
+    // 연결이 끊겼으면 다른 타일처럼 "상태 모름"이 먼저다.
+    final coolDisabled =
+        !offline && !ref.watch(heaterAvailableProvider) && !coolOn;
     final ledOn = shown(ScheduleDevice.led) == ActuatorState.on;
     // 히터 타일 노출 조건 — 켜짐 또는 안전잠금(둘 다 "꺼야/풀어야 할 상태").
     final heaterVisible =
@@ -201,7 +203,7 @@ class CageControlGrid extends ConsumerWidget {
         name: 'device_cool_fan'.tr(),
         status: coolDisabled
             ? 'device_state_disabled'.tr()
-            : coolAvailable
+            : coolAvailable || offline
                 ? fanStatus(shown(ScheduleDevice.cool), FanActuator.cooling)
                 : 'home_value_none'.tr(),
         glyph: FigmaIcon.metric(coolOn ? FigmaIcons.heatOn : FigmaIcons.heatOff,
