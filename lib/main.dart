@@ -66,6 +66,12 @@ Future<void> main() async {
   // 홈이 가로로 남는다.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
+  // 안드로이드 14 이하는 상태바에 회색 막을 덧칠해 화면 배경과 끊겨 보인다.
+  // 색만 지우고 아이콘 밝기는 건드리지 않는다(화면별 설정을 따른다).
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(statusBarColor: Colors.transparent),
+  );
+
   await Hive.initFlutter();
   await PetRepository.init();
   await dotenv.load(fileName: '.env');
