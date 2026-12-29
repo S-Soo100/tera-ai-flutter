@@ -297,7 +297,7 @@ GoRouter buildAppRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/crecam',
+                path: kCameraTabPath,
                 builder: (context, state) => const CrecamScreen(),
               ),
             ],
@@ -746,7 +746,7 @@ class _ScaffoldWithBottomNav extends ConsumerWidget {
     // 카메라 탭을 보고 있을 때만 — 알림·딥링크로 다른 탭에 가면 탭바가 돌아와야
     // 한다(선택은 카메라 탭에 남는다).
     final onCameraTab =
-        navigationShell.currentIndex == kHomeTabPaths.indexOf('/crecam');
+        navigationShell.currentIndex == kHomeTabPaths.indexOf(kCameraTabPath);
     final selecting = onCameraTab &&
         ref.watch(clipSelectionProvider(ClipSelectionScope.feed)
             .select((s) => s.active));

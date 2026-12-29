@@ -23,18 +23,9 @@ import 'package:vivanaut/features/home/presentation/integrated_home_view.dart';
 import 'package:vivanaut/features/home/presentation/widgets/cage_control_grid.dart';
 import 'package:vivanaut/features/home/presentation/widgets/home_card_view.dart';
 import 'package:vivanaut/features/home/presentation/widgets/home_header_bar.dart';
-import 'package:vivanaut/features/my_cage/data/live_recording_repository.dart';
 import 'package:vivanaut/features/my_cage/domain/device.dart';
-import 'package:vivanaut/features/my_cage/domain/motion_clip.dart';
-import 'package:vivanaut/features/my_cage/domain/nightly_report.dart';
 import 'package:vivanaut/features/my_cage/domain/terra_camera.dart';
-import 'package:vivanaut/features/my_cage/presentation/camera_live_fullscreen_screen.dart';
-import 'package:vivanaut/features/my_cage/presentation/clip_feed_controller.dart';
-import 'package:vivanaut/features/my_cage/presentation/clip_visibility_providers.dart';
-import 'package:vivanaut/features/my_cage/presentation/live_recording_controller.dart';
-import 'package:vivanaut/features/my_cage/presentation/live_recording_upload_queue.dart';
 import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
-import 'package:vivanaut/features/my_cage/presentation/recording_library_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/supabase_module_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/webrtc_live_controller.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/camera_live_area.dart';
@@ -50,6 +41,7 @@ import '../notification/notification_repository_test.dart'
     show notificationUser;
 import '../notification/push_lifecycle_controller_test.dart'
     show FakePushMessaging;
+import 'camera_tab_fixtures.dart';
 import 'control/schedule_sheet_fixtures.dart';
 import 'home_card_fixtures.dart';
 
@@ -129,31 +121,7 @@ Future<_App> _pump(
             const DeviceLinkStatus(isOnline: true, lastSeenAt: null))),
         webrtcLiveControllerProvider
             .overrideWith((ref, id) => InertLiveController(ref, id)),
-        // 카메라 탭 — 영상 목록·녹화는 비워 둔다.
-        clipVisibilityAccountProvider.overrideWithValue(null),
-        clipFeedProvider.overrideWith((ref, query) => ClipFeedController(
-            (_) async => (
-                  items: const <MotionClip>[],
-                  nextCursor: null,
-                  hasMore: false
-                ))),
-        latestMotionClipAtProvider.overrideWith((ref, id) async => null),
-        motionClipsProvider
-            .overrideWith((ref, key) async => const <MotionClip>[]),
-        latestHighlightAtProvider.overrideWith((ref) async => null),
-        latestHighlightBatchProvider.overrideWith((ref) async => null),
-        liveRecordingsProvider.overrideWith((ref) async => const []),
-        liveRecordingUploadQueueProvider.overrideWith((ref) =>
-            LiveRecordingUploadQueue(
-                ownerId: null,
-                local: LiveRecordingRepository(),
-                api: () => throw UnimplementedError(),
-                currentOwner: () => null)),
-        serverLiveRecordingsProvider
-            .overrideWith((ref) async => null),
-        allFavoriteClipsProvider.overrideWith((ref) async => const []),
-        nightlyReportProvider.overrideWith((ref) async =>
-            const NightlyReport(activitySeconds: 0, highlights: [])),
+        ...cameraTabOverrides,
         pushMessagingProvider.overrideWithValue(messaging),
         updateRequiredProvider.overrideWith((ref) => false),
       ],
@@ -357,16 +325,25 @@ void main() {
     });
   });
 
-  scheduleTest('크레캠만 있는 카드는 그 카메라의 확대 라이브로 간다', (tester) async {
+  scheduleTest('크레캠만 있는 카드는 그 카메라의 카메라 탭으로 간다', (tester) async {
     final app = await _pump(tester,
-        cameras: [cardCamera('cam', day: 1, name: '거실 캠')]);
+        cameras: [
+          cardCamera('other', day: 1, name: '안방 캠'),
+          cardCamera('cam', day: 2, name: '거실 캠')
+        ]);
+    // 카메라 탭에서 다른 카메라를 보고 있던 뒤여도 누른 카메라가 열린다.
+    app.container.read(selectedCrecamCameraProvider.notifier).state = 'other';
     // 셋째 카드라 일괄 제어 시트에 가려 있다.
     await Scrollable.ensureVisible(tester.element(_card('cam')), alignment: .3);
     await waitWrites(tester, 1);
     await _tap(tester, _card('cam'));
-    expect(app.path, '/crecam/cameras/cam/live');
-    expect(find.byType(CameraLiveFullscreenScreen), findsOneWidget);
+    expect(app.path, '/crecam');
+    expect(app.container.read(selectedCrecamCameraProvider), 'cam');
+    expect(find.byKey(CameraLiveArea.pageViewKey), findsOneWidget);
     expect(app.selected, isNull);
+    // Home 탭을 누르면 카드 홈으로 돌아온다.
+    await _tap(tester, _tab('Home'));
+    _expectCardHome(app);
     await tester.pumpWidget(const SizedBox());
   });
 

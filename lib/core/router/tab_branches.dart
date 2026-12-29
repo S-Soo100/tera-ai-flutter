@@ -5,10 +5,13 @@
 /// 라우터 본문에서 분리한 이유는 이 테이블만 단위 테스트하기 위해서다.
 const List<String> kHomeTabPaths = [
   '/home',
-  '/crecam',
+  kCameraTabPath,
   '/my-pets',
   '/community',
 ];
+
+/// 카메라 탭. 보여 줄 카메라는 `selectedCrecamCameraProvider`가 정한다.
+const kCameraTabPath = '/crecam';
 
 /// 카드 홈에서 연 사육장 하나의 기존 홈. 홈 탭의 하위 경로라 독이 보인다.
 const kHomeCagePath = '/home/cage';
