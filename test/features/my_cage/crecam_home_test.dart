@@ -156,6 +156,8 @@ class _FakeReadStore extends HighlightReadStore {
 /// 하이라이트 재조회(숨김 목록 갱신 → 연쇄 재계산)를 흉내 내는 방아쇠.
 final _highlightReloadTick = StateProvider<int>((ref) => 0);
 
+final _homeCamerasReady = StateProvider<bool>((ref) => true);
+
 Future<void> _pump(
   WidgetTester tester, {
   Completer<void>? highlightReloadGate,
@@ -167,6 +169,10 @@ Future<void> _pump(
   DateTime? latestHighlightAt,
   List<FavoriteClip>? favorites,
   List<EnclosureSet> sets = const [],
+  // 홈 사육장을 늦게 불러오는 상황.
+  Completer<void>? homeSetsGate,
+  // 카메라 탭을 열기 전에 이미 골라 둔 카메라.
+  String? selectedCamera,
   // false면 기간 미선택(자동) — crecamResolvedDayProvider가 최근 클립
   // 날짜([latestClipAt])로 해석한다(2026-09-07).
   bool pickedDay = true,
@@ -209,7 +215,22 @@ Future<void> _pump(
           return controller;
         }),
         enclosureSetsProvider.overrideWith((ref) async => sets),
-        homeDeviceSetsProvider.overrideWith((ref) async => sets),
+        homeDeviceSetsProvider.overrideWith((ref) async {
+          await homeSetsGate?.future;
+          // 앱을 막 켜면 카메라 없이 먼저 만들어지고 뒤에 채워진다.
+          return ref.watch(_homeCamerasReady)
+              ? sets
+              : [
+                  for (final s in sets)
+                    EnclosureSet(
+                        enclosure: s.enclosure,
+                        device: s.device,
+                        camera: null,
+                        pet: s.pet)
+                ];
+        }),
+        if (selectedCamera != null)
+          selectedCrecamCameraProvider.overrideWith((ref) => selectedCamera),
         enclosuresProvider
             .overrideWith((ref) async => sets.map((s) => s.enclosure).toList()),
         camerasProvider.overrideWith((ref) =>
@@ -456,6 +477,47 @@ void main() {
     expect(_liveFor('camB'), findsOneWidget);
     expect(_liveFor('camA'), findsNothing);
     expect(container.read(selectedCrecamCameraProvider), 'camB');
+  });
+
+  testWidgets('골라서 연 카메라는 홈 사육장을 늦게 불러와도 그대로다', (tester) async {
+    final gate = Completer<void>();
+    await _pump(
+      tester,
+      cameras: [_offlineCamera(id: 'camA'), _offlineCamera(id: 'free')],
+      sets: [_setWithCamera('camA'), _setWithCamera('camB')],
+      homeSetsGate: gate,
+      selectedCamera: 'free',
+    );
+    gate.complete();
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(CrecamScreen)),
+        listen: false);
+    expect(container.read(selectedCrecamCameraProvider), 'free');
+    expect(_liveFor('free'), findsOneWidget);
+    expect(_liveFor('camA'), findsNothing);
+  });
+
+  testWidgets('골라서 연 카메라는 홈 사육장에 카메라가 늦게 채워져도 그대로다', (tester) async {
+    final gate = Completer<void>();
+    await _pump(
+      tester,
+      cameras: [_offlineCamera(id: 'camA'), _offlineCamera(id: 'camB')],
+      sets: [_setWithCamera('camA'), _setWithCamera('camB')],
+      homeSetsGate: gate,
+      selectedCamera: 'camB',
+    );
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(CrecamScreen)),
+        listen: false);
+    container.read(_homeCamerasReady.notifier).state = false;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(container.read(selectedCrecamCameraProvider), 'camB');
+    container.read(_homeCamerasReady.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(container.read(selectedCrecamCameraProvider), 'camB');
+    expect(_liveFor('camB'), findsOneWidget);
   });
 
   group('orderCamerasBySets — 카메라 탭 슬라이드 순서', () {

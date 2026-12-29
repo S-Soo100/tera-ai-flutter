@@ -14,9 +14,11 @@ import 'package:vivanaut/features/home/presentation/widgets/home_filter_chips.da
 import 'package:vivanaut/features/my_cage/data/camera_exceptions.dart';
 import 'package:vivanaut/features/my_cage/domain/live_limit.dart';
 import 'package:vivanaut/features/my_cage/domain/motion_clip.dart';
+import 'package:vivanaut/features/my_cage/presentation/my_cage_providers.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/motion_clip_thumb.dart';
 import 'package:vivanaut/features/my_cage/presentation/widgets/webrtc_live_view.dart';
 
+import 'camera_tab_fixtures.dart';
 import 'card_home_fixtures.dart';
 import 'control/schedule_sheet_fixtures.dart';
 import 'home_card_fixtures.dart';
@@ -246,6 +248,24 @@ void main() {
       await waitFor(tester, 3000);
       expect(h.live.offers, [_once]);
       expect(_views(tester), ['cam-a']);
+    });
+
+    scheduleTest('크레캠 카드를 누르면 카메라 탭이 그 카메라의 연결을 이어받는다', (tester) async {
+      final h = _world();
+      await pumpCardHome(tester, h, extra: cameraTabOverrides);
+      await waitFor(tester, 4000);
+      // 카메라 탭에서 다른 카메라를 보던 뒤다.
+      h.container.read(selectedCrecamCameraProvider.notifier).state = 'cam-a';
+      await _scrollTo(tester, 'cam');
+      await waitFor(tester, 4000);
+      expect(h.live.openCameras, ['cam']);
+      await _tap(tester, _box('cam'), wait: 3000);
+      expect(h.path, '/crecam');
+      await waitFor(tester, 40000);
+      expect(_views(tester), ['cam']);
+      expect(h.live.openCameras, ['cam']);
+      expect(h.live.offered.where((id) => id == 'cam'), hasLength(1));
+      onlyOne(h);
     });
 
     scheduleTest('다른 카메라의 화면으로 가면 앞의 것을 먼저 내린다', (tester) async {

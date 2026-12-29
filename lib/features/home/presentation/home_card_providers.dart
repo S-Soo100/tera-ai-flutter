@@ -240,11 +240,12 @@ void openCageHome(WidgetRef ref, GoRouter router, String deviceId) {
 }
 
 /// 카드를 눌렀을 때. 기존 홈은 사육 모듈이 있는 사육장만 그릴 수 있어, 카메라만
-/// 있는 카드는 그 카메라의 확대 라이브로 간다.
+/// 있는 카드는 그 카메라를 고른 카메라 탭으로 간다(2026-12-29 사용자 결정).
 void openHomeCard(WidgetRef ref, GoRouter router, HomeCard card) {
   if (card.device case final device?) {
     openCageHome(ref, router, device.id);
   } else {
-    unawaited(router.push<void>('/crecam/cameras/${card.id}/live'));
+    ref.read(selectedCrecamCameraProvider.notifier).state = card.id;
+    router.go(kCameraTabPath);
   }
 }
