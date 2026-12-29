@@ -142,13 +142,20 @@ class _CameraLiveAreaState extends ConsumerState<CameraLiveArea> {
     // 홈에서 세트를 바꾸면 따라간다(양방향 동기화의 홈→카메라 방향).
     // 세트의 카메라가 **실제로 바뀐** 전환에만 반응한다 — 재조회 재방출에도
     // 반응하면, 세트 밖 카메라를 보던 사용자를 홈 카메라로 끌어온다.
-    // 홈 사육장을 **처음 불러온 것**도 바뀐 게 아니다 — 카드 홈에서 카메라를
-    // 골라 들어오면 그때 처음 읽혀, 방금 고른 카메라를 덮어썼다(2026-12-29).
+    // 홈 사육장을 **처음 불러오거나**, 카메라 없이 먼저 만들어진 같은 사육장에
+    // 카메라가 뒤늦게 채워진 것도 바뀐 게 아니다 — 카드 홈에서 카메라를 골라
+    // 들어오면 방금 고른 카메라를 덮어썼다(2026-12-29).
     // .when 안에 넣으면 로딩 빌드에서 listen이 풀리므로 build 최상단에 둔다.
     ref.listen<AsyncValue<EnclosureSet?>>(currentSetProvider, (prev, next) {
       if (prev == null || !prev.hasValue) return;
-      final nextId = next.valueOrNull?.camera?.id;
-      if (nextId == null || nextId == prev.valueOrNull?.camera?.id) return;
+      final before = prev.valueOrNull;
+      final after = next.valueOrNull;
+      final nextId = after?.camera?.id;
+      if (nextId == null || nextId == before?.camera?.id) return;
+      if (before?.camera == null &&
+          before?.enclosure.id == after?.enclosure.id) {
+        return;
+      }
       if (ref.read(selectedCrecamCameraProvider) == nextId) return;
       final i = _orderedNow().indexWhere((c) => c.id == nextId);
       if (i < 0) return; // 세트엔 있는데 카메라 목록엔 없는 stale 참조.
